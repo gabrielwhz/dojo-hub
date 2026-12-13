@@ -1,8 +1,10 @@
+import AjudaPagina from '../components/Ajuda'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Search } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
+import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { mascaraTelefone } from '../lib/formato'
 import FormularioFicha from '../components/FormularioFicha'
@@ -18,7 +20,7 @@ export default function Alunos() {
   const [novo, setNovo] = useState(false)
   const [dojoNovo, setDojoNovo] = useState('')
 
-  const { dados, carregando, erro } = useCarregar(async () => {
+  const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     let q = supabase.from('v_alunos').select('*').eq('academy_id', academia!.id).order('nome')
     if (dojoId) q = q.eq('dojo_id', dojoId)
     const alunos = checar(await q) as any[]
@@ -36,6 +38,7 @@ export default function Alunos() {
     }
     return { alunos, graduacoes, fin, fotos }
   }, [academia?.id, dojoId, pode.financeiro])
+  useAoVivo(['alunos', 'matriculas'], recarregar, academia?.id)
 
   const lista = useMemo(() => {
     if (!dados) return []
@@ -50,6 +53,11 @@ export default function Alunos() {
     <>
       <Cabecalho titulo="Alunos" subtitulo={dados ? `${lista.length} de ${dados.alunos.length} aluno(s)` : undefined}
         acoes={pode.gerir && <Botao icone={<Plus className="size-4" />} onClick={() => { setDojoNovo(dojoId ?? dojos[0]?.id ?? ''); setNovo(true) }}>Nova matrícula</Botao>} />
+      <AjudaPagina id="alunos" passos={[
+          <>Lista de alunos com idade, faixa, responsável e situação financeira. Clique em um aluno para abrir a ficha completa.</>,
+          <>Na ficha do aluno: foto e faixa (só ADM e professor), professores, matrícula, cobranças e documentos.</>,
+          <><b>Nova matrícula</b> serve para cadastrar pela secretaria. Pelo link do dojô, os próprios pais preenchem.</>,
+        ]} />
 
       <Cartao>
         <div className="flex flex-wrap gap-3 border-b border-stone-100 p-4">

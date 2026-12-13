@@ -127,7 +127,7 @@ const cores: Record<Cor, string> = {
   roxo: 'bg-violet-50 text-violet-700 ring-violet-600/20',
 }
 export const Etiqueta = ({ cor = 'cinza', children }: { cor?: Cor; children: ReactNode }) => (
-  <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset', cores[cor])}>{children}</span>
+  <span className={cx('inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset', cores[cor])}>{children}</span>
 )
 
 export function SituacaoCobranca({ s }: { s: string }) {

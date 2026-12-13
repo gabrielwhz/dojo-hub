@@ -10,7 +10,7 @@ create type public.contrato_status   as enum ('rascunho', 'enviado', 'assinado',
 -- zapsign: assinatura eletrônica com selfie + foto do documento (via API)
 -- govbr_manual: responsável baixa o PDF, assina no assinador.iti.br e devolve o arquivo
 -- presencial: assinado em papel e digitalizado
-create type public.assinatura_provedor as enum ('zapsign', 'govbr_manual', 'presencial');
+create type public.assinatura_provedor as enum ('zapsign', 'govbr_manual', 'presencial', 'na_ficha');
 
 -- -----------------------------------------------------------------------------
 -- GRADUAÇÕES (faixas) — configuráveis por academia

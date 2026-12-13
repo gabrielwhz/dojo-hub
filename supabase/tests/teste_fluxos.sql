@@ -36,9 +36,10 @@ insert into ctx select 'acad_b', public.criar_academia('Academia Shotokan Sul');
 select '2. isolamento B' t, (select count(*) from academies) academias_visiveis, (select count(*) from dojos) dojos_visiveis,
        (select count(*) from graduacoes) graduacoes_visiveis;
 
--- ---------- 3. Ficha online (anônimo)
+-- ---------- 3. Ficha online (anônimo) — fluxo clássico (assinatura depois)
+reset role; update academies set assinatura_na_ficha = false;
 reset role; set role anon; reset request.jwt.claim.sub;
-select '3. dojo_publico' t, * from public.dojo_publico((select token_matricula from public.dojos where false)); -- anon não lê dojos
+do $$ begin perform count(*) from public.dojos; raise exception 'deveria falhar'; exception when insufficient_privilege then raise notice '3. visitante não lê tabelas'; end $$;
 reset role;
 create temp table tok as select token_matricula from dojos where slug='centro';
 grant select on tok to anon;
@@ -60,7 +61,7 @@ exception when others then raise notice '3b. CPF inválido bloqueado: %', sqlerr
 select '3c. protocolo' t, public.enviar_ficha_matricula((select token_matricula from tok),
   '{"nome":"Joãozinho Silva","data_nascimento":"2016-05-10","cpf":"291.417.776-38","sexo":"M","cep":"13010-000","logradouro":"Rua A","numero":"10","bairro":"Centro","cidade":"Campinas","uf":"sp","graduacao_id":"ignorado"}',
   '{"nome":"Maria Silva","cpf":"317.066.907-97","telefone":"(19) 99999-0000","email":"Maria@Email.com","parentesco":"mãe"}', true) is not null as ok;
-select '3d. anon lê alunos?' t, count(*) from public.alunos;
+do $$ begin perform count(*) from public.alunos; raise exception 'deveria falhar'; exception when insufficient_privilege then raise notice '3d. visitante não lê alunos'; end $$;
 
 -- ---------- 4. Dono A aprova e gera contrato
 reset role; set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -151,10 +152,10 @@ select ranking_salvar_resultados((select id from ranking_competicoes where nome=
   jsonb_build_array(jsonb_build_object('aluno_id', (select id from alunos), 'colocacao', '')));
 select '9. após remover bronze' t, pontos from ranking_geral((select v from ctx where k='acad_a'));
 -- ranking público: desligado → vazio; ligado → nome abreviado
-reset role; set role anon;
-select '9. público desligado' t, count(*) from ranking_publico((select slug from academies where nome like '%Bushido%'));
+reset role; create temp table slug_pub as select slug from academies where nome like '%Bushido%'; grant select on slug_pub to anon; set role anon;
+select '9. público desligado' t, count(*) from ranking_publico((select slug from slug_pub));
 reset role; update academies set ranking_publico = true; set role anon;
-select '9. público' t, nome, categoria, pontos, posicao from ranking_publico((select slug from academies where nome like '%Bushido%'));
+select '9. público' t, nome, categoria, pontos, posicao from ranking_publico((select slug from slug_pub));
 reset role;
 
 -- ---------- 10. Storage e integrações
@@ -174,4 +175,39 @@ do $$ begin
   raise exception 'deveria falhar';
 exception when insufficient_privilege then raise notice '10. usuário comum não lê segredo'; end $$;
 reset role;
+-- ---------- 11. Assinatura no ato da matrícula
+reset role; reset request.jwt.claim.sub;
+update academies set assinatura_na_ficha = true, exigir_selfie = true where nome like '%Bushido%';
+create temp table pl as select id from planos limit 1; grant select on pl to anon;
+set role anon;
+select '11. dojo_publico c/ planos' t, assinatura_na_ficha, exigir_selfie, jsonb_array_length(planos) planos from dojo_publico((select token_matricula from tok));
+select '11. prévia' t, left(regexp_replace(previa_contrato_ficha((select token_matricula from tok),
+  '{"nome":"Pedro Souza","data_nascimento":"2012-01-15","cep":"13010000","logradouro":"Rua B","numero":"5","cidade":"Campinas","uf":"SP"}',
+  '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666"}', (select id from pl)), '\s+', ' ', 'g'), 120) trecho;
+do $$ begin
+  perform enviar_ficha_matricula((select token_matricula from tok),
+    '{"nome":"Pedro Souza","data_nascimento":"2012-01-15"}', '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666"}', true);
+  raise exception 'deveria falhar';
+exception when others then raise notice '11a. sem plano/assinatura bloqueado: %', sqlerrm; end $$;
+do $$ begin
+  perform enviar_ficha_matricula((select token_matricula from tok),
+    '{"nome":"Pedro Souza","data_nascimento":"2012-01-15"}', '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666"}', true,
+    (select id from pl), 'data:image/png;base64,AAAA', null);
+  raise exception 'deveria falhar';
+exception when others then raise notice '11b. sem selfie bloqueado: %', sqlerrm; end $$;
+select '11c. ficha assinada' t, enviar_ficha_matricula((select token_matricula from tok),
+  '{"nome":"Pedro Souza","data_nascimento":"2012-01-15","cep":"13010000","logradouro":"Rua B","numero":"5","cidade":"Campinas","uf":"SP"}',
+  '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666","parentesco":"mãe"}', true,
+  (select id from pl), 'data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,/9j/4AAQ') is not null ok;
+reset role;
+select '11d. contrato' t, c.status, c.provedor, length(c.hash_conteudo) hash, c.assinatura_imagem is not null assinatura, c.selfie_imagem is not null selfie,
+       m.status matricula, m.valor_mensal, m.dia_vencimento
+  from contratos c join matriculas m on m.id = c.matricula_id join alunos a on a.id = m.aluno_id where a.nome = 'Pedro Souza';
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '11e. aprovar' t, aprovar_matricula((select m.id from matriculas m join alunos a on a.id=m.aluno_id where a.nome='Pedro Souza'),
+  null, null, null, 'boleto', (select id from graduacoes where ordem=1 limit 1)) is not null ok;
+select '11f. após aprovar' t, m.status, a.status aluno, (select count(*) from contratos c where c.matricula_id = m.id) contratos
+  from matriculas m join alunos a on a.id = m.aluno_id where a.nome = 'Pedro Souza';
+reset role;
+
 select 'FIM' t, 'todos os testes passaram' resultado;

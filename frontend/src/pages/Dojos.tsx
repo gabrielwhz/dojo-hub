@@ -1,3 +1,4 @@
+import AjudaPagina from '../components/Ajuda'
 import { FormEvent, useState } from 'react'
 import { Copy, ExternalLink, Pencil, Plus, RefreshCw, MapPin } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
@@ -53,6 +54,11 @@ export default function Dojos() {
     <>
       <Cabecalho titulo="Dojôs" subtitulo="Locais de treino da academia. Cada dojô tem sua própria base de alunos e seu link de matrícula."
         acoes={pode.gerir && <Botao icone={<Plus className="size-4" />} onClick={() => setEditando({ ...vazio })}>Novo dojô</Botao>} />
+      <AjudaPagina id="dojos" passos={[
+          <>Cadastre cada <b>local de treino</b> da academia. Cada dojô tem a própria lista de alunos.</>,
+          <>Cada dojô tem um <b>link de matrícula</b>: copie e mande para os pais pelo WhatsApp ou Instagram.</>,
+          <>Use <b>Pausar</b> para parar de receber fichas, e <b>Novo link</b> se o link foi parar onde não devia.</>,
+        ]} />
 
       {dojos.length === 0 && (
         <Cartao className="p-10 text-center">

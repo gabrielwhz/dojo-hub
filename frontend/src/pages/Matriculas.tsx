@@ -1,8 +1,11 @@
+import AjudaPagina from '../components/Ajuda'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Copy, FileSignature, FileText, Printer, Send, Upload, X } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
+import { useAoVivo } from '../lib/aoVivo'
+import { contratoParaHtml, imprimirContrato } from '../lib/contrato'
 import { useAcademia } from '../contexts/Sessao'
 import { FORMAS, data, idade, mascaraCpf, mascaraTelefone, reais } from '../lib/formato'
 import {
@@ -26,7 +29,7 @@ export default function Matriculas() {
       .eq('academy_id', academia!.id).order('created_at', { ascending: false }).limit(300)
     if (dojoId) q = q.eq('dojo_id', dojoId)
     const mats = checar(await q) as any[]
-    const ids = mats.filter((m) => m.status === 'aguardando_assinatura').map((m) => m.id)
+    const ids = mats.filter((m) => m.status === 'aguardando_assinatura' || m.status === 'aguardando_aprovacao').map((m) => m.id)
     const contratos = ids.length
       ? (checar(await supabase.from('contratos').select('*').in('matricula_id', ids).neq('status', 'cancelado').order('created_at', { ascending: false })) as any[])
       : []
@@ -36,6 +39,8 @@ export default function Matriculas() {
     ])
     return { mats, contratos, planos: planos.data ?? [], grads: grads.data ?? [] }
   }, [academia?.id, dojoId])
+  // Ficha nova enviada pelos pais aparece sozinha na lista
+  useAoVivo(['matriculas', 'contratos'], recarregar, academia?.id)
 
   if (carregando && !dados) return <Carregando />
   if (erro) return <Erro msg={erro} />
@@ -76,21 +81,16 @@ export default function Matriculas() {
     } catch (e) { aviso.erro(e as Error) }
   }
 
-  function imprimir(c: any) {
-    const w = window.open('', '_blank')
-    if (!w) return
-    const html = c.conteudo_renderizado
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/^# (.*)$/gm, '<h1>$1</h1>').replace(/^## (.*)$/gm, '<h2>$1</h2>')
-      .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\*(.*?)\*/g, '<i>$1</i>')
-      .split(/\n{2,}/).map((p: string) => (p.startsWith('<h') ? p : `<p>${p}</p>`)).join('')
-    w.document.write(`<html><head><title>Contrato</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;line-height:1.55;font-size:13pt;color:#111}h1{font-size:18pt;text-align:center}h2{font-size:13pt;margin-top:24px}.ass{margin-top:80px;display:flex;justify-content:space-between;gap:40px}.ass div{flex:1;border-top:1px solid #000;padding-top:6px;text-align:center;font-size:11pt}</style></head><body>${html}<div class="ass"><div>${c.signatario_nome}<br>Responsável</div><div>${academia!.nome}</div></div><script>window.print()</script></body></html>`)
-    w.document.close()
-  }
+  const imprimir = (c: any) => imprimirContrato(c, academia!.nome)
 
   return (
     <>
       <Cabecalho titulo="Matrículas" subtitulo="Fichas recebidas pelo link, aprovação, contrato e assinatura." />
+      <AjudaPagina id="matriculas" passos={[
+          <>As fichas enviadas pelo link aparecem aqui sozinhas, na aba <b>Para aprovar</b>.</>,
+          <>Fichas com <b>✍️ Contrato assinado na ficha</b>: clique em <b>Revisar e aprovar</b>, confira e a matrícula já fica <b>ativa</b>.</>,
+          <>Fichas sem assinatura: ao aprovar, o contrato é gerado. Depois envie pelo ZapSign ou imprima, colha a assinatura e clique em <b>Subir assinado</b>.</>,
+        ]} />
       <Abas ativa={aba} onChange={setAba} abas={[
         { id: 'aguardando_aprovacao', rotulo: `Para aprovar (${qtd('aguardando_aprovacao')})` },
         { id: 'aguardando_assinatura', rotulo: `Aguardando assinatura (${qtd('aguardando_assinatura')})` },
@@ -121,14 +121,20 @@ export default function Matriculas() {
                       <Etiqueta cor={c.status === 'enviado' ? 'roxo' : 'amarelo'}>{c.status === 'enviado' ? 'Enviado p/ assinatura' : 'Não enviado'}</Etiqueta>
                       <span className="text-xs text-stone-500">{c.provedor === 'zapsign' ? 'ZapSign' : c.provedor === 'govbr_manual' ? 'gov.br (manual)' : 'Presencial'}{c.enviado_em ? ` · ${data(c.enviado_em)}` : ''}</span>
                     </div>
-                  ) : <StatusMatricula s={m.status} />}
+                  ) : (
+                    <div className="flex flex-col items-start gap-1">
+                      <StatusMatricula s={m.status} />
+                      {m.status === 'aguardando_aprovacao' && c?.status === 'assinado' && <Etiqueta cor="verde">✍️ Contrato assinado na ficha</Etiqueta>}
+                    </div>
+                  )}
                 </Td>
                 <Td className="text-right">
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {m.status === 'aguardando_aprovacao' && <>
                       <Botao tamanho="sm" icone={<Check className="size-3.5" />} onClick={() => setAprovando({
-                        m, plano_id: planos[0]?.id ?? '', valor: planos[0]?.valor_mensal ?? '', dia: '10', forma: 'boleto',
-                        graduacao: grads[0]?.id ?? '', provedor: 'zapsign',
+                        m, contrato: c?.status === 'assinado' ? c : null,
+                        plano_id: m.plano_id ?? planos[0]?.id ?? '', valor: m.valor_mensal ?? planos[0]?.valor_mensal ?? '',
+                        dia: String(m.dia_vencimento ?? 10), forma: 'boleto', graduacao: grads[0]?.id ?? '', provedor: 'zapsign',
                       })}>Revisar e aprovar</Botao>
                       <Botao tamanho="sm" variante="fantasma" onClick={() => recusar(m)}><X className="size-4" /></Botao>
                     </>}
@@ -158,15 +164,18 @@ export default function Matriculas() {
 
       <ModalAprovar estado={aprovando} setEstado={setAprovando} planos={planos} grads={grads}
         onAprovado={async (contratoId, provedor) => {
+          const jaAssinado = !!aprovando?.contrato
           setAprovando(null)
           await recarregar()
+          if (jaAssinado) { aviso.ok('Matrícula ativada! 🥋 O aluno já aparece como ativo.'); return }
           setAba('aguardando_assinatura')
           if (provedor === 'zapsign' && confirmar('Matrícula aprovada e contrato gerado. Enviar agora para assinatura pelo ZapSign?')) enviarZapSign(contratoId)
         }} />
 
       <Modal aberto={!!vendoContrato} onFechar={() => setVendoContrato(null)} titulo="Contrato gerado" largura="max-w-3xl"
         rodape={<><Botao variante="secundario" icone={<Printer className="size-4" />} onClick={() => imprimir(vendoContrato)}>Imprimir / PDF</Botao><Botao onClick={() => setVendoContrato(null)}>Fechar</Botao></>}>
-        <pre className="whitespace-pre-wrap font-serif text-sm leading-relaxed">{vendoContrato?.conteudo_renderizado}</pre>
+        <div className="font-serif text-[15px] leading-relaxed [&_h1]:mb-3 [&_h1]:text-center [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mb-1 [&_h2]:mt-4 [&_h2]:font-bold [&_p]:mb-3"
+          dangerouslySetInnerHTML={{ __html: contratoParaHtml(vendoContrato?.conteudo_renderizado ?? '') }} />
       </Modal>
     </>
   )
@@ -190,7 +199,7 @@ function ModalAprovar({ estado, setEstado, planos, grads, onAprovado }: {
         p_dia_vencimento: Number(estado.dia), p_forma_cobranca: estado.forma, p_graduacao: estado.graduacao || null,
         p_provedor_assinatura: estado.provedor,
       })) as string
-      aviso.ok('Matrícula aprovada e contrato gerado')
+      if (!estado.contrato) aviso.ok('Matrícula aprovada e contrato gerado')
       onAprovado(contratoId, estado.provedor)
     } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
   }
@@ -201,7 +210,7 @@ function ModalAprovar({ estado, setEstado, planos, grads, onAprovado }: {
 
   return (
     <Modal aberto onFechar={() => setEstado(null)} titulo={`Aprovar matrícula — ${m.alunos.nome}`} largura="max-w-3xl"
-      rodape={<><Botao variante="secundario" onClick={() => setEstado(null)}>Cancelar</Botao><Botao carregando={salvando} icone={<FileSignature className="size-4" />} onClick={aprovar}>Aprovar e gerar contrato</Botao></>}>
+      rodape={<><Botao variante="secundario" onClick={() => setEstado(null)}>Cancelar</Botao><Botao carregando={salvando} icone={<FileSignature className="size-4" />} onClick={aprovar}>{estado.contrato ? 'Aprovar e ativar matrícula' : 'Aprovar e gerar contrato'}</Botao></>}>
       <div className="grid gap-6 md:grid-cols-2">
         <div>
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Dados da ficha</h3>
@@ -221,6 +230,7 @@ function ModalAprovar({ estado, setEstado, planos, grads, onAprovado }: {
           </dl>
         </div>
         <div className="space-y-4">
+          {estado.contrato && <ContratoAssinado c={estado.contrato} />}
           <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Definido pela academia</h3>
           <Campo rotulo="Plano">
             <Selecao value={estado.plano_id} vazio="Personalizado" onChange={(e) => {
@@ -238,16 +248,35 @@ function ModalAprovar({ estado, setEstado, planos, grads, onAprovado }: {
           <Campo rotulo="Graduação inicial">
             <Selecao value={estado.graduacao} vazio="Sem graduação" onChange={(e) => set('graduacao', e.target.value)} opcoes={grads.map((g) => ({ valor: g.id, rotulo: g.nome }))} />
           </Campo>
-          <Campo rotulo="Assinatura do contrato">
+          {!estado.contrato && <Campo rotulo="Assinatura do contrato">
             <Selecao value={estado.provedor} onChange={(e) => set('provedor', e.target.value)} opcoes={[
               { valor: 'zapsign', rotulo: 'ZapSign — selfie + foto do documento (automático)' },
               { valor: 'govbr_manual', rotulo: 'gov.br — responsável assina e devolve o PDF' },
               { valor: 'presencial', rotulo: 'Presencial — assinado no papel e digitalizado' },
             ]} />
-          </Campo>
+          </Campo>}
+          {estado.contrato && <p className="text-xs text-amber-700">O contrato foi assinado com o plano escolhido na ficha. Se mudar o valor aqui, combine com o responsável.</p>}
           {planos.length === 0 && <p className="text-xs text-amber-700">Dica: cadastre planos em Configurações → Planos para preencher o valor automaticamente.</p>}
         </div>
       </div>
     </Modal>
+  )
+}
+
+/** Mostra a assinatura feita na ficha, com a selfie e as evidências. */
+function ContratoAssinado({ c }: { c: any }) {
+  const { academia } = useAcademia()
+  return (
+    <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-sm">
+      <p className="mb-2 font-semibold text-emerald-800">✍️ Contrato assinado na ficha</p>
+      <div className="flex items-center gap-3">
+        {c.assinatura_imagem && <img src={c.assinatura_imagem} alt="Assinatura" className="h-14 rounded border border-stone-200 bg-white px-2" />}
+        {c.selfie_imagem && <img src={c.selfie_imagem} alt="Selfie" className="size-14 rounded-lg object-cover ring-1 ring-stone-200" />}
+      </div>
+      <p className="mt-2 text-xs text-stone-600">
+        {c.signatario_nome} · {c.assinado_em ? new Date(c.assinado_em).toLocaleString('pt-BR') : ''}{c.evidencias?.ip ? ` · IP ${c.evidencias.ip}` : ''}
+      </p>
+      <button className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => imprimirContrato(c, academia!.nome)}>Ver / imprimir contrato assinado</button>
+    </div>
   )
 }

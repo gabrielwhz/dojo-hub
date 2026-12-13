@@ -12,13 +12,23 @@ const respVazio = { nome: '', cpf: '', telefone: '', email: '', parentesco: '' }
 
 /** Ficha de matrícula (usada no link público e no cadastro manual do ADM).
  *  Não tem graduação nem foto: esses campos são só do administrador. */
-export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha', comTermos = true }: {
-  onEnviar: (d: DadosFicha) => Promise<void>; textoBotao?: string; comTermos?: boolean
+export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha', comTermos = true, inicial, limparAoEnviar = true }: {
+  onEnviar: (d: DadosFicha) => Promise<void>
+  textoBotao?: string
+  comTermos?: boolean
+  inicial?: DadosFicha | null          // para voltar a esta etapa sem perder o que foi digitado
+  limparAoEnviar?: boolean
 }) {
-  const [a, setA] = useState(alunoVazio)
-  const [r, setR] = useState(respVazio)
-  const [proprio, setProprio] = useState(false)
-  const [aceite, setAceite] = useState(!comTermos)
+  const [a, setA] = useState(() => inicial ? {
+    ...alunoVazio, ...inicial.aluno,
+    cpf: mascaraCpf(inicial.aluno.cpf ?? ''), telefone: mascaraTelefone(inicial.aluno.telefone ?? ''), cep: mascaraCep(inicial.aluno.cep ?? ''),
+  } : alunoVazio)
+  const [r, setR] = useState(() => inicial?.responsavel ? {
+    ...respVazio, ...inicial.responsavel,
+    cpf: mascaraCpf(inicial.responsavel.cpf ?? ''), telefone: mascaraTelefone(inicial.responsavel.telefone ?? ''),
+  } : respVazio)
+  const [proprio, setProprio] = useState(Boolean(inicial && !inicial.responsavel))
+  const [aceite, setAceite] = useState(!comTermos || Boolean(inicial))
   const [erros, setErros] = useState<Record<string, string>>({})
   const [erroGeral, setErroGeral] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -65,7 +75,7 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
       const aluno = { ...a, cpf: soDigitos(a.cpf), telefone: soDigitos(a.telefone), cep: soDigitos(a.cep) }
       const responsavel = usarProprio ? null : { ...r, cpf: soDigitos(r.cpf), telefone: soDigitos(r.telefone) }
       await onEnviar({ aluno, responsavel })
-      setA(alunoVazio); setR(respVazio); setAceite(!comTermos)
+      if (limparAoEnviar) { setA(alunoVazio); setR(respVazio); setAceite(!comTermos) }
     } catch (e) {
       setErroGeral((e as Error).message)
     } finally {

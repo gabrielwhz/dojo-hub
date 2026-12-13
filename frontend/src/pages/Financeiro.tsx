@@ -1,8 +1,10 @@
+import AjudaPagina from '../components/Ajuda'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
+import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { FORMAS, data, hojeISO, mesAno, primeiroDiaMes, reais, somaMes } from '../lib/formato'
 import { ModalCobrancaAvulsa, TabelaCobrancas } from '../components/Cobrancas'
@@ -28,6 +30,12 @@ export default function Financeiro() {
           <Botao variante="fantasma" tamanho="sm" onClick={() => setMes(somaMes(mes, 1))}><ChevronRight className="size-4" /></Botao>
         </div>
       } />
+      <AjudaPagina id="financeiro" passos={[
+          <>Todo dia 1º as mensalidades do mês são criadas sozinhas (ou clique em <b>Gerar mensalidades</b>).</>,
+          <>A situação é automática: <b>No prazo</b> (ainda não venceu), <b>Pendente</b> (venceu e não foi paga) e <b>Pago</b>.</>,
+          <>Pagou em dinheiro? Clique em <b>Receber</b>. O valor entra no caixa e o boleto é cancelado no banco.</>,
+          <>Na aba <b>Caixa</b>, lance também as despesas (aluguel, material…) para ver o saldo do mês.</>,
+        ]} />
       <Abas ativa={aba} onChange={setAba} abas={[{ id: 'cobrancas', rotulo: 'Cobranças' }, { id: 'caixa', rotulo: 'Caixa' }, { id: 'resumo', rotulo: 'Resumo anual' }]} />
       {aba === 'cobrancas' && <AbaCobrancas mes={mes} situacaoInicial={params.get('situacao') ?? ''} />}
       {aba === 'caixa' && <AbaCaixa mes={mes} />}
@@ -53,6 +61,8 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
     if (dojoId) q = q.eq('dojo_id', dojoId)
     return checar(await q) as any[]
   }, [academia?.id, dojoId, mes, todasVencidas])
+  // Pagamento confirmado pelo banco (webhook) aparece sem precisar recarregar
+  useAoVivo(['cobrancas'], recarregar, academia?.id)
 
   const lista = useMemo(() => (dados ?? []).filter((c) =>
     (!situacao || c.situacao === situacao) && (!forma || c.forma_cobranca === forma) &&

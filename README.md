@@ -2,7 +2,7 @@
 
 Sistema web para **várias academias**. Cada dono cria a própria academia e, dentro dela, os **dojôs** (locais de treino), cada um com sua base de alunos.
 
-- **Matrícula online** por link (ficha para os pais), aprovação pelo ADM e **contrato com assinatura digital** (ZapSign com selfie e documento, ou gov.br manual)
+- **Matrícula online** por link: os pais preenchem a ficha, escolhem o plano e **assinam o contrato na hora** (assinatura na tela + selfie). O ADM só confere e aprova. Também dá para usar ZapSign, gov.br ou papel
 - **Financeiro**: mensalidades com boleto/PIX (Asaas), pagamento em espécie, caixa e situação automática (*no prazo / pendente / pago*)
 - **WhatsApp automático**: boleto do mês, lembretes, atraso e confirmação de pagamento
 - **Ranking** de atletas e de professores, por inscrição e colocação, com categorias de idade e ranking público opcional
@@ -27,7 +27,10 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 │   ├── functions/                  ← edge functions: boletos, WhatsApp, ZapSign, webhooks
 │   └── tests/                      ← teste automático do banco
 └── docs/
-    ├── REFERENCIA.md               ← permissões, fluxos, financeiro, integrações e ranking em detalhe
+    ├── GUIA-DO-SISTEMA.md          ← ⭐ comece por aqui: como tudo funciona, explicado passo a passo
+    ├── INTEGRACOES.md              ← como configurar Asaas, WhatsApp e ZapSign para um cliente
+    ├── REFERENCIA.md               ← permissões, fluxos, financeiro e ranking em detalhe
+    ├── WHATSAPP-META.md            ← passo a passo do WhatsApp pela API oficial da Meta
     └── emails/                     ← modelos de e-mail (confirmar conta e redefinir senha)
 ```
 
@@ -39,7 +42,7 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 No painel do Supabase: **SQL Editor → New query** → cole **todo** o conteúdo de **`supabase/INSTALAR_TUDO.sql`** → **Run**.
 Ao terminar, aparece *"Instalação concluída!"*. Rode só uma vez, num projeto novo.
 
-> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 07). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
+> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 10). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
 
 ### 2. Login (Supabase → Authentication → URL Configuration)
 - **Site URL**: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`
@@ -104,6 +107,7 @@ Fica em **`frontend/src/config.ts`** (URL do projeto e chave **anon**). A chave 
    supabase link --project-ref tjitjmimepbveuypklxi
    supabase functions deploy gerar-cobrancas
    supabase functions deploy processar-whatsapp
+   supabase functions deploy meta-templates
    supabase functions deploy enviar-contrato
    supabase functions deploy webhook-pagamento --no-verify-jwt
    supabase functions deploy webhook-zapsign   --no-verify-jwt
@@ -113,8 +117,8 @@ Fica em **`frontend/src/config.ts`** (URL do projeto e chave **anon**). A chave 
    select vault.create_secret('SUA_SERVICE_ROLE_KEY', 'service_role_key');
    ```
    Se o script avisou que o pg_cron não foi ativado, ative-o em *Database → Extensions* e rode de novo só o arquivo `supabase/migrations/…07_agendamentos.sql`.
-3. **Chaves do Asaas, WhatsApp (Z-API/Evolution) e ZapSign:** cadastre no próprio sistema, em **Configurações → Integrações**. Elas ficam criptografadas no Vault, e a tela mostra as URLs de webhook prontas para copiar.
+3. **Chaves do Asaas, WhatsApp e ZapSign:** cadastre no próprio sistema, em **Configurações → Integrações**. Elas ficam criptografadas no Vault, e a tela mostra as URLs de webhook prontas para copiar.
 
-Os detalhes de cada módulo estão em **[docs/REFERENCIA.md](docs/REFERENCIA.md)**.
+O passo a passo completo para configurar um cliente está em **[docs/INTEGRACOES.md](docs/INTEGRACOES.md)**, e a explicação de cada parte do sistema em **[docs/GUIA-DO-SISTEMA.md](docs/GUIA-DO-SISTEMA.md)**. Os detalhes de cada módulo estão em **[docs/REFERENCIA.md](docs/REFERENCIA.md)**. Para o WhatsApp pela API oficial da Meta, veja **[docs/WHATSAPP-META.md](docs/WHATSAPP-META.md)**.
 
 > ⚠️ O modelo de contrato que vem pronto é só um ponto de partida. Revise-o com um advogado antes de usar.

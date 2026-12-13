@@ -6,6 +6,7 @@ import { useCarregar } from '../lib/useCarregar'
 import { useAcademia } from '../contexts/Sessao'
 import { FORMAS, data, mascaraCpf, mascaraTelefone, reais, STATUS_MATRICULA } from '../lib/formato'
 import { TabelaCobrancas, ModalCobrancaAvulsa } from '../components/Cobrancas'
+import { imprimirContrato } from '../lib/contrato'
 import {
   AreaTexto, Avatar, Botao, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao,
   StatusMatricula, useAviso,
@@ -43,7 +44,7 @@ export default function AlunoDetalhe() {
       cobrancas = checar(await supabase.from('v_cobrancas').select('*').eq('aluno_id', id).order('vencimento', { ascending: false })) as any[]
       docs = checar(await supabase.from('documentos').select('*').eq('aluno_id', id).order('created_at', { ascending: false })) as any[]
       const matIds = (mats.data ?? []).map((m: any) => m.id)
-      if (matIds.length) contratos = checar(await supabase.from('contratos').select('id, status, provedor, assinado_em, arquivo_assinado_path, created_at, matricula_id').in('matricula_id', matIds).order('created_at', { ascending: false })) as any[]
+      if (matIds.length) contratos = checar(await supabase.from('contratos').select('id, status, provedor, assinado_em, arquivo_assinado_path, created_at, matricula_id, conteudo_renderizado, signatario_nome, signatario_cpf, assinatura_imagem, selfie_imagem, hash_conteudo, evidencias').in('matricula_id', matIds).order('created_at', { ascending: false })) as any[]
     }
     const foto = await urlAssinada('fotos-alunos', aluno.foto_path)
     const [profs, vinc, pts] = await Promise.all([
@@ -228,10 +229,12 @@ export default function AlunoDetalhe() {
                 {contratos.length + docs.length === 0 && <li className="px-5 py-8 text-center text-sm text-stone-500">Nenhum documento.</li>}
                 {contratos.map((c: any) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-                    <span className="flex items-center gap-2"><FileText className="size-4 text-brand-600" /> Contrato de matrícula · {c.provedor === 'zapsign' ? 'ZapSign' : c.provedor === 'govbr_manual' ? 'gov.br' : 'presencial'}</span>
+                    <span className="flex items-center gap-2"><FileText className="size-4 text-brand-600" /> Contrato de matrícula · {({ zapsign: 'ZapSign', govbr_manual: 'gov.br', presencial: 'presencial', na_ficha: 'assinado na ficha' } as Record<string, string>)[c.provedor]}</span>
                     <span className="flex items-center gap-2">
                       <Etiqueta cor={c.status === 'assinado' ? 'verde' : c.status === 'enviado' ? 'roxo' : 'cinza'}>{c.status}</Etiqueta>
-                      {c.arquivo_assinado_path && <Botao tamanho="sm" variante="fantasma" onClick={() => abrir('contratos', c.arquivo_assinado_path)}>Abrir PDF</Botao>}
+                      {c.arquivo_assinado_path
+                        ? <Botao tamanho="sm" variante="fantasma" onClick={() => abrir('contratos', c.arquivo_assinado_path)}>Abrir PDF</Botao>
+                        : <Botao tamanho="sm" variante="fantasma" onClick={() => imprimirContrato(c, academia!.nome)}>Ver contrato</Botao>}
                     </span>
                   </li>
                 ))}

@@ -1,3 +1,4 @@
+import AjudaPagina from '../../components/Ajuda'
 import { useState } from 'react'
 import { Copy, ExternalLink, Globe } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'
@@ -49,6 +50,12 @@ export default function Ranking() {
             </Botao>
           </div>
         )} />
+      <AjudaPagina id="ranking" passos={[
+          <>Em <b>Pontuação</b>, confira quantos pontos vale a inscrição e cada medalha em cada tipo de competição.</>,
+          <>Em <b>Competições</b>, cadastre o campeonato (nome, data, local e tipo).</>,
+          <>Em <b>Lançar resultados</b>: primeiro marque os <b>inscritos</b>, depois escolha a modalidade e marque 1º, 2º ou 3º lugar.</>,
+          <>O <b>Ranking geral</b> e o de <b>Professores</b> são calculados sozinhos. Se quiser, ative o ranking público e divulgue o link.</>,
+        ]} />
       <Abas ativa={aba} onChange={setAba} abas={abas} />
       {aba === 'geral' && <RankingGeral />}
       {aba === 'professores' && <RankingProfessores />}

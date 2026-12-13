@@ -18,6 +18,7 @@ import Configuracoes from './pages/config/Configuracoes'
 import FichaMatricula from './pages/publico/FichaMatricula'
 import AceitarConvite from './pages/publico/AceitarConvite'
 import { supabaseConfigurado } from './lib/supabase'
+import { AvisoNovaVersao, BarraProgresso } from './components/Avisos'
 
 function Protegido() {
   const { sessao, pronto } = useAuth()
@@ -49,6 +50,9 @@ export default function App() {
     )
   }
   return (
+    <>
+    <BarraProgresso />
+    <AvisoNovaVersao />
     <Routes>
       {/* Públicas */}
       <Route path="/matricula/:token" element={<FichaMatricula />} />
@@ -71,5 +75,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   )
 }

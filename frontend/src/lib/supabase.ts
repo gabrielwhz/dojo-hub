@@ -21,8 +21,11 @@ export function traduzirErro(msg: string): string {
   if (/User already registered/i.test(msg)) return 'Já existe uma conta com este e-mail.'
   if (/duplicate key.*cpf/i.test(msg)) return 'Já existe um cadastro com este CPF.'
   if (/duplicate key/i.test(msg)) return 'Registro duplicado.'
+  if (/permission denied for (table|function|schema)/i.test(msg)) return 'O banco ainda não liberou o acesso. Rode o arquivo supabase/migrations/…08_permissoes_api.sql no SQL Editor do Supabase.'
   if (/row-level security/i.test(msg)) return 'Você não tem permissão para esta ação.'
   if (/Invalid API key|No API key/i.test(msg)) return 'Chave do Supabase inválida. Confira SUPABASE_ANON_KEY em frontend/src/config.ts.'
+  if (/Error sending (confirmation|recovery|magic link) email/i.test(msg)) return 'Não foi possível enviar o e-mail. Confira o SMTP no Supabase (Authentication → Emails → SMTP Settings).'
+  if (/rate limit/i.test(msg)) return 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.'
   if (/Failed to fetch/i.test(msg)) return 'Sem conexão com o servidor. Verifique a internet ou a URL do Supabase em frontend/src/config.ts.'
   if (/Password should be/i.test(msg)) return 'A senha precisa ter pelo menos 6 caracteres.'
   return msg

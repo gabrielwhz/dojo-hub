@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'
 import { useCarregar } from '../../lib/useCarregar'
+import { useAoVivo } from '../../lib/aoVivo'
 import { useAcademia } from '../../contexts/Sessao'
 import { data } from '../../lib/formato'
 import { CATEGORIAS_IDADE, COLOCACOES, MODALIDADES, SEXOS, nomeCategoria, nomeModalidade } from '../../lib/ranking'
@@ -47,10 +48,12 @@ export default function RankingGeral() {
   const { dados: professores } = useCarregar(async () =>
     checar(await supabase.from('professores').select('id, nome').eq('academy_id', academia!.id).eq('ativo', true).order('nome')) as any[], [academia?.id])
 
-  const { dados, carregando, erro } = useCarregar(async () => checar(await supabase.rpc('ranking_geral', {
+  const { dados, carregando, erro, recarregar } = useCarregar(async () => checar(await supabase.rpc('ranking_geral', {
     p_academy: academia!.id, p_sexo: f.sexo || null, p_categoria: f.categoria || null, p_modalidade: f.modalidade || null,
     p_dojo: dojoId || null, p_professor: f.professor || null, p_ano: f.ano ? Number(f.ano) : null,
   })) as LinhaRanking[], [academia?.id, dojoId, f.sexo, f.categoria, f.modalidade, f.professor, f.ano])
+  // Resultado lançado por outro professor aparece sozinho
+  useAoVivo(['ranking_resultados'], recarregar, academia?.id)
 
   const lista = useMemo(() => {
     const b = busca.trim().toLowerCase()

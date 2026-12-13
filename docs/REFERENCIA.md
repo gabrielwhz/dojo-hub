@@ -21,6 +21,8 @@ Um membro com `dojo_id` preenchido em `academy_members` só enxerga aquele dojô
 
 ## 2. Fluxo da matrícula
 
+> **Padrão atual, com assinatura no ato da matrícula:** a ficha tem 3 etapas (dados → plano e contrato → assinatura na tela + selfie). O contrato é gravado já assinado, com evidências (hash SHA-256, IP, navegador, data e hora, assinatura e selfie). O ADM clica em **Revisar e aprovar**, e a matrícula fica **ativa**. Para desligar, use **Configurações → Contrato**. O fluxo abaixo vale para quando a assinatura na ficha está desligada.
+
 1. **Link público por dojô.** Cada dojô tem um `token_matricula`. O formulário público fica em, por exemplo, `seusite.com/matricula/<token>`. Ele chama `dojo_publico(token)` para exibir o cabeçalho e `enviar_ficha_matricula(...)` para enviar a ficha. O visitante anônimo **não acessa nenhuma tabela**, só essas duas funções.
    - Dados do aluno: nome, data de nascimento, CPF, endereço (a idade é calculada pelo banco, não é digitada).
    - Dados do responsável: nome, CPF, telefone (WhatsApp) e e-mail. Se o aluno tiver 18 anos ou mais, o próprio aluno pode ser o responsável.

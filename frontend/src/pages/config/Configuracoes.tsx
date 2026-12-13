@@ -1,3 +1,4 @@
+import AjudaPagina from '../../components/Ajuda'
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Upload } from 'lucide-react'
@@ -17,6 +18,11 @@ export default function Configuracoes() {
   return (
     <>
       <Cabecalho titulo="Configurações" />
+      <AjudaPagina id="configuracoes" passos={[
+          <><b>Academia</b>: dados, logo, multa e juros. <b>Planos</b>: os valores que aparecem na ficha de matrícula.</>,
+          <><b>Graduações</b>: as faixas e suas cores. <b>Contrato</b>: o texto do contrato e se ele é assinado na ficha.</>,
+          <><b>Equipe</b>: convide professores e financeiro. <b>Integrações</b>: boleto (Asaas), WhatsApp e ZapSign.</>,
+        ]} />
       <Abas ativa={aba} onChange={(a) => setParams({ aba: a })} abas={[
         { id: 'academia', rotulo: 'Academia' }, { id: 'planos', rotulo: 'Planos' }, { id: 'graduacoes', rotulo: 'Graduações' },
         { id: 'contrato', rotulo: 'Contrato' }, { id: 'equipe', rotulo: 'Equipe' }, { id: 'integracoes', rotulo: 'Integrações' },
@@ -200,37 +206,73 @@ const VARS_CONTRATO = ['academia_nome', 'academia_cnpj', 'dojo_nome', 'dojo_ende
 function Contrato() {
   const { academia } = useAcademia()
   const aviso = useAviso()
-  const { dados, setDados, carregando, erro } = useCarregar(async () =>
-    checar(await supabase.from('modelos_contrato').select('*').eq('academy_id', academia!.id).eq('padrao', true).maybeSingle()) as any, [academia?.id])
+  const { dados, setDados, carregando, erro } = useCarregar(async () => {
+    const modelo = checar(await supabase.from('modelos_contrato').select('*').eq('academy_id', academia!.id).eq('padrao', true).maybeSingle()) as any
+    const conf = checar(await supabase.from('academies').select('assinatura_na_ficha, exigir_selfie').eq('id', academia!.id).single()) as any
+    return { modelo, conf }
+  }, [academia?.id])
   if (carregando) return <Carregando />
   if (erro) return <Erro msg={erro} />
+  const { modelo, conf } = dados!
 
-  async function salvar() {
+  async function salvarModelo() {
     try {
-      if (dados?.id) checar(await supabase.from('modelos_contrato').update({ conteudo_markdown: dados.conteudo_markdown, nome: dados.nome }).eq('id', dados.id))
-      else checar(await supabase.from('modelos_contrato').insert({ academy_id: academia!.id, nome: 'Contrato padrão', padrao: true, conteudo_markdown: dados?.conteudo_markdown ?? '' }))
-      aviso.ok('Modelo de contrato salvo. Vale para os próximos contratos gerados.')
+      if (modelo?.id) checar(await supabase.from('modelos_contrato').update({ conteudo_markdown: modelo.conteudo_markdown }).eq('id', modelo.id))
+      else checar(await supabase.from('modelos_contrato').insert({ academy_id: academia!.id, nome: 'Contrato padrão', padrao: true, conteudo_markdown: modelo?.conteudo_markdown ?? '' }))
+      aviso.ok('Modelo de contrato salvo. Vale para os próximos contratos.')
+    } catch (e) { aviso.erro(e as Error) }
+  }
+  async function salvarConf(campo: string, valor: boolean) {
+    try {
+      checar(await supabase.from('academies').update({ [campo]: valor }).eq('id', academia!.id))
+      setDados({ ...dados!, conf: { ...conf, [campo]: valor } })
+      aviso.ok('Configuração salva')
     } catch (e) { aviso.erro(e as Error) }
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <Cartao titulo="Modelo de contrato" className="lg:col-span-2" acao={<Botao tamanho="sm" onClick={salvar}>Salvar</Botao>}>
-        <div className="p-5">
-          <AreaTexto rows={26} className="font-mono text-xs leading-relaxed" value={dados?.conteudo_markdown ?? ''}
-            onChange={(e) => setDados({ ...(dados ?? {}), conteudo_markdown: e.target.value })} />
-          <p className="mt-2 text-xs text-stone-500">Formato Markdown: <code># Título</code>, <code>## Seção</code>, <code>**negrito**</code>. Revise o texto com um advogado.</p>
+    <div className="space-y-6">
+      <Cartao titulo="Como o contrato é assinado">
+        <div className="space-y-4 p-5">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-4 accent-brand-600" checked={conf.assinatura_na_ficha} onChange={(e) => salvarConf('assinatura_na_ficha', e.target.checked)} />
+            <span>
+              <span className="font-medium">Assinar no ato da matrícula (recomendado)</span>
+              <span className="block text-sm text-stone-500">Na ficha online, os pais escolhem o plano, leem o contrato e assinam na tela. Você só confere e aprova, e a matrícula já fica ativa.
+                Desligado: a ficha só coleta os dados, e você envia o contrato depois (ZapSign, gov.br ou papel).</span>
+            </span>
+          </label>
+          <label className={`flex items-start gap-3 ${conf.assinatura_na_ficha ? '' : 'opacity-50'}`}>
+            <input type="checkbox" className="mt-1 size-4 accent-brand-600" disabled={!conf.assinatura_na_ficha} checked={conf.exigir_selfie} onChange={(e) => salvarConf('exigir_selfie', e.target.checked)} />
+            <span>
+              <span className="font-medium">Exigir selfie do responsável</span>
+              <span className="block text-sm text-stone-500">Junto com a assinatura, fica guardada uma foto de quem assinou (mais segurança em caso de contestação).</span>
+            </span>
+          </label>
+          <p className="rounded-lg bg-brand-50 p-3 text-xs text-stone-600">
+            Em cada assinatura ficam registrados: o texto exato do contrato e o código SHA-256 dele (uma impressão digital que muda se uma vírgula mudar), a imagem da assinatura, a selfie, a data e a hora, o IP e o navegador.
+          </p>
         </div>
       </Cartao>
-      <Cartao titulo="Variáveis">
-        <div className="space-y-1 p-5">
-          <p className="mb-3 text-xs text-stone-500">São trocadas automaticamente pelos dados da matrícula. Clique para copiar.</p>
-          {VARS_CONTRATO.map((v) => (
-            <button key={v} onClick={() => { navigator.clipboard.writeText(`{{${v}}}`); aviso.ok(`{{${v}}} copiado`) }}
-              className="block w-full rounded px-2 py-1 text-left font-mono text-xs text-stone-700 hover:bg-brand-50 hover:text-brand-700">{`{{${v}}}`}</button>
-          ))}
-        </div>
-      </Cartao>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Cartao titulo="Modelo de contrato" className="lg:col-span-2" acao={<Botao tamanho="sm" onClick={salvarModelo}>Salvar</Botao>}>
+          <div className="p-5">
+            <AreaTexto rows={26} className="font-mono text-xs leading-relaxed" value={modelo?.conteudo_markdown ?? ''}
+              onChange={(e) => setDados({ ...dados!, modelo: { ...(modelo ?? {}), conteudo_markdown: e.target.value } })} />
+            <p className="mt-2 text-xs text-stone-500">Formato: <code># Título</code>, <code>## Seção</code>, <code>**negrito**</code>. Revise o texto com um advogado.</p>
+          </div>
+        </Cartao>
+        <Cartao titulo="Variáveis">
+          <div className="space-y-1 p-5">
+            <p className="mb-3 text-xs text-stone-500">São trocadas automaticamente pelos dados da matrícula. Clique para copiar.</p>
+            {VARS_CONTRATO.map((v) => (
+              <button key={v} onClick={() => { navigator.clipboard.writeText(`{{${v}}}`); aviso.ok(`{{${v}}} copiado`) }}
+                className="block w-full rounded px-2 py-1 text-left font-mono text-xs text-stone-700 hover:bg-brand-50 hover:text-brand-700">{`{{${v}}}`}</button>
+            ))}
+          </div>
+        </Cartao>
+      </div>
     </div>
   )
 }
@@ -330,46 +372,81 @@ function Integracoes() {
 
   const copiar = (t: string) => { navigator.clipboard.writeText(t); aviso.ok('Copiado') }
   const token = () => crypto.randomUUID().replace(/-/g, '')
+  const Link = ({ href, children }: { href: string; children: React.ReactNode }) =>
+    <a href={href} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline">{children}</a>
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <CartaoIntegracao titulo="Boleto e PIX — Asaas" tipo="pagamento" atual={dados!.pagamento} onSalvo={recarregar}
-        campos={[{ k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' }]}
-        provedores={[{ valor: 'asaas', rotulo: 'Asaas' }]} rotuloSegredo="API Key do Asaas"
-        extra={(cfg) => (
-          <div className="space-y-2 rounded-lg bg-stone-50 p-3 text-xs">
-            <p className="font-medium text-stone-700">No Asaas → Integrações → Webhooks:</p>
-            <Copiavel rotulo="URL" valor={`${URL_SUPABASE}/functions/v1/webhook-pagamento?academia=${academia!.id}`} copiar={copiar} />
-            <Copiavel rotulo="Token de autenticação" valor={cfg.webhook_token} copiar={copiar} />
-            <p className="text-stone-500">Eventos: PAYMENT_RECEIVED, PAYMENT_CONFIRMED, PAYMENT_DELETED, PAYMENT_REFUNDED</p>
-          </div>
-        )} novoConfig={() => ({ sandbox: true, webhook_token: token() })} />
+    <>
+      <div className="mb-5 rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-600">
+        <b className="text-stone-800">Como funciona:</b> cada academia usa as <b>próprias contas</b> nos serviços abaixo. O dinheiro dos boletos cai na conta
+        Asaas da academia, e o WhatsApp sai do número dela. Siga os passos de cada cartão, cole as chaves e clique em <b>Salvar</b>.
+        As chaves ficam criptografadas e ninguém consegue lê-las de volta pelo sistema.
+      </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <CartaoIntegracao titulo="Boleto e PIX — Asaas" tipo="pagamento" atual={dados!.pagamento} onSalvo={recarregar}
+          campos={[{ k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' }]}
+          provedores={[{ valor: 'asaas', rotulo: 'Asaas' }]} rotuloSegredo="Chave de API do Asaas"
+          passos={() => [
+            <>Crie a conta da academia no <Link href="https://www.asaas.com">Asaas</Link>. Para testar sem dinheiro de verdade, use o <Link href="https://sandbox.asaas.com">Asaas Sandbox</Link> e deixe "Modo de testes" marcado.</>,
+            <>No Asaas, abra <b>Integrações → Chave de API</b>, gere a chave (começa com <code>$aact_</code>) e cole abaixo.</>,
+            <>Clique em <b>Salvar</b>. Depois, no Asaas, abra <b>Integrações → Webhooks</b>, crie um webhook com a <b>URL</b> e o <b>token</b> abaixo e marque os eventos indicados.</>,
+          ]}
+          extra={(cfg) => (
+            <div className="space-y-2 rounded-lg bg-stone-50 p-3 text-xs">
+              <p className="font-medium text-stone-700">Dados para o webhook do Asaas:</p>
+              <Copiavel rotulo="URL" valor={`${URL_SUPABASE}/functions/v1/webhook-pagamento?academia=${academia!.id}`} copiar={copiar} />
+              <Copiavel rotulo="Token de autenticação" valor={cfg.webhook_token} copiar={copiar} />
+              <p className="text-stone-500">Eventos: PAYMENT_RECEIVED, PAYMENT_CONFIRMED, PAYMENT_DELETED, PAYMENT_REFUNDED</p>
+            </div>
+          )} novoConfig={() => ({ sandbox: true, webhook_token: token() })} />
 
-      <CartaoIntegracao titulo="WhatsApp" tipo="whatsapp" atual={dados!.whatsapp} onSalvo={recarregar}
-        provedores={[{ valor: 'zapi', rotulo: 'Z-API' }, { valor: 'evolution', rotulo: 'Evolution API' }, { valor: 'meta', rotulo: 'Meta (API oficial)' }]}
-        camposPorProvedor={{
-          zapi: [{ k: 'instance_id', rotulo: 'ID da instância' }, { k: 'client_token', rotulo: 'Client-Token (segurança da conta)' }],
-          evolution: [{ k: 'base_url', rotulo: 'URL do servidor' }, { k: 'instance', rotulo: 'Nome da instância' }],
-          meta: [{ k: 'phone_number_id', rotulo: 'Phone number ID' }],
-        }}
-        rotuloSegredo="Token da instância / API key"
-        extra={(_, prov) => prov === 'meta' ? <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">A API oficial da Meta só permite iniciar conversas com templates aprovados. Para mensagens livres, use Z-API ou Evolution.</p> : null}
-        novoConfig={() => ({})} />
+        <CartaoIntegracao titulo="WhatsApp" tipo="whatsapp" atual={dados!.whatsapp} onSalvo={recarregar}
+          provedores={[{ valor: 'meta', rotulo: 'Meta (API oficial)' }, { valor: 'zapi', rotulo: 'Z-API' }, { valor: 'evolution', rotulo: 'Evolution API' }]}
+          camposPorProvedor={{
+            meta: [
+              { k: 'phone_number_id', rotulo: 'Identificação do número de telefone (Phone number ID)' },
+              { k: 'waba_id', rotulo: 'Identificação da conta do WhatsApp Business (WABA ID)' },
+            ],
+            zapi: [{ k: 'instance_id', rotulo: 'ID da instância' }, { k: 'client_token', rotulo: 'Client-Token (segurança da conta)' }],
+            evolution: [{ k: 'base_url', rotulo: 'URL do servidor' }, { k: 'instance', rotulo: 'Nome da instância' }],
+          }}
+          rotuloSegredo="Token (Meta: token permanente · Z-API: token da instância · Evolution: API key)"
+          passos={(prov) => prov === 'meta' ? [
+            <>No <Link href="https://developers.facebook.com/apps">Meta for Developers</Link>, crie um app com <b>WhatsApp</b> e adicione o número da academia (ele não pode estar em uso no aplicativo WhatsApp).</>,
+            <>Em <b>WhatsApp → Configuração da API</b>, copie o <b>Phone number ID</b> e o <b>WABA ID</b>.</>,
+            <>No <Link href="https://business.facebook.com/settings/system-users">Business Manager → Usuários do sistema</Link>, gere um <b>token permanente</b> com as permissões <code>whatsapp_business_messaging</code> e <code>whatsapp_business_management</code>.</>,
+            <>Salve e vá em <b>WhatsApp → Criar templates na Meta</b>. O passo a passo completo está em <code>docs/WHATSAPP-META.md</code>.</>,
+          ] : prov === 'zapi' ? [
+            <>Crie uma instância no <Link href="https://www.z-api.io">Z-API</Link> e leia o QR Code com o WhatsApp da academia (<b>Aparelhos conectados</b>).</>,
+            <>Copie o <b>ID</b> e o <b>Token da instância</b>. Na aba <b>Segurança</b>, gere o <b>Client-Token</b>.</>,
+            <>Cole abaixo, salve e depois ative o Client-Token no Z-API.</>,
+          ] : [
+            <>Instale ou contrate um servidor Evolution API e crie uma instância conectada ao WhatsApp da academia.</>,
+            <>Cole a URL do servidor, o nome da instância e a API key.</>,
+          ]}
+          extra={(_, prov) => prov === 'meta' ? <p className="rounded-lg bg-brand-50 p-3 text-xs text-stone-700">Pela API oficial, só templates aprovados podem iniciar conversa. Depois de salvar, vá em <b>WhatsApp</b> e clique em <b>Criar templates na Meta</b>.</p> : null}
+          novoConfig={() => ({})} />
 
-      <CartaoIntegracao titulo="Assinatura — ZapSign" tipo="assinatura" atual={dados!.assinatura} onSalvo={recarregar}
-        provedores={[{ valor: 'zapsign', rotulo: 'ZapSign' }]} rotuloSegredo="API Token do ZapSign"
-        campos={[
-          { k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' },
-          { k: 'biometria', rotulo: 'Biometria facial (selfie × documento) — custo extra', tipo: 'check' },
-        ]}
-        extra={(cfg) => (
-          <div className="space-y-2 rounded-lg bg-stone-50 p-3 text-xs">
-            <p className="font-medium text-stone-700">No ZapSign → Configurações → Webhooks:</p>
-            <Copiavel rotulo="URL" valor={`${URL_SUPABASE}/functions/v1/webhook-zapsign?academia=${academia!.id}`} copiar={copiar} />
-            <Copiavel rotulo="Header x-webhook-token" valor={cfg.webhook_token} copiar={copiar} />
-          </div>
-        )} novoConfig={() => ({ sandbox: true, biometria: false, webhook_token: token() })} />
-    </div>
+        <CartaoIntegracao titulo="Assinatura — ZapSign (opcional)" tipo="assinatura" atual={dados!.assinatura} onSalvo={recarregar}
+          provedores={[{ valor: 'zapsign', rotulo: 'ZapSign' }]} rotuloSegredo="Token da API do ZapSign"
+          campos={[
+            { k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' },
+            { k: 'biometria', rotulo: 'Biometria facial (selfie × documento), com custo extra', tipo: 'check' },
+          ]}
+          passos={() => [
+            <><b>Só precisa configurar se a assinatura na ficha estiver desligada</b> (Configurações → Contrato). Com ela ligada, os pais já assinam no sistema, sem custo.</>,
+            <>Crie a conta no <Link href="https://zapsign.com.br">ZapSign</Link>. Em <b>Configurações → Integração (API)</b>, copie o token e cole abaixo.</>,
+            <>Salve e, no ZapSign, cadastre o webhook com a <b>URL</b> e o header <b>x-webhook-token</b> abaixo.</>,
+          ]}
+          extra={(cfg) => (
+            <div className="space-y-2 rounded-lg bg-stone-50 p-3 text-xs">
+              <p className="font-medium text-stone-700">Dados para o webhook do ZapSign:</p>
+              <Copiavel rotulo="URL" valor={`${URL_SUPABASE}/functions/v1/webhook-zapsign?academia=${academia!.id}`} copiar={copiar} />
+              <Copiavel rotulo="Header x-webhook-token" valor={cfg.webhook_token} copiar={copiar} />
+            </div>
+          )} novoConfig={() => ({ sandbox: true, biometria: false, webhook_token: token() })} />
+      </div>
+    </>
   )
 }
 
@@ -386,8 +463,9 @@ function Copiavel({ rotulo, valor, copiar }: { rotulo: string; valor?: string; c
 }
 
 type CampoInteg = { k: string; rotulo: string; tipo?: 'texto' | 'check' }
-function CartaoIntegracao({ titulo, tipo, atual, onSalvo, provedores, campos = [], camposPorProvedor, rotuloSegredo, extra, novoConfig }: {
+function CartaoIntegracao({ titulo, tipo, atual, onSalvo, provedores, campos = [], camposPorProvedor, rotuloSegredo, extra, novoConfig, passos }: {
   titulo: string; tipo: string; atual: any; onSalvo: () => void; provedores: { valor: string; rotulo: string }[]
+  passos?: (prov: string) => React.ReactNode[]
   campos?: CampoInteg[]; camposPorProvedor?: Record<string, CampoInteg[]>; rotuloSegredo: string
   extra?: (cfg: any, prov: string) => React.ReactNode; novoConfig: () => any
 }) {
@@ -412,6 +490,13 @@ function CartaoIntegracao({ titulo, tipo, atual, onSalvo, provedores, campos = [
     <Cartao titulo={titulo} acao={atual ? <Etiqueta cor="verde">Conectado</Etiqueta> : <Etiqueta>Não configurado</Etiqueta>}>
       <div className="space-y-4 p-5">
         {provedores.length > 1 && <Campo rotulo="Provedor"><Selecao value={prov} onChange={(e) => setProv(e.target.value)} opcoes={provedores} /></Campo>}
+        {passos && (
+          <ol className="space-y-2 rounded-lg border border-brand-100 bg-brand-50/60 p-3 text-xs leading-relaxed text-stone-700">
+            {passos(prov).map((p, i) => (
+              <li key={i} className="flex gap-2"><span className="mt-px flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">{i + 1}</span><span>{p}</span></li>
+            ))}
+          </ol>
+        )}
         {lista.map((c) => c.tipo === 'check' ? (
           <label key={c.k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand-600" checked={!!cfg[c.k]} onChange={(e) => setCfg({ ...cfg, [c.k]: e.target.checked })} />{c.rotulo}</label>
         ) : (

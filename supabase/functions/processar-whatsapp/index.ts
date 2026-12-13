@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     try {
       const integ = await integracao(db, m.academy_id, "whatsapp");
       if (!integ) throw new Error("Academia sem WhatsApp configurado");
-      const idProvedor = await enviarWhatsApp(integ, m.telefone, m.texto);
+      const idProvedor = await enviarWhatsApp(integ, m);
       await db.rpc("marcar_mensagem", { p_id: m.id, p_ok: true, p_provider_id: idProvedor });
       enviadas++;
       await new Promise((r) => setTimeout(r, 1500)); // ritmo humano: reduz risco de bloqueio do número

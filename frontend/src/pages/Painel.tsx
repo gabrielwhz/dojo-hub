@@ -1,14 +1,16 @@
+import AjudaPagina from '../components/Ajuda'
 import { Link } from 'react-router-dom'
 import { Users, ClipboardList, PenLine, Cake, AlertTriangle } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
+import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { reais, data } from '../lib/formato'
 import { Cabecalho, Carregando, Cartao, Erro, Indicador, SituacaoCobranca, Tabela, Td } from '../components/ui'
 
 export default function Painel() {
   const { academia, dojoId, pode, dojos } = useAcademia()
-  const { dados, carregando, erro } = useCarregar(async () => {
+  const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     const resumo = checar(await supabase.rpc('painel_resumo', { p_academy: academia!.id, p_dojo: dojoId })) as any
     let atrasadas: any[] = []
     if (pode.financeiro) {
@@ -19,6 +21,8 @@ export default function Painel() {
     }
     return { resumo, atrasadas }
   }, [academia?.id, dojoId, pode.financeiro])
+  // Atualiza sozinho quando chega ficha nova, pagamento ou aluno novo
+  useAoVivo(['matriculas', 'cobrancas', 'alunos'], recarregar, academia?.id)
 
   if (carregando) return <Carregando />
   if (erro) return <Erro msg={erro} />
@@ -30,6 +34,11 @@ export default function Painel() {
   return (
     <>
       <Cabecalho titulo={`Olá! 🥋`} subtitulo={`${academia?.nome} · ${nomeDojo}`} />
+      <AjudaPagina id="painel" passos={[
+          <>Aqui fica o resumo da academia (ou do dojô escolhido no topo da tela).</>,
+          <>Os números se atualizam sozinhos quando chega uma ficha nova ou um pagamento é confirmado.</>,
+          <>Clique nos cartões de <b>Fichas para aprovar</b> ou <b>Aguardando assinatura</b> para ir direto às matrículas.</>,
+        ]} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador rotulo="Alunos ativos" valor={r.alunos_ativos} icone={<Users className="size-4" />} />

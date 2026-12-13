@@ -17,3 +17,9 @@
 }
 
 body { @apply bg-[#F4F6F5] text-stone-900 antialiased; }
+
+/* Barrinha de progresso do topo */
+@keyframes progresso {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

@@ -1,8 +1,10 @@
+import AjudaPagina from '../components/Ajuda'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
+import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { mascaraTelefone } from '../lib/formato'
 import { Abas, AreaTexto, Botao, Cabecalho, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao, Tabela, Td, useAviso } from '../components/ui'
@@ -29,6 +31,12 @@ export default function WhatsApp() {
   return (
     <>
       <Cabecalho titulo="WhatsApp" subtitulo="Mensagens automáticas de matrícula e da régua de cobrança." />
+      <AjudaPagina id="whatsapp" passos={[
+          <>Estas são as mensagens que o sistema manda sozinho: ficha recebida, contrato, boleto, lembretes, atraso e pagamento confirmado.</>,
+          <>Ligue ou desligue cada uma e ajuste os dias dos lembretes.</>,
+          <>Usando a <b>API oficial da Meta</b>? Clique em <b>Criar templates na Meta</b> e espere a aprovação.</>,
+          <>Em <b>Histórico de envios</b> você vê o que saiu e o motivo de qualquer erro.</>,
+        ]} />
       <Abas ativa={aba} onChange={setAba} abas={[{ id: 'modelos', rotulo: 'Mensagens automáticas' }, { id: 'historico', rotulo: 'Histórico de envios' }]} />
       {aba === 'modelos' ? <Modelos /> : <Historico />}
     </>
@@ -41,20 +49,23 @@ function Modelos() {
   const [editando, setEditando] = useState<any | null>(null)
   const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     const modelos = checar(await supabase.from('modelos_mensagem').select('*').eq('academy_id', academia!.id)) as any[]
-    const integ = checar(await supabase.from('integracoes').select('provedor, ativo').eq('academy_id', academia!.id).eq('tipo', 'whatsapp').maybeSingle()) as any
+    const integ = checar(await supabase.from('integracoes').select('provedor, ativo, config').eq('academy_id', academia!.id).eq('tipo', 'whatsapp').maybeSingle()) as any
     return { modelos, integ }
   }, [academia?.id])
 
   if (carregando) return <Carregando />
   if (erro) return <Erro msg={erro} />
+  const ehMeta = dados!.integ?.provedor === 'meta'
   const ordem = Object.keys(GATILHOS)
   const modelos = [...dados!.modelos].sort((a, b) => ordem.indexOf(a.gatilho) - ordem.indexOf(b.gatilho) || a.dias - b.dias)
 
   async function salvar() {
     try {
-      const { id, gatilho, dias, texto, ativo } = editando
-      if (id) checar(await supabase.from('modelos_mensagem').update({ texto, ativo, dias: Number(dias) }).eq('id', id))
-      else checar(await supabase.from('modelos_mensagem').insert({ academy_id: academia!.id, gatilho, dias: Number(dias), texto, ativo: true }))
+      const { id, gatilho, dias, texto, ativo, meta_template, meta_variaveis } = editando
+      const vars = (Array.isArray(meta_variaveis) ? meta_variaveis : String(meta_variaveis ?? '').split(',')).map((v: string) => v.trim()).filter(Boolean)
+      const meta = meta_template ? { meta_template: meta_template.trim(), meta_variaveis: vars } : {}
+      if (id) checar(await supabase.from('modelos_mensagem').update({ texto, ativo, dias: Number(dias), ...meta }).eq('id', id))
+      else checar(await supabase.from('modelos_mensagem').insert({ academy_id: academia!.id, gatilho, dias: Number(dias), texto, ativo: true, ...meta }))
       aviso.ok('Mensagem salva'); setEditando(null); recarregar()
     } catch (e) { aviso.erro(e as Error) }
   }
@@ -74,6 +85,7 @@ function Modelos() {
           {pode.gerir && <Link to="/configuracoes?aba=integracoes" className="font-medium underline">Configurar agora</Link>}
         </div>
       )}
+      {ehMeta && pode.gerir && <PainelTemplatesMeta />}
       <div className="mb-4 flex justify-end">
         {pode.gerir && <Botao variante="secundario" icone={<Plus className="size-4" />} onClick={() => setEditando({ gatilho: 'atraso', dias: 10, texto: '', ativo: true })}>Novo lembrete</Botao>}
       </div>
@@ -90,7 +102,14 @@ function Modelos() {
                 <input type="checkbox" disabled={!pode.gerir} checked={m.ativo} onChange={() => alternar(m)} className="size-4 accent-brand-600" />
               </label>
             </div>
-            <div className="mt-3 rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-sm text-stone-800 shadow-sm whitespace-pre-wrap">{preencher(m.texto)}</div>
+            {ehMeta ? (
+              <div className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-stone-600">
+                Template na Meta: <b className="font-mono">{m.meta_template ?? '—'}</b>
+                <div className="mt-1">Variáveis: {(m.meta_variaveis ?? []).map((v: string, i: number) => <span key={v} className="mr-1 font-mono">{`{{${i + 1}}}`}={v}</span>)}</div>
+              </div>
+            ) : (
+              <div className="mt-3 rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-sm text-stone-800 shadow-sm whitespace-pre-wrap">{preencher(m.texto)}</div>
+            )}
             {pode.gerir && <div className="mt-3 text-right"><Botao tamanho="sm" variante="secundario" onClick={() => setEditando({ ...m })}>Editar</Botao></div>}
           </Cartao>
         ))}
@@ -114,7 +133,18 @@ function Modelos() {
                 </Campo>
               )}
             </div>
-            <Campo rotulo="Texto">
+            {ehMeta && (
+              <div className="grid gap-3 rounded-lg bg-brand-50 p-3 sm:grid-cols-2">
+                <Campo rotulo="Nome do template na Meta" ajuda="Precisa estar aprovado na Meta">
+                  <Entrada className="font-mono" value={editando.meta_template ?? ''} onChange={(e) => setEditando({ ...editando, meta_template: e.target.value })} />
+                </Campo>
+                <Campo rotulo="Variáveis {{1}}, {{2}}… (em ordem, separadas por vírgula)">
+                  <Entrada className="font-mono text-xs" value={Array.isArray(editando.meta_variaveis) ? editando.meta_variaveis.join(', ') : (editando.meta_variaveis ?? '')}
+                    onChange={(e) => setEditando({ ...editando, meta_variaveis: e.target.value })} />
+                </Campo>
+              </div>
+            )}
+            <Campo rotulo={ehMeta ? 'Texto (usado só com Z-API/Evolution; na Meta vale o template aprovado)' : 'Texto'}>
               <AreaTexto rows={5} value={editando.texto} onChange={(e) => setEditando({ ...editando, texto: e.target.value })} />
             </Campo>
             <div>
@@ -142,11 +172,12 @@ function Modelos() {
 function Historico() {
   const { academia } = useAcademia()
   const [status, setStatus] = useState('')
-  const { dados, carregando, erro } = useCarregar(async () => {
+  const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     let q = supabase.from('mensagens_whatsapp').select('*, responsaveis(nome)').eq('academy_id', academia!.id).order('created_at', { ascending: false }).limit(200)
     if (status) q = q.eq('status', status)
     return checar(await q) as any[]
   }, [academia?.id, status])
+  useAoVivo(['mensagens_whatsapp'], recarregar, academia?.id)
   const cor: Record<string, any> = { enviada: 'verde', pendente: 'amarelo', enviando: 'azul', erro: 'vermelho', cancelada: 'cinza' }
 
   return (
@@ -168,6 +199,75 @@ function Historico() {
           ))}
         </Tabela>
       )}
+    </Cartao>
+  )
+}
+
+const COR_STATUS: Record<string, any> = { APPROVED: 'verde', PENDING: 'amarelo', IN_APPEAL: 'amarelo', REJECTED: 'vermelho', PAUSED: 'vermelho', DISABLED: 'vermelho', NAO_CRIADO: 'cinza' }
+const NOME_STATUS: Record<string, string> = { APPROVED: 'Aprovado', PENDING: 'Em análise', IN_APPEAL: 'Em recurso', REJECTED: 'Rejeitado', PAUSED: 'Pausado', DISABLED: 'Desativado', NAO_CRIADO: 'Não criado' }
+
+/** Templates exigidos pela API oficial da Meta: status, criação automática e teste. */
+function PainelTemplatesMeta() {
+  const { academia } = useAcademia()
+  const aviso = useAviso()
+  const [lista, setLista] = useState<any[] | null>(null)
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const [fone, setFone] = useState('')
+
+  async function chamar(acao: string, extra: Record<string, unknown> = {}) {
+    const { data, error } = await supabase.functions.invoke('meta-templates', { body: { academy_id: academia!.id, acao, ...extra } })
+    if (error) {
+      const d = await (error as any).context?.json?.().catch(() => null)
+      throw new Error(d?.erro ? `${d.erro}${d.detalhe ? ` — ${d.detalhe}` : ''}` : error.message)
+    }
+    return data
+  }
+  async function status() {
+    setOcupado('status')
+    try { setLista((await chamar('status')).templates) } catch (e) { aviso.erro(e as Error) } finally { setOcupado(null) }
+  }
+  async function criar() {
+    setOcupado('criar')
+    try { await chamar('criar'); aviso.ok('Templates enviados para aprovação da Meta (costuma levar de minutos a algumas horas).'); await status() }
+    catch (e) { aviso.erro(e as Error) } finally { setOcupado(null) }
+  }
+  async function teste() {
+    setOcupado('teste')
+    try { await chamar('teste', { telefone: fone }); aviso.ok('Mensagem de teste (hello_world) enviada! Confira o WhatsApp.') }
+    catch (e) { aviso.erro(e as Error) } finally { setOcupado(null) }
+  }
+
+  return (
+    <Cartao className="mb-5" titulo="Templates da Meta (API oficial)" acao={
+      <div className="flex gap-2">
+        <Botao tamanho="sm" variante="secundario" carregando={ocupado === 'status'} onClick={status}>Verificar status</Botao>
+        <Botao tamanho="sm" carregando={ocupado === 'criar'} onClick={criar}>Criar templates na Meta</Botao>
+      </div>
+    }>
+      <div className="space-y-4 p-5">
+        <p className="text-sm text-stone-600">
+          Pela API oficial, o WhatsApp só entrega mensagens iniciadas pela academia usando <b>templates aprovados</b>.
+          Clique em <b>Criar templates na Meta</b> uma vez; depois de aprovados, as mensagens automáticas passam a usar esses templates.
+        </p>
+        {lista && (
+          <Tabela colunas={['Template', 'Quando', 'Status']}>
+            {lista.map((t) => (
+              <tr key={t.nome} className="align-top">
+                <Td><div className="font-mono text-xs">{t.nome}</div><div className="mt-1 max-w-md text-xs text-stone-500">{t.texto}</div></Td>
+                <Td className="whitespace-nowrap text-stone-600">{GATILHOS[t.gatilho]?.nome}</Td>
+                <Td><Etiqueta cor={COR_STATUS[t.status] ?? 'cinza'}>{NOME_STATUS[t.status] ?? t.status}</Etiqueta>
+                  {t.motivo && t.motivo !== 'NONE' && <div className="mt-1 text-xs text-red-600">{t.motivo}</div>}</Td>
+              </tr>
+            ))}
+          </Tabela>
+        )}
+        <div className="flex flex-wrap items-end gap-2 border-t border-stone-100 pt-4">
+          <Campo rotulo="Testar a conexão (envia o template hello_world)">
+            <Entrada className="w-56" placeholder="5519999990000" value={fone} onChange={(e) => setFone(e.target.value)} />
+          </Campo>
+          <Botao variante="secundario" carregando={ocupado === 'teste'} onClick={teste}>Enviar teste</Botao>
+        </div>
+      </div>
     </Cartao>
   )
 }
