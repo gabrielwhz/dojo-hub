@@ -11,7 +11,7 @@ import { Abas, AreaTexto, Botao, Cabecalho, Campo, Carregando, Cartao, confirmar
 
 const GATILHOS: Record<string, { nome: string; quando: (d: number) => string; temDias?: boolean }> = {
   matricula_recebida: { nome: 'Ficha recebida', quando: () => 'Quando os pais enviam a ficha online' },
-  contrato_para_assinar: { nome: 'Contrato para assinar', quando: () => 'Quando o contrato é enviado ao ZapSign' },
+  contrato_para_assinar: { nome: 'Contrato para assinar (não usado)', quando: () => 'Não é mais usado: o contrato é assinado na ficha' },
   cobranca_gerada: { nome: 'Boleto do mês', quando: () => 'Quando o boleto/PIX é emitido' },
   lembrete_antes: { nome: 'Lembrete antes do vencimento', quando: (d) => `${d} dia(s) antes do vencimento, às 9h`, temDias: true },
   vence_hoje: { nome: 'Vence hoje', quando: () => 'No dia do vencimento, às 9h' },
@@ -32,7 +32,7 @@ export default function WhatsApp() {
     <>
       <Cabecalho titulo="WhatsApp" subtitulo="Mensagens automáticas de matrícula e da régua de cobrança." />
       <AjudaPagina id="whatsapp" passos={[
-          <>Estas são as mensagens que o sistema manda sozinho: ficha recebida, contrato, boleto, lembretes, atraso e pagamento confirmado.</>,
+          <>Estas são as mensagens que o sistema manda sozinho: ficha recebida, boleto do mês, lembretes, atraso e pagamento confirmado.</>,
           <>Ligue ou desligue cada uma e ajuste os dias dos lembretes.</>,
           <>Usando a <b>API oficial da Meta</b>? Clique em <b>Criar templates na Meta</b> e espere a aprovação.</>,
           <>Em <b>Histórico de envios</b> você vê o que saiu e o motivo de qualquer erro.</>,
@@ -57,7 +57,7 @@ function Modelos() {
   if (erro) return <Erro msg={erro} />
   const ehMeta = dados!.integ?.provedor === 'meta'
   const ordem = Object.keys(GATILHOS)
-  const modelos = [...dados!.modelos].sort((a, b) => ordem.indexOf(a.gatilho) - ordem.indexOf(b.gatilho) || a.dias - b.dias)
+  const modelos = [...dados!.modelos].filter((m) => m.gatilho !== 'contrato_para_assinar').sort((a, b) => ordem.indexOf(a.gatilho) - ordem.indexOf(b.gatilho) || a.dias - b.dias)
 
   async function salvar() {
     try {
@@ -125,7 +125,7 @@ function Modelos() {
             <div className="grid grid-cols-2 gap-3">
               <Campo rotulo="Quando enviar">
                 <Selecao disabled={!!editando.id} value={editando.gatilho} onChange={(e) => setEditando({ ...editando, gatilho: e.target.value })}
-                  opcoes={Object.entries(GATILHOS).map(([valor, g]) => ({ valor, rotulo: g.nome }))} />
+                  opcoes={Object.entries(GATILHOS).filter(([v]) => v !== 'contrato_para_assinar').map(([valor, g]) => ({ valor, rotulo: g.nome }))} />
               </Campo>
               {GATILHOS[editando.gatilho].temDias && (
                 <Campo rotulo={editando.gatilho === 'atraso' ? 'Dias após o vencimento' : 'Dias antes do vencimento'}>

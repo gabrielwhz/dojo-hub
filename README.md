@@ -2,7 +2,7 @@
 
 Sistema web para **várias academias**. Cada dono cria a própria academia e, dentro dela, os **dojôs** (locais de treino), cada um com sua base de alunos.
 
-- **Matrícula online** por link: os pais preenchem a ficha, escolhem o plano e **assinam o contrato na hora** (assinatura na tela + selfie tirada na hora; no computador, a selfie é tirada pelo celular via QR Code). O ADM só confere e aprova. Também dá para usar ZapSign, gov.br ou papel
+- **Matrícula online** por link: os pais preenchem a ficha, escolhem o plano e **assinam o contrato na hora** (assinatura na tela + selfie tirada na hora; no computador, a selfie é tirada pelo celular via QR Code). A academia só **aceita ou recusa**
 - **Financeiro**: mensalidades com boleto/PIX (Asaas), pagamento em espécie, caixa e situação automática (*no prazo / pendente / pago*)
 - **WhatsApp automático**: boleto do mês, lembretes, atraso e confirmação de pagamento
 - **Ranking** de atletas e de professores, por inscrição e colocação, com categorias de idade e ranking público opcional
@@ -24,11 +24,11 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 ├── supabase/
 │   ├── INSTALAR_TUDO.sql           ← ⭐ banco completo em um único comando
 │   ├── migrations/                 ← o mesmo banco, separado por módulo (histórico)
-│   ├── functions/                  ← edge functions: boletos, WhatsApp, ZapSign, webhooks
+│   ├── functions/                  ← edge functions: boletos, WhatsApp e webhook de pagamento
 │   └── tests/                      ← teste automático do banco
 └── docs/
     ├── GUIA-DO-SISTEMA.md          ← ⭐ comece por aqui: como tudo funciona, explicado passo a passo
-    ├── INTEGRACOES.md              ← como configurar Asaas, WhatsApp e ZapSign para um cliente
+    ├── INTEGRACOES.md              ← como configurar Asaas e WhatsApp para um cliente
     ├── REFERENCIA.md               ← permissões, fluxos, financeiro e ranking em detalhe
     ├── WHATSAPP-META.md            ← passo a passo do WhatsApp pela API oficial da Meta
     └── emails/                     ← modelos de e-mail (confirmar conta e redefinir senha)
@@ -42,7 +42,7 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 No painel do Supabase: **SQL Editor → New query** → cole **todo** o conteúdo de **`supabase/INSTALAR_TUDO.sql`** → **Run**.
 Ao terminar, aparece *"Instalação concluída!"*. Rode só uma vez, num projeto novo.
 
-> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 11). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
+> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 12). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
 
 ### 2. Login (Supabase → Authentication → URL Configuration)
 - **Site URL**: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`
@@ -69,7 +69,7 @@ Cole o HTML inteiro no campo *Message body* e salve.
    `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
 
 ### 4. Primeiro teste
-Crie uma conta → crie a academia → cadastre um dojô → em **Dojôs**, copie o link de matrícula, abra e preencha uma ficha → em **Matrículas**, aprove → em **Ranking**, cadastre uma competição e lance resultados.
+Crie uma conta → crie a academia → cadastre um plano (Configurações → Planos) e um dojô → em **Dojôs**, copie o link de matrícula, abra, preencha, assine e tire a selfie → em **Matrículas**, clique em **Aceitar** → em **Ranking**, cadastre uma competição e lance resultados.
 
 ---
 
@@ -108,16 +108,14 @@ Fica em **`frontend/src/config.ts`** (URL do projeto e chave **anon**). A chave 
    supabase functions deploy gerar-cobrancas
    supabase functions deploy processar-whatsapp
    supabase functions deploy meta-templates
-   supabase functions deploy enviar-contrato
    supabase functions deploy webhook-pagamento --no-verify-jwt
-   supabase functions deploy webhook-zapsign   --no-verify-jwt
    ```
 2. **Rotinas automáticas:** o `INSTALAR_TUDO.sql` já agenda as rotinas. Para as que chamam edge functions (boletos e WhatsApp), guarde a service role key no Vault uma vez, pelo SQL Editor:
    ```sql
    select vault.create_secret('SUA_SERVICE_ROLE_KEY', 'service_role_key');
    ```
    Se o script avisou que o pg_cron não foi ativado, ative-o em *Database → Extensions* e rode de novo só o arquivo `supabase/migrations/…07_agendamentos.sql`.
-3. **Chaves do Asaas, WhatsApp e ZapSign:** cadastre no próprio sistema, em **Configurações → Integrações**. Elas ficam criptografadas no Vault, e a tela mostra as URLs de webhook prontas para copiar.
+3. **Chaves do Asaas e do WhatsApp:** cadastre no próprio sistema, em **Configurações → Integrações**. Elas ficam criptografadas no Vault, e a tela mostra as URLs de webhook prontas para copiar.
 
 O passo a passo completo para configurar um cliente está em **[docs/INTEGRACOES.md](docs/INTEGRACOES.md)**, e a explicação de cada parte do sistema em **[docs/GUIA-DO-SISTEMA.md](docs/GUIA-DO-SISTEMA.md)**. Os detalhes de cada módulo estão em **[docs/REFERENCIA.md](docs/REFERENCIA.md)**. Para o WhatsApp pela API oficial da Meta, veja **[docs/WHATSAPP-META.md](docs/WHATSAPP-META.md)**.
 

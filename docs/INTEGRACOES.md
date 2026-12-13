@@ -7,7 +7,7 @@ Este guia é para você, que vai implantar o sistema para academias clientes.
 | Quando | O quê | Quem faz |
 |---|---|---|
 | **Uma vez** (para todo o sistema) | Publicar as edge functions e guardar a `service_role_key` no Vault (passo 0 abaixo) | Você |
-| **Por cliente** | Criar as contas da academia no Asaas, no WhatsApp e no ZapSign, e colar as chaves em **Configurações → Integrações** | Você, junto com o cliente |
+| **Por cliente** | Criar as contas da academia no Asaas e no WhatsApp, e colar as chaves em **Configurações → Integrações** | Você, junto com o cliente |
 
 Cada academia usa as **próprias contas**: o dinheiro dos boletos cai na conta Asaas **dela**, e as mensagens saem do WhatsApp **dela**. O sistema guarda as chaves de cada academia separadas e criptografadas.
 
@@ -28,9 +28,7 @@ npx supabase link --project-ref tjitjmimepbveuypklxi
 npx supabase functions deploy gerar-cobrancas
 npx supabase functions deploy processar-whatsapp
 npx supabase functions deploy meta-templates
-npx supabase functions deploy enviar-contrato
 npx supabase functions deploy webhook-pagamento --no-verify-jwt
-npx supabase functions deploy webhook-zapsign   --no-verify-jwt
 ```
 
 Depois, no **SQL Editor** do Supabase, guarde a chave de servidor. Ela fica em *Project Settings → API Keys → service_role*:
@@ -88,7 +86,7 @@ Escolha **um** provedor:
 5. Na Meta, cadastre uma **forma de pagamento** (WhatsApp Manager → Faturamento).
 6. Clique em **Salvar** no sistema. Depois vá em **WhatsApp**:
    - **Enviar teste:** coloque o seu número (ex.: `5519999990000`). Deve chegar um "Hello World".
-   - **Criar templates na Meta:** envia os 7 templates para aprovação.
+   - **Criar templates na Meta:** envia os 6 templates para aprovação.
    - **Verificar status:** aguarde todos ficarem **Aprovado**.
 
 Mais detalhes e erros comuns: `docs/WHATSAPP-META.md`.
@@ -104,14 +102,9 @@ Mais detalhes e erros comuns: `docs/WHATSAPP-META.md`.
 
 ---
 
-## 3. Assinatura: ZapSign (opcional)
+## 3. Assinatura do contrato
 
-Com a **assinatura na ficha** ligada (padrão, em **Configurações → Contrato**), os pais já assinam dentro do sistema, com assinatura desenhada e selfie, **sem custo**. O ZapSign só é necessário se a academia preferir mandar o contrato depois, por link, com a validação do ZapSign.
-
-1. Crie a conta em **zapsign.com.br**. Para testes, use o ambiente **sandbox** do ZapSign e deixe "Modo de testes" marcado.
-2. No ZapSign, em **Configurações → Integração (API)**, copie o **token** e cole no sistema.
-3. Clique em **Salvar** e cadastre o **webhook** no ZapSign: a URL e o header `x-webhook-token` que o sistema mostra.
-4. Desligue a assinatura na ficha em **Configurações → Contrato**. A partir daí, em **Matrículas**, aprovar gera o contrato e o botão **Enviar p/ assinatura** manda pelo ZapSign.
+Não precisa configurar nada: os pais assinam **dentro da ficha de matrícula**, com assinatura na tela e selfie, sem custo e sem serviço externo. A academia só confere e aceita ou recusa em **Matrículas**.
 
 ---
 
@@ -120,9 +113,9 @@ Com a **assinatura na ficha** ligada (padrão, em **Configurações → Contrato
 - [ ] Cliente criou a conta e a academia, e te convidou como Administrador
 - [ ] Dojôs cadastrados (Dojôs)
 - [ ] Planos com valores (Configurações → Planos)
-- [ ] Texto do contrato revisado (Configurações → Contrato) e assinatura na ficha ligada
+- [ ] Texto do contrato revisado (Configurações → Contrato)
 - [ ] Multa, juros e dia de vencimento conferidos (Configurações → Academia)
 - [ ] Asaas: chave + webhook (teste com R$ 5,00 no sandbox)
 - [ ] WhatsApp: provedor configurado + teste enviado (e templates aprovados, se for Meta)
-- [ ] Ficha de teste enviada pelo link → aprovada → aluno ativo
+- [ ] Ficha de teste enviada pelo link (com assinatura e selfie) → aceita → aluno ativo
 - [ ] Link de matrícula enviado para os pais 🎉

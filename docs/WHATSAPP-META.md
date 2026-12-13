@@ -1,6 +1,6 @@
 # WhatsApp pela API oficial da Meta
 
-O sistema envia as mensagens automáticas (ficha recebida, contrato, boleto, lembretes, atraso e pagamento) pela **WhatsApp Cloud API** da Meta, usando **templates aprovados**. A Meta exige templates para qualquer conversa iniciada pela empresa.
+O sistema envia as mensagens automáticas (ficha recebida, boleto, lembretes, atraso e pagamento) pela **WhatsApp Cloud API** da Meta, usando **templates aprovados**. A Meta exige templates para qualquer conversa iniciada pela empresa.
 
 ## 1. Criar o app na Meta
 1. Entre em **developers.facebook.com** → **Meus apps → Criar app**. Escolha o caso de uso **WhatsApp** (ou o tipo "Empresa") e vincule ao seu **Portfólio empresarial** (Business Manager). Se não tiver um, crie durante o processo.
@@ -29,7 +29,7 @@ Em **WhatsApp Manager → Visão geral / Faturamento**, adicione uma forma de pa
 2. Clique em **Salvar**.
 3. Abra **WhatsApp**:
    - **Enviar teste**: digite o seu número com DDI e DDD (ex.: `5519999990000`). Chega um "Hello World" da Meta. No número de teste da Meta, antes cadastre o seu número como destinatário em *API Setup → To*.
-   - **Criar templates na Meta**: envia os 7 templates para aprovação.
+   - **Criar templates na Meta**: envia os 6 templates para aprovação.
    - **Verificar status**: mostra quais já foram aprovados. A aprovação costuma levar de minutos a algumas horas.
 
 ## 5. Publicar as funções (uma vez)
@@ -50,7 +50,6 @@ A partir daí, a fila é enviada a cada 5 minutos, das 8h às 20h.
 | Template | Quando é enviado | Variáveis |
 |---|---|---|
 | `dojo_matricula_recebida` | os pais enviam a ficha online | responsável, aluno, academia |
-| `dojo_contrato_assinatura` | o contrato vai para o ZapSign | responsável, aluno, academia, link de assinatura |
 | `dojo_mensalidade_disponivel` | o boleto/PIX do mês é emitido | responsável, aluno, mês, valor, vencimento, link |
 | `dojo_lembrete_vencimento` | 3 dias antes do vencimento | responsável, aluno, valor, vencimento, link |
 | `dojo_vence_hoje` | no dia do vencimento | responsável, aluno, valor, link |

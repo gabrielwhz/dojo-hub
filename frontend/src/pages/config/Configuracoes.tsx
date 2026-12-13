@@ -20,8 +20,8 @@ export default function Configuracoes() {
       <Cabecalho titulo="Configurações" />
       <AjudaPagina id="configuracoes" passos={[
           <><b>Academia</b>: dados, logo, multa e juros. <b>Planos</b>: os valores que aparecem na ficha de matrícula.</>,
-          <><b>Graduações</b>: as faixas e suas cores. <b>Contrato</b>: o texto do contrato e se ele é assinado na ficha.</>,
-          <><b>Equipe</b>: convide professores e financeiro. <b>Integrações</b>: boleto (Asaas), WhatsApp e ZapSign.</>,
+          <><b>Graduações</b>: as faixas e suas cores. <b>Contrato</b>: o texto que os pais leem e assinam na ficha.</>,
+          <><b>Equipe</b>: convide professores e financeiro. <b>Integrações</b>: boleto e PIX (Asaas) e WhatsApp.</>,
         ]} />
       <Abas ativa={aba} onChange={(a) => setParams({ aba: a })} abas={[
         { id: 'academia', rotulo: 'Academia' }, { id: 'planos', rotulo: 'Planos' }, { id: 'graduacoes', rotulo: 'Graduações' },
@@ -208,12 +208,11 @@ function Contrato() {
   const aviso = useAviso()
   const { dados, setDados, carregando, erro } = useCarregar(async () => {
     const modelo = checar(await supabase.from('modelos_contrato').select('*').eq('academy_id', academia!.id).eq('padrao', true).maybeSingle()) as any
-    const conf = checar(await supabase.from('academies').select('assinatura_na_ficha, exigir_selfie').eq('id', academia!.id).single()) as any
-    return { modelo, conf }
+    return { modelo }
   }, [academia?.id])
   if (carregando) return <Carregando />
   if (erro) return <Erro msg={erro} />
-  const { modelo, conf } = dados!
+  const { modelo } = dados!
 
   async function salvarModelo() {
     try {
@@ -222,38 +221,13 @@ function Contrato() {
       aviso.ok('Modelo de contrato salvo. Vale para os próximos contratos.')
     } catch (e) { aviso.erro(e as Error) }
   }
-  async function salvarConf(campo: string, valor: boolean) {
-    try {
-      checar(await supabase.from('academies').update({ [campo]: valor }).eq('id', academia!.id))
-      setDados({ ...dados!, conf: { ...conf, [campo]: valor } })
-      aviso.ok('Configuração salva')
-    } catch (e) { aviso.erro(e as Error) }
-  }
-
   return (
     <div className="space-y-6">
-      <Cartao titulo="Como o contrato é assinado">
-        <div className="space-y-4 p-5">
-          <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-4 accent-brand-600" checked={conf.assinatura_na_ficha} onChange={(e) => salvarConf('assinatura_na_ficha', e.target.checked)} />
-            <span>
-              <span className="font-medium">Assinar no ato da matrícula (recomendado)</span>
-              <span className="block text-sm text-stone-500">Na ficha online, os pais escolhem o plano, leem o contrato e assinam na tela. Você só confere e aprova, e a matrícula já fica ativa.
-                Desligado: a ficha só coleta os dados, e você envia o contrato depois (ZapSign, gov.br ou papel).</span>
-            </span>
-          </label>
-          <label className={`flex items-start gap-3 ${conf.assinatura_na_ficha ? '' : 'opacity-50'}`}>
-            <input type="checkbox" className="mt-1 size-4 accent-brand-600" disabled={!conf.assinatura_na_ficha} checked={conf.exigir_selfie} onChange={(e) => salvarConf('exigir_selfie', e.target.checked)} />
-            <span>
-              <span className="font-medium">Exigir selfie do responsável</span>
-              <span className="block text-sm text-stone-500">Junto com a assinatura, fica guardada uma foto de quem assinou (mais segurança em caso de contestação).</span>
-            </span>
-          </label>
-          <p className="rounded-lg bg-brand-50 p-3 text-xs text-stone-600">
-            Em cada assinatura ficam registrados: o texto exato do contrato e o código SHA-256 dele (uma impressão digital que muda se uma vírgula mudar), a imagem da assinatura, a selfie, a data e a hora, o IP e o navegador.
-          </p>
-        </div>
-      </Cartao>
+      <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-stone-700">
+        <b>Como o contrato é assinado:</b> na ficha online, os pais escolhem o plano, leem este contrato já preenchido, assinam na tela e tiram uma selfie.
+        Ficam registrados o texto exato e o código SHA-256 dele, a assinatura, a selfie, a data e a hora, o IP e o navegador.
+        A academia só confere e aceita ou recusa em <b>Matrículas</b>.
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Cartao titulo="Modelo de contrato" className="lg:col-span-2" acao={<Botao tamanho="sm" onClick={salvarModelo}>Salvar</Botao>}>
@@ -382,7 +356,7 @@ function Integracoes() {
         Asaas da academia, e o WhatsApp sai do número dela. Siga os passos de cada cartão, cole as chaves e clique em <b>Salvar</b>.
         As chaves ficam criptografadas e ninguém consegue lê-las de volta pelo sistema.
       </div>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-2">
         <CartaoIntegracao titulo="Boleto e PIX — Asaas" tipo="pagamento" atual={dados!.pagamento} onSalvo={recarregar}
           campos={[{ k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' }]}
           provedores={[{ valor: 'asaas', rotulo: 'Asaas' }]} rotuloSegredo="Chave de API do Asaas"
@@ -426,25 +400,6 @@ function Integracoes() {
           ]}
           extra={(_, prov) => prov === 'meta' ? <p className="rounded-lg bg-brand-50 p-3 text-xs text-stone-700">Pela API oficial, só templates aprovados podem iniciar conversa. Depois de salvar, vá em <b>WhatsApp</b> e clique em <b>Criar templates na Meta</b>.</p> : null}
           novoConfig={() => ({})} />
-
-        <CartaoIntegracao titulo="Assinatura — ZapSign (opcional)" tipo="assinatura" atual={dados!.assinatura} onSalvo={recarregar}
-          provedores={[{ valor: 'zapsign', rotulo: 'ZapSign' }]} rotuloSegredo="Token da API do ZapSign"
-          campos={[
-            { k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' },
-            { k: 'biometria', rotulo: 'Biometria facial (selfie × documento), com custo extra', tipo: 'check' },
-          ]}
-          passos={() => [
-            <><b>Só precisa configurar se a assinatura na ficha estiver desligada</b> (Configurações → Contrato). Com ela ligada, os pais já assinam no sistema, sem custo.</>,
-            <>Crie a conta no <Link href="https://zapsign.com.br">ZapSign</Link>. Em <b>Configurações → Integração (API)</b>, copie o token e cole abaixo.</>,
-            <>Salve e, no ZapSign, cadastre o webhook com a <b>URL</b> e o header <b>x-webhook-token</b> abaixo.</>,
-          ]}
-          extra={(cfg) => (
-            <div className="space-y-2 rounded-lg bg-stone-50 p-3 text-xs">
-              <p className="font-medium text-stone-700">Dados para o webhook do ZapSign:</p>
-              <Copiavel rotulo="URL" valor={`${URL_SUPABASE}/functions/v1/webhook-zapsign?academia=${academia!.id}`} copiar={copiar} />
-              <Copiavel rotulo="Header x-webhook-token" valor={cfg.webhook_token} copiar={copiar} />
-            </div>
-          )} novoConfig={() => ({ sandbox: true, biometria: false, webhook_token: token() })} />
       </div>
     </>
   )

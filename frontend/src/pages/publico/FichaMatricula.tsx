@@ -1,11 +1,11 @@
 // =============================================================================
 // FICHA DE MATRÍCULA ONLINE — página pública (sem login): #/matricula/<token>
 // =============================================================================
-// Se a academia usa "assinatura na ficha" (padrão), são 3 etapas:
+// 3 etapas:
 //   1. Dados        → aluno, endereço, responsável e autorização LGPD
 //   2. Contrato     → escolhe o plano e lê o contrato já preenchido
 //   3. Assinatura   → assina no quadro + selfie e envia
-// Se não usa, é só a etapa 1 (o contrato é enviado depois pela academia).
+// A academia depois só aceita ou recusa (tela Matrículas).
 // =============================================================================
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -52,14 +52,6 @@ export default function FichaMatricula() {
     )
   }
   const logo = urlPublicaLogo(dojo.academia_logo)
-  const comAssinatura = dojo.assinatura_na_ficha
-
-  async function enviarSemAssinatura(d: DadosFicha) {
-    const id = checar(await supabase.rpc('enviar_ficha_matricula', {
-      p_token: token, p_aluno: d.aluno, p_responsavel: d.responsavel, p_aceite_termos: true,
-    })) as string
-    setProtocolo(id)
-  }
 
   return (
     <div className="min-h-screen bg-brand-50">
@@ -77,18 +69,17 @@ export default function FichaMatricula() {
 
       <main className="mx-auto max-w-3xl px-5 py-8">
         {protocolo ? (
-          <Concluido protocolo={protocolo} assinado={comAssinatura} onNovo={() => { setProtocolo(null); setFicha(null); setEtapa(1); setPlano('') }} />
+          <Concluido protocolo={protocolo} onNovo={() => { setProtocolo(null); setFicha(null); setEtapa(1); setPlano('') }} />
         ) : (
           <>
-            {comAssinatura && <Etapas atual={etapa} />}
+            <Etapas atual={etapa} />
 
             {etapa === 1 && (
               <FormularioFicha
                 inicial={ficha}
                 limparAoEnviar={false}
-                textoBotao={comAssinatura ? 'Continuar para o contrato →' : 'Enviar ficha'}
+                textoBotao="Continuar para o contrato →"
                 onEnviar={async (d) => {
-                  if (!comAssinatura) return enviarSemAssinatura(d)
                   setFicha(d)
                   setEtapa(2)
                 }}
@@ -239,16 +230,12 @@ function EtapaAssinatura({ token, dojo, ficha, plano, voltar, concluir }: {
   )
 }
 
-function Concluido({ protocolo, assinado, onNovo }: { protocolo: string; assinado: boolean; onNovo: () => void }) {
+function Concluido({ protocolo, onNovo }: { protocolo: string; onNovo: () => void }) {
   return (
     <div className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-sm">
       <CheckCircle2 className="mx-auto size-14 text-emerald-600" />
-      <h2 className="mt-4 text-2xl font-bold">{assinado ? 'Matrícula enviada e contrato assinado!' : 'Ficha enviada!'}</h2>
-      <p className="mx-auto mt-2 max-w-md text-stone-600">
-        {assinado
-          ? 'A academia vai conferir os dados e ativar a matrícula. Você receberá a confirmação pelo WhatsApp.'
-          : 'A academia vai revisar os dados e enviar o contrato para assinatura pelo WhatsApp do responsável.'}
-      </p>
+      <h2 className="mt-4 text-2xl font-bold">Matrícula enviada e contrato assinado!</h2>
+      <p className="mx-auto mt-2 max-w-md text-stone-600">A academia vai conferir os dados e ativar a matrícula.</p>
       <p className="mt-4 text-xs text-stone-400">Protocolo: {protocolo.slice(0, 8).toUpperCase()}</p>
       <Botao variante="secundario" className="mt-6" onClick={onNovo}>Matricular outro aluno (ex.: irmão)</Botao>
     </div>

@@ -21,13 +21,13 @@ Este guia explica, sem pressa, **como o sistema funciona por dentro** e **para q
                                                        │ conversa com
                                      ┌─────────────────┼──────────────────┐
                                      ▼                 ▼                  ▼
-                                  Asaas            WhatsApp            ZapSign
-                               (boleto/PIX)     (Meta ou Z-API)   (assinatura, opcional)
+                                     Asaas                       WhatsApp
+                                  (boleto/PIX)                (Meta ou Z-API)
 ```
 
 - **Front-end** é tudo o que aparece na tela. Ele **não guarda nada**: só mostra dados e manda pedidos para o Supabase.
 - **Supabase** é onde ficam os dados e as regras. Ele também roda código no servidor (edge functions) e as tarefas automáticas.
-- **Serviços externos** (Asaas, WhatsApp, ZapSign) são contratados por cada academia. O sistema só "conversa" com eles.
+- **Serviços externos** (Asaas e WhatsApp) são contratados por cada academia. O sistema só "conversa" com eles.
 
 ### Por que o front-end pode ficar público no GitHub?
 Porque ele não tem segredo nenhum. A chave `anon` que está em `frontend/src/config.ts` só permite **pedir** coisas. Quem decide se o pedido é aceito é o banco, pelas regras **RLS** (veja a seção 3).
@@ -94,10 +94,12 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
 - **Por trás:** a view `v_alunos` junta aluno, dojô, faixa e responsável, e calcula a **idade** pela data de nascimento (a idade não é guardada, porque mudaria todo ano).
 
 ### Matrículas
-- **Tela:** fichas para aprovar, contratos aguardando assinatura e matrículas ativas.
-- **Fluxo com assinatura na ficha (padrão):** ficha chega → **Revisar e aprovar** → matrícula **ativa**.
-- **Fluxo sem assinatura na ficha:** aprovar gera o contrato → enviar pelo ZapSign ou imprimir → assinado → ativa.
-- **Por trás:** `aprovar_matricula()`. Se já existe contrato assinado, ela ativa direto.
+- **Tela:** as fichas que chegaram, cada uma com a **selfie**, a **assinatura**, o plano e os dados. Botões **Aceitar** e **Recusar**.
+- **Quem pode decidir:** dono, admin e o **professor do dojô** da ficha.
+- **Por trás:**
+  - `aprovar_matricula()` só aceita se houver contrato assinado. Ela deixa a matrícula e o aluno **ativos** e coloca a primeira faixa (ex.: Branca), se o aluno ainda não tiver uma.
+  - `recusar_matricula()` cancela a matrícula e guarda o motivo.
+- **Cadastro no balcão:** em **Alunos → Nova matrícula**, abra a ficha online e deixe o responsável preencher e assinar ali mesmo.
 
 ### Financeiro
 - **Cobranças:** cada mensalidade é uma linha na tabela `cobrancas`. A **situação** é calculada na hora (view `v_cobrancas`):
@@ -122,9 +124,9 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
 - **Academia:** dados, logo, multa, juros e dia de vencimento.
 - **Planos:** os valores que aparecem na ficha.
 - **Graduações:** faixas e cores.
-- **Contrato:** o texto do contrato (com variáveis como `{{aluno_nome}}`) e se ele é assinado na ficha.
+- **Contrato:** o texto do contrato (com variáveis como `{{aluno_nome}}`), que os pais leem e assinam na ficha.
 - **Equipe:** convites por link.
-- **Integrações:** Asaas, WhatsApp e ZapSign (guia em `docs/INTEGRACOES.md`).
+- **Integrações:** Asaas e WhatsApp (guia em `docs/INTEGRACOES.md`).
 
 ---
 
@@ -138,7 +140,7 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
 | **Trigger** | Código que roda **sozinho** quando algo muda (ex.: pagamento → lançamento no caixa). |
 | **Policy (RLS)** | Regra de quem pode ler ou alterar cada linha. |
 | **Migration** | Arquivo SQL que cria ou altera o banco. Ficam em `supabase/migrations/`, em ordem. |
-| **Edge function** | Código TypeScript que roda no servidor do Supabase (pasta `supabase/functions/`). Usado para falar com Asaas, WhatsApp e ZapSign, porque precisa de chaves secretas. |
+| **Edge function** | Código TypeScript que roda no servidor do Supabase (pasta `supabase/functions/`). Usado para falar com o Asaas e o WhatsApp, porque precisa de chaves secretas. |
 | **Webhook** | Um endereço do nosso sistema que um serviço externo chama para avisar algo ("o boleto foi pago!"). |
 | **Vault** | Cofre do Supabase onde as chaves secretas ficam criptografadas. |
 | **pg_cron** | Agendador do banco (ex.: "todo dia às 9h, rode os lembretes"). |
@@ -150,7 +152,7 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
 
 | Situação | O que acontece |
 |---|---|
-| Você salva algo | A página busca os dados de novo **sem piscar**: os dados antigos ficam na tela e uma barrinha aparece no topo. |
+| Você salva ou aceita algo | A página busca os dados de novo **sem piscar**: os dados antigos ficam na tela e uma barrinha aparece no topo. |
 | Outra pessoa muda algo (ficha nova, pagamento confirmado, resultado lançado) | **Tempo real:** a tela recebe o aviso do Supabase e se atualiza sozinha. |
 | Você volta para a aba depois de um tempo | A página busca os dados de novo automaticamente. |
 | Você publica uma versão nova no GitHub | Quem estiver com o sistema aberto vê o aviso **"Há uma nova versão — Atualizar"**. |

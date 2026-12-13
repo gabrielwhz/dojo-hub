@@ -36,49 +36,58 @@ insert into ctx select 'acad_b', public.criar_academia('Academia Shotokan Sul');
 select '2. isolamento B' t, (select count(*) from academies) academias_visiveis, (select count(*) from dojos) dojos_visiveis,
        (select count(*) from graduacoes) graduacoes_visiveis;
 
--- ---------- 3. Ficha online (anônimo) — fluxo clássico (assinatura depois)
-reset role; update academies set assinatura_na_ficha = false;
+-- ---------- 3. Ficha online (anônimo) — dados + plano + assinatura + selfie
 reset role; set role anon; reset request.jwt.claim.sub;
 do $$ begin perform count(*) from public.dojos; raise exception 'deveria falhar'; exception when insufficient_privilege then raise notice '3. visitante não lê tabelas'; end $$;
 reset role;
 create temp table tok as select token_matricula from dojos where slug='centro';
-grant select on tok to anon;
+create temp table tok2 as select token_matricula from dojos where slug='bairro';
+create temp table pl as select id from planos limit 1;
+grant select on tok, tok2, pl to anon;
 set role anon;
-select '3. dojo_publico' t, * from public.dojo_publico((select token_matricula from tok));
+select '3. dojo_publico' t, academia_nome, dojo_nome, assinatura_na_ficha, exigir_selfie, jsonb_array_length(planos) planos from public.dojo_publico((select token_matricula from tok));
 
 do $$ begin
   perform public.enviar_ficha_matricula((select token_matricula from tok),
     '{"nome":"Joãozinho Silva","data_nascimento":"2016-05-10"}', null, true);
   raise exception 'deveria falhar';
 exception when others then raise notice '3a. menor sem responsável bloqueado: %', sqlerrm; end $$;
-
 do $$ begin
   perform public.enviar_ficha_matricula((select token_matricula from tok),
     '{"nome":"Joãozinho Silva","data_nascimento":"2016-05-10"}', '{"nome":"Maria Silva","cpf":"111.111.111-11","telefone":"19999990000"}', true);
   raise exception 'deveria falhar';
 exception when others then raise notice '3b. CPF inválido bloqueado: %', sqlerrm; end $$;
+do $$ begin
+  perform public.enviar_ficha_matricula((select token_matricula from tok),
+    '{"nome":"Joãozinho Silva","data_nascimento":"2016-05-10"}', '{"nome":"Maria Silva","cpf":"317.066.907-97","telefone":"19999990000"}', true);
+  raise exception 'deveria falhar';
+exception when others then raise notice '3c. sem plano/assinatura bloqueado: %', sqlerrm; end $$;
+do $$ begin
+  perform public.enviar_ficha_matricula((select token_matricula from tok),
+    '{"nome":"Joãozinho Silva","data_nascimento":"2016-05-10"}', '{"nome":"Maria Silva","cpf":"317.066.907-97","telefone":"19999990000"}', true,
+    (select id from pl), 'data:image/png;base64,AAAA', null);
+  raise exception 'deveria falhar';
+exception when others then raise notice '3d. sem selfie bloqueado: %', sqlerrm; end $$;
 
-select '3c. protocolo' t, public.enviar_ficha_matricula((select token_matricula from tok),
+select '3e. protocolo' t, public.enviar_ficha_matricula((select token_matricula from tok),
   '{"nome":"Joãozinho Silva","data_nascimento":"2016-05-10","cpf":"291.417.776-38","sexo":"M","cep":"13010-000","logradouro":"Rua A","numero":"10","bairro":"Centro","cidade":"Campinas","uf":"sp","graduacao_id":"ignorado"}',
-  '{"nome":"Maria Silva","cpf":"317.066.907-97","telefone":"(19) 99999-0000","email":"Maria@Email.com","parentesco":"mãe"}', true) is not null as ok;
-do $$ begin perform count(*) from public.alunos; raise exception 'deveria falhar'; exception when insufficient_privilege then raise notice '3d. visitante não lê alunos'; end $$;
+  '{"nome":"Maria Silva","cpf":"317.066.907-97","telefone":"(19) 99999-0000","email":"Maria@Email.com","parentesco":"mãe"}', true,
+  (select id from pl), 'data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,/9j/4AAQ') is not null as ok;
+do $$ begin perform count(*) from public.alunos; raise exception 'deveria falhar'; exception when insufficient_privilege then raise notice '3f. visitante não lê alunos'; end $$;
 
--- ---------- 4. Dono A aprova e gera contrato
+-- ---------- 4. Dono A confere a assinatura e a selfie e ACEITA
 reset role; set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
 insert into ctx select 'mat', id from matriculas;
 select '4. aluno pendente' t, nome, idade, cpf, uf, status, graduacao_nome, responsavel_nome, responsavel_telefone from v_alunos;
-insert into ctx select 'contrato', public.aprovar_matricula((select v from ctx where k='mat'), (select v from ctx where k='plano'),
-   null, 10, 'boleto', (select id from graduacoes where ordem=1), 'zapsign');
-select '4. contrato' t, status, signatario_nome, left(regexp_replace(conteudo_renderizado, '\s+', ' ', 'g'), 160) trecho,
-       conteudo_renderizado like '%{{%' as sobrou_variavel from contratos;
-select '4. contrato contém' t, conteudo_renderizado like '%R$ 150,00%' valor, conteudo_renderizado like '%317.066.907-97%' cpf_resp from contratos;
-
--- edge function preencheu o link do ZapSign (backend, sem usuário)
+select '4. contrato assinado' t, status, provedor, length(hash_conteudo) hash, assinatura_imagem is not null assinatura, selfie_imagem is not null selfie,
+       conteudo_renderizado like '%{{%' as sobrou_variavel, conteudo_renderizado like '%R$ 150,00%' valor, conteudo_renderizado like '%317.066.907-97%' cpf_resp
+  from contratos;
+select '4. aceitar' t, public.aprovar_matricula((select v from ctx where k='mat')) is not null ok;
+select '4. após aceitar' t, m.status matricula, a.status aluno, m.valor_mensal, m.dia_vencimento, m.data_inicio is not null inicio, g.nome faixa_inicial
+  from matriculas m join alunos a on a.id=m.aluno_id left join graduacoes g on g.id = a.graduacao_id;
+do $$ begin perform public.aprovar_matricula((select v from ctx where k='mat')); raise exception 'deveria falhar';
+exception when others then raise notice '4. aceitar duas vezes bloqueado: %', sqlerrm; end $$;
 reset role; reset request.jwt.claim.sub;
-update contratos set status='enviado', sign_url='https://app.zapsign.co/verificar/abc', external_token='doc123';
--- webhook: assinado
-update contratos set status='assinado' where external_token='doc123';
-select '4. após assinatura' t, m.status matricula, a.status aluno, m.data_inicio is not null inicio from matriculas m join alunos a on a.id=m.aluno_id;
 
 -- ---------- 5. Mensalidades
 select '5. gera' t, gerar_mensalidades(null, '2026-12-01') geradas, gerar_mensalidades(null, '2026-12-01') de_novo;
@@ -175,40 +184,28 @@ do $$ begin
   raise exception 'deveria falhar';
 exception when insufficient_privilege then raise notice '10. usuário comum não lê segredo'; end $$;
 reset role;
--- ---------- 11. Assinatura no ato da matrícula
-reset role; reset request.jwt.claim.sub;
-update academies set assinatura_na_ficha = true, exigir_selfie = true where nome like '%Bushido%';
-create temp table pl as select id from planos limit 1; grant select on pl to anon;
-set role anon;
-select '11. dojo_publico c/ planos' t, assinatura_na_ficha, exigir_selfie, jsonb_array_length(planos) planos from dojo_publico((select token_matricula from tok));
-select '11. prévia' t, left(regexp_replace(previa_contrato_ficha((select token_matricula from tok),
-  '{"nome":"Pedro Souza","data_nascimento":"2012-01-15","cep":"13010000","logradouro":"Rua B","numero":"5","cidade":"Campinas","uf":"SP"}',
-  '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666"}', (select id from pl)), '\s+', ' ', 'g'), 120) trecho;
-do $$ begin
-  perform enviar_ficha_matricula((select token_matricula from tok),
-    '{"nome":"Pedro Souza","data_nascimento":"2012-01-15"}', '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666"}', true);
-  raise exception 'deveria falhar';
-exception when others then raise notice '11a. sem plano/assinatura bloqueado: %', sqlerrm; end $$;
-do $$ begin
-  perform enviar_ficha_matricula((select token_matricula from tok),
-    '{"nome":"Pedro Souza","data_nascimento":"2012-01-15"}', '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666"}', true,
-    (select id from pl), 'data:image/png;base64,AAAA', null);
-  raise exception 'deveria falhar';
-exception when others then raise notice '11b. sem selfie bloqueado: %', sqlerrm; end $$;
-select '11c. ficha assinada' t, enviar_ficha_matricula((select token_matricula from tok),
+-- ---------- 11. Professor aceita/recusa só no dojô dele
+reset role; reset request.jwt.claim.sub; set role anon;
+select '11. ficha no Dojô Bairro' t, enviar_ficha_matricula((select token_matricula from tok2),
   '{"nome":"Pedro Souza","data_nascimento":"2012-01-15","cep":"13010000","logradouro":"Rua B","numero":"5","cidade":"Campinas","uf":"SP"}',
   '{"nome":"Ana Souza","cpf":"06360837722","telefone":"19977776666","parentesco":"mãe"}', true,
   (select id from pl), 'data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,/9j/4AAQ') is not null ok;
+select '11. ficha no Dojô Centro' t, enviar_ficha_matricula((select token_matricula from tok),
+  '{"nome":"Lia Rocha","data_nascimento":"2014-03-02","cep":"13010000","logradouro":"Rua C","numero":"7","cidade":"Campinas","uf":"SP"}',
+  '{"nome":"Rui Rocha","cpf":"83533740641","telefone":"19966665555","parentesco":"pai"}', true,
+  (select id from pl), 'data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,/9j/4AAQ') is not null ok;
 reset role;
-select '11d. contrato' t, c.status, c.provedor, length(c.hash_conteudo) hash, c.assinatura_imagem is not null assinatura, c.selfie_imagem is not null selfie,
-       m.status matricula, m.valor_mensal, m.dia_vencimento
-  from contratos c join matriculas m on m.id = c.matricula_id join alunos a on a.id = m.aluno_id where a.nome = 'Pedro Souza';
-set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
-select '11e. aprovar' t, aprovar_matricula((select m.id from matriculas m join alunos a on a.id=m.aluno_id where a.nome='Pedro Souza'),
-  null, null, null, 'boleto', (select id from graduacoes where ordem=1 limit 1)) is not null ok;
-select '11f. após aprovar' t, m.status, a.status aluno, (select count(*) from contratos c where c.matricula_id = m.id) contratos
-  from matriculas m join alunos a on a.id = m.aluno_id where a.nome = 'Pedro Souza';
+create temp table mats11 as select a.nome, m.id from matriculas m join alunos a on a.id = m.aluno_id where a.nome in ('Pedro Souza', 'Lia Rocha');
+grant select on mats11 to authenticated;
+set role authenticated; set request.jwt.claim.sub = 'cccccccc-0000-0000-0000-000000000003';   -- professor do Dojô Bairro
+select '11. professor vê assinatura/selfie' t, count(*) from contratos c join mats11 x on x.id = c.matricula_id where c.selfie_imagem is not null;
+select '11. professor aceita (Bairro)' t, aprovar_matricula((select id from mats11 where nome='Pedro Souza')) is not null ok;
+do $$ begin perform recusar_matricula((select id from mats11 where nome='Lia Rocha'), 'teste'); raise exception 'deveria falhar';
+exception when others then raise notice '11. professor não decide em outro dojô: %', sqlerrm; end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select recusar_matricula((select id from mats11 where nome='Lia Rocha'), 'Documento ilegível');
 reset role;
+select '11. resultado' t, a.nome, m.status, a.status aluno, m.observacoes from matriculas m join alunos a on a.id=m.aluno_id where a.nome in ('Pedro Souza','Lia Rocha') order by a.nome;
 
 -- ---------- 12. Selfie pelo celular (QR Code)
 set role anon;

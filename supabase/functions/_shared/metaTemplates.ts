@@ -9,13 +9,8 @@ export type TemplateMeta = { nome: string; gatilho: string; texto: string; exemp
 export const TEMPLATES_META: TemplateMeta[] = [
   {
     nome: 'dojo_matricula_recebida', gatilho: 'matricula_recebida',
-    texto: 'Olá, {{1}}! Recebemos a ficha de matrícula de {{2}} na {{3}}. Em breve enviaremos o contrato para assinatura.',
+    texto: 'Olá, {{1}}! Recebemos a ficha de matrícula de {{2}} na {{3}}, com o contrato assinado. Assim que a academia conferir, a matrícula será ativada.',
     exemplos: ['Maria', 'João', 'Academia Bushido'],
-  },
-  {
-    nome: 'dojo_contrato_assinatura', gatilho: 'contrato_para_assinar',
-    texto: 'Olá, {{1}}! O contrato de matrícula de {{2}} na {{3}} está pronto. Para assinar, acesse {{4}} (serão pedidas uma selfie e uma foto do documento).',
-    exemplos: ['Maria', 'João', 'Academia Bushido', 'https://app.zapsign.co/verificar/abc123'],
   },
   {
     nome: 'dojo_mensalidade_disponivel', gatilho: 'cobranca_gerada',

@@ -8,7 +8,7 @@ Detalhes de permissões, matrícula, financeiro, integrações e ranking.
 |---|:-:|:-:|:-:|:-:|
 | Criar dojôs, planos e equipe | ✅ | ✅ | ❌ | ❌ |
 | Ver alunos do(s) seu(s) dojô(s) | ✅ | ✅ | ✅ | ✅ |
-| Aprovar matrícula e gerar contrato | ✅ | ✅ | ❌ | ❌ |
+| Aceitar ou recusar matrícula | ✅ | ✅ | ✅ (do seu dojô) | ❌ |
 | **Graduação e foto do aluno** | ✅ | ✅ | ✅ | ❌ |
 | Ver cobranças, dar baixa em espécie, caixa | ✅ | ✅ | ❌ | ✅ |
 | Ver contratos e documentos | ✅ | ✅ | ❌ | ✅ |
@@ -21,22 +21,14 @@ Um membro com `dojo_id` preenchido em `academy_members` só enxerga aquele dojô
 
 ## 2. Fluxo da matrícula
 
-> **Padrão atual, com assinatura no ato da matrícula:** a ficha tem 3 etapas (dados → plano e contrato → assinatura na tela + selfie). O contrato é gravado já assinado, com evidências (hash SHA-256, IP, navegador, data e hora, assinatura e selfie). O ADM clica em **Revisar e aprovar**, e a matrícula fica **ativa**. Para desligar, use **Configurações → Contrato**. O fluxo abaixo vale para quando a assinatura na ficha está desligada.
-
-1. **Link público por dojô.** Cada dojô tem um `token_matricula`. O formulário público fica em, por exemplo, `seusite.com/matricula/<token>`. Ele chama `dojo_publico(token)` para exibir o cabeçalho e `enviar_ficha_matricula(...)` para enviar a ficha. O visitante anônimo **não acessa nenhuma tabela**, só essas duas funções.
-   - Dados do aluno: nome, data de nascimento, CPF, endereço (a idade é calculada pelo banco, não é digitada).
-   - Dados do responsável: nome, CPF, telefone (WhatsApp) e e-mail. Se o aluno tiver 18 anos ou mais, o próprio aluno pode ser o responsável.
-   - Os CPFs são validados pelos dígitos verificadores. A ficha guarda o JSON original, a data e hora do aceite, o IP e o navegador, o que serve de prova.
-   - **Graduação e foto não aparecem na ficha.** Só o ADM preenche esses campos.
-2. O responsável recebe no WhatsApp: *"Recebemos a ficha..."*.
-3. **O ADM aprova** com `aprovar_matricula(...)`: define plano, valor, dia de vencimento, forma de cobrança e graduação. O sistema gera o contrato a partir do modelo padrão, já com os dados preenchidos.
-4. **Assinatura:**
-   - **ZapSign** (automático): o painel chama a edge function `enviar-contrato`. O responsável recebe o link pelo WhatsApp e assina com **selfie e foto do documento** (opcionalmente com biometria facial). O webhook salva o PDF assinado e as evidências, e a matrícula fica **ativa** automaticamente.
-   - **gov.br** (manual): o gov.br não oferece integração por API para sistemas privados. Nesse caso o responsável baixa o PDF, assina em assinador.iti.br e devolve o arquivo. O ADM sobe o PDF no bucket `contratos` e chama `confirmar_assinatura_manual(...)`.
-   - **Presencial**: o mesmo caminho do gov.br, com o papel digitalizado.
-5. Para anexar o **contrato de pagamento** ou outros documentos, use a tabela `documentos` e o bucket `documentos`.
-
----
+1. **Link público por dojô** (`#/matricula/<token>`). Os pais seguem 3 etapas:
+   - **Dados:** aluno, endereço e responsável. Os CPFs são validados, a idade é calculada pelo banco, e há o aceite da LGPD.
+   - **Plano e contrato:** escolhem o plano e leem o contrato, montado pelo servidor com os dados digitados.
+   - **Assinatura:** assinatura desenhada na tela e selfie tirada na hora. No computador, a selfie é tirada pelo celular, via QR Code.
+2. O contrato é gravado **já assinado**, com as evidências: texto exato, hash SHA-256, imagem da assinatura, selfie, data e hora, IP e navegador.
+3. Em **Matrículas**, dono, admin ou o professor do dojô veem a assinatura e a selfie e clicam em **Aceitar** (matrícula e aluno ativos) ou **Recusar** (com motivo).
+4. **Graduação e foto** do aluno continuam sendo campos só do ADM e do professor, na ficha do aluno.
+5. Anexos extras (atestado, documento…) vão em **Contratos e documentos**, na ficha do aluno.
 
 ## 3. Cobrança e financeiro
 
@@ -70,9 +62,6 @@ await supabase.rpc('salvar_integracao', { p_academy, p_tipo: 'pagamento', p_prov
 await supabase.rpc('salvar_integracao', { p_academy, p_tipo: 'whatsapp', p_provedor: 'zapi',
   p_config: { instance_id: '...', client_token: '...' }, p_segredo: 'TOKEN_DA_INSTANCIA' })
 
-// ZapSign
-await supabase.rpc('salvar_integracao', { p_academy, p_tipo: 'assinatura', p_provedor: 'zapsign',
-  p_config: { sandbox: true, biometria: false, webhook_token: 'outro-token' }, p_segredo: 'API_TOKEN_ZAPSIGN' })
 ```
 As chaves são criptografadas no **Supabase Vault**. Nem o dono consegue lê-las de volta pelo app: só as edge functions têm acesso.
 

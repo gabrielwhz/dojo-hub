@@ -4,7 +4,7 @@ import { ArrowLeft, Camera, FileText, Paperclip, Plus, Upload } from 'lucide-rea
 import { checar, supabase, urlAssinada } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAcademia } from '../contexts/Sessao'
-import { FORMAS, data, mascaraCpf, mascaraTelefone, reais, STATUS_MATRICULA } from '../lib/formato'
+import { FORMAS, data, mascaraCpf, mascaraTelefone, reais } from '../lib/formato'
 import { TabelaCobrancas, ModalCobrancaAvulsa } from '../components/Cobrancas'
 import { imprimirContrato } from '../lib/contrato'
 import {
@@ -202,8 +202,8 @@ export default function AlunoDetalhe() {
                 {linha('Origem', mat.origem === 'online' ? 'Ficha online' : 'Secretaria')}
                 {linha('Início', data(mat.data_inicio))}
                 {linha('Aceite dos termos', mat.aceite_termos_em ? new Date(mat.aceite_termos_em).toLocaleString('pt-BR') : null)}
-                {(mat.status === 'aguardando_aprovacao' || mat.status === 'aguardando_assinatura') && (
-                  <div className="py-3 sm:col-span-2"><Link to="/matriculas" className="text-sm font-medium text-brand-600 hover:underline">Ir para {STATUS_MATRICULA[mat.status].toLowerCase()} →</Link></div>
+                {mat.status === 'aguardando_aprovacao' && (
+                  <div className="py-3 sm:col-span-2"><Link to="/matriculas" className="text-sm font-medium text-brand-600 hover:underline">Conferir e aceitar ou recusar a ficha →</Link></div>
                 )}
               </div>
             )}
@@ -229,7 +229,7 @@ export default function AlunoDetalhe() {
                 {contratos.length + docs.length === 0 && <li className="px-5 py-8 text-center text-sm text-stone-500">Nenhum documento.</li>}
                 {contratos.map((c: any) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-                    <span className="flex items-center gap-2"><FileText className="size-4 text-brand-600" /> Contrato de matrícula · {({ zapsign: 'ZapSign', govbr_manual: 'gov.br', presencial: 'presencial', na_ficha: 'assinado na ficha' } as Record<string, string>)[c.provedor]}</span>
+                    <span className="flex items-center gap-2"><FileText className="size-4 text-brand-600" /> Contrato de matrícula{c.provedor === 'na_ficha' ? ' · assinado na ficha' : ''}</span>
                     <span className="flex items-center gap-2">
                       <Etiqueta cor={c.status === 'assinado' ? 'verde' : c.status === 'enviado' ? 'roxo' : 'cinza'}>{c.status}</Etiqueta>
                       {c.arquivo_assinado_path

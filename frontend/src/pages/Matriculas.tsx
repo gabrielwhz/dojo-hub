@@ -1,282 +1,252 @@
 import AjudaPagina from '../components/Ajuda'
-import { useRef, useState } from 'react'
+// =============================================================================
+// MATRÍCULAS
+// As fichas chegam pelo link de matrícula já com o contrato ASSINADO e a SELFIE.
+// Aqui a academia (dono, admin ou professor do dojô) só confere e decide:
+//   ✓ Aceitar → matrícula ativa, aluno ativo
+//   ✕ Recusar → matrícula cancelada (fica registrado o motivo)
+// =============================================================================
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Copy, FileSignature, FileText, Printer, Send, Upload, X } from 'lucide-react'
+import { Check, FileText, Inbox, X } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAoVivo } from '../lib/aoVivo'
-import { contratoParaHtml, imprimirContrato } from '../lib/contrato'
+import { imprimirContrato } from '../lib/contrato'
 import { useAcademia } from '../contexts/Sessao'
-import { FORMAS, data, idade, mascaraCpf, mascaraTelefone, reais } from '../lib/formato'
+import { data, idade, mascaraCpf, mascaraTelefone, reais } from '../lib/formato'
 import {
-  Abas, Botao, Cabecalho, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao,
-  StatusMatricula, Tabela, Td, useAviso,
+  Abas, AreaTexto, Botao, Cabecalho, Campo, Carregando, Cartao, Erro, Modal, StatusMatricula, Tabela, Td, useAviso,
 } from '../components/ui'
 
 export default function Matriculas() {
   const { academia, dojoId } = useAcademia()
   const aviso = useAviso()
   const [aba, setAba] = useState('aguardando_aprovacao')
-  const [aprovando, setAprovando] = useState<any | null>(null)
-  const [vendoContrato, setVendoContrato] = useState<any | null>(null)
-  const [enviandoId, setEnviandoId] = useState<string | null>(null)
-  const pdfRef = useRef<HTMLInputElement>(null)
-  const [contratoManual, setContratoManual] = useState<any | null>(null)
+  const [detalhe, setDetalhe] = useState<any | null>(null)
+  const [recusando, setRecusando] = useState<any | null>(null)
+  const [aceitandoId, setAceitandoId] = useState<string | null>(null)
 
   const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     let q = supabase.from('matriculas')
-      .select('*, alunos(id, nome, data_nascimento, cpf), responsaveis(nome, cpf, telefone, email), dojos(nome)')
+      .select('*, alunos(id, nome, data_nascimento, cpf, observacoes_saude), responsaveis(nome, cpf, telefone, email), dojos(nome), planos(nome)')
       .eq('academy_id', academia!.id).order('created_at', { ascending: false }).limit(300)
     if (dojoId) q = q.eq('dojo_id', dojoId)
     const mats = checar(await q) as any[]
-    const ids = mats.filter((m) => m.status === 'aguardando_assinatura' || m.status === 'aguardando_aprovacao').map((m) => m.id)
-    const contratos = ids.length
-      ? (checar(await supabase.from('contratos').select('*').in('matricula_id', ids).neq('status', 'cancelado').order('created_at', { ascending: false })) as any[])
+    const pendentes = mats.filter((m) => m.status === 'aguardando_aprovacao').map((m) => m.id)
+    const contratos = pendentes.length
+      ? (checar(await supabase.from('contratos')
+          .select('id, matricula_id, status, conteudo_renderizado, signatario_nome, signatario_cpf, assinado_em, assinatura_imagem, selfie_imagem, hash_conteudo, evidencias')
+          .in('matricula_id', pendentes).eq('status', 'assinado')) as any[])
       : []
-    const [planos, grads] = await Promise.all([
-      supabase.from('planos').select('*').eq('academy_id', academia!.id).eq('ativo', true).order('nome'),
-      supabase.from('graduacoes').select('*').eq('academy_id', academia!.id).eq('ativo', true).order('ordem'),
-    ])
-    return { mats, contratos, planos: planos.data ?? [], grads: grads.data ?? [] }
+    return { mats, contratos }
   }, [academia?.id, dojoId])
-  // Ficha nova enviada pelos pais aparece sozinha na lista
+  // Ficha nova enviada pelos pais aparece sozinha
   useAoVivo(['matriculas', 'contratos'], recarregar, academia?.id)
 
   if (carregando && !dados) return <Carregando />
   if (erro) return <Erro msg={erro} />
-  const { mats, contratos, planos, grads } = dados!
+  const { mats, contratos } = dados!
   const contratoDe = (mid: string) => contratos.find((c) => c.matricula_id === mid)
-  const filtradas = aba === 'todas' ? mats : mats.filter((m) => m.status === aba)
-  const qtd = (s: string) => mats.filter((m) => m.status === s).length
+  const pendentes = mats.filter((m) => m.status === 'aguardando_aprovacao')
+  const recusada = (m: any) => m.status === 'cancelada' && String(m.observacoes ?? '').includes('Recusada')
+  const lista = aba === 'ativa' ? mats.filter((m) => m.status === 'ativa')
+    : aba === 'recusadas' ? mats.filter(recusada)
+    : mats
 
-  async function enviarZapSign(contratoId: string) {
-    setEnviandoId(contratoId)
+  async function aceitar(m: any) {
+    setAceitandoId(m.id)
     try {
-      const { data: r, error } = await supabase.functions.invoke('enviar-contrato', { body: { contrato_id: contratoId } })
-      if (error) {
-        const detalhe = await (error as any).context?.json?.().catch(() => null)
-        throw new Error(detalhe?.erro ?? error.message)
-      }
-      aviso.ok('Contrato enviado! O responsável receberá o link no WhatsApp.')
-      if (r?.sign_url) navigator.clipboard?.writeText(r.sign_url).catch(() => {})
+      checar(await supabase.rpc('aprovar_matricula', { p_matricula: m.id }))
+      aviso.ok(`Matrícula de ${m.alunos.nome} aceita! 🥋 O aluno já está ativo.`)
+      setDetalhe(null)
       recarregar()
-    } catch (e) { aviso.erro(e as Error) } finally { setEnviandoId(null) }
+    } catch (e) { aviso.erro(e as Error) } finally { setAceitandoId(null) }
   }
-
-  async function recusar(m: any) {
-    if (!confirmar(`Recusar a ficha de ${m.alunos.nome}? A matrícula será cancelada.`)) return
-    try { checar(await supabase.from('matriculas').update({ status: 'cancelada', observacoes: 'Ficha recusada' }).eq('id', m.id)); aviso.ok('Ficha recusada'); recarregar() }
-    catch (e) { aviso.erro(e as Error) }
-  }
-
-  async function subirAssinado(arq: File) {
-    const c = contratoManual
-    try {
-      const caminho = `${c.academy_id}/${c.matricula_id}/${c.id}.pdf`
-      const { error } = await supabase.storage.from('contratos').upload(caminho, arq, { upsert: true, contentType: 'application/pdf' })
-      if (error) throw error
-      checar(await supabase.rpc('confirmar_assinatura_manual', { p_contrato: c.id, p_arquivo_path: caminho }))
-      aviso.ok('Assinatura confirmada. Matrícula ativa! 🥋')
-      setContratoManual(null); recarregar()
-    } catch (e) { aviso.erro(e as Error) }
-  }
-
-  const imprimir = (c: any) => imprimirContrato(c, academia!.nome)
 
   return (
     <>
-      <Cabecalho titulo="Matrículas" subtitulo="Fichas recebidas pelo link, aprovação, contrato e assinatura." />
+      <Cabecalho titulo="Matrículas" subtitulo="Fichas enviadas pelo link de matrícula, já assinadas pelo responsável." />
       <AjudaPagina id="matriculas" passos={[
-          <>As fichas enviadas pelo link aparecem aqui sozinhas, na aba <b>Para aprovar</b>.</>,
-          <>Fichas com <b>✍️ Contrato assinado na ficha</b>: clique em <b>Revisar e aprovar</b>, confira e a matrícula já fica <b>ativa</b>.</>,
-          <>Fichas sem assinatura: ao aprovar, o contrato é gerado. Depois envie pelo ZapSign ou imprima, colha a assinatura e clique em <b>Subir assinado</b>.</>,
-        ]} />
+        <>Os pais preenchem a ficha pelo link do dojô, escolhem o plano, <b>assinam o contrato e tiram uma selfie</b>.</>,
+        <>A ficha aparece aqui sozinha. Confira a <b>assinatura</b>, a <b>selfie</b> e os dados.</>,
+        <>Clique em <b>Aceitar</b> (a matrícula e o aluno ficam ativos) ou em <b>Recusar</b> (informe o motivo).</>,
+      ]} />
+
       <Abas ativa={aba} onChange={setAba} abas={[
-        { id: 'aguardando_aprovacao', rotulo: `Para aprovar (${qtd('aguardando_aprovacao')})` },
-        { id: 'aguardando_assinatura', rotulo: `Aguardando assinatura (${qtd('aguardando_assinatura')})` },
-        { id: 'ativa', rotulo: 'Ativas' },
+        { id: 'aguardando_aprovacao', rotulo: `Para aprovar (${pendentes.length})` },
+        { id: 'ativa', rotulo: 'Aceitas' },
+        { id: 'recusadas', rotulo: 'Recusadas' },
         { id: 'todas', rotulo: 'Todas' },
       ]} />
 
-      <Cartao>
-        <Tabela colunas={['Aluno', 'Responsável', 'Dojô', 'Recebida em', aba === 'aguardando_assinatura' ? 'Contrato' : 'Situação', '']}
-          vazio={aba === 'aguardando_aprovacao' ? 'Nenhuma ficha nova. Compartilhe o link de matrícula do dojô com os pais!' : 'Nada aqui.'}>
-          {filtradas.map((m) => {
-            const c = contratoDe(m.id)
-            return (
+      {aba === 'aguardando_aprovacao' ? (
+        pendentes.length === 0 ? (
+          <Cartao className="p-12 text-center">
+            <Inbox className="mx-auto size-10 text-stone-300" />
+            <p className="mt-3 font-medium">Nenhuma ficha para aprovar</p>
+            <p className="mt-1 text-sm text-stone-500">Envie o link de matrícula (menu <b>Dojôs</b>) para os pais. As fichas aparecem aqui assim que forem assinadas.</p>
+          </Cartao>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {pendentes.map((m) => (
+              <CartaoFicha key={m.id} m={m} c={contratoDe(m.id)} aceitando={aceitandoId === m.id}
+                onAceitar={() => aceitar(m)} onRecusar={() => setRecusando(m)} onDetalhes={() => setDetalhe(m)} />
+            ))}
+          </div>
+        )
+      ) : (
+        <Cartao>
+          <Tabela colunas={['Aluno', 'Responsável', 'Dojô', 'Plano', 'Enviada em', 'Situação']} vazio="Nada aqui.">
+            {lista.map((m) => (
               <tr key={m.id} className="hover:bg-stone-50">
                 <Td>
                   <Link to={`/alunos/${m.aluno_id}`} className="font-medium hover:text-brand-600">{m.alunos.nome}</Link>
-                  <div className="text-xs text-stone-500">{idade(m.alunos.data_nascimento)} anos · {m.origem === 'online' ? 'ficha online' : 'secretaria'}</div>
+                  <div className="text-xs text-stone-500">{idade(m.alunos.data_nascimento)} anos</div>
                 </Td>
-                <Td>
-                  <div>{m.responsaveis?.nome}</div>
-                  <div className="text-xs text-stone-500">{m.responsaveis && mascaraTelefone(m.responsaveis.telefone)}</div>
-                </Td>
+                <Td>{m.responsaveis?.nome}</Td>
                 <Td className="text-stone-600">{m.dojos?.nome}</Td>
+                <Td className="text-stone-600">{m.planos?.nome ?? '—'}{m.valor_mensal != null && <div className="text-xs">{reais(m.valor_mensal)}/mês</div>}</Td>
                 <Td className="text-stone-600">{data(m.created_at)}</Td>
                 <Td>
-                  {m.status === 'aguardando_assinatura' && c ? (
-                    <div className="flex flex-col items-start gap-1">
-                      <Etiqueta cor={c.status === 'enviado' ? 'roxo' : 'amarelo'}>{c.status === 'enviado' ? 'Enviado p/ assinatura' : 'Não enviado'}</Etiqueta>
-                      <span className="text-xs text-stone-500">{c.provedor === 'zapsign' ? 'ZapSign' : c.provedor === 'govbr_manual' ? 'gov.br (manual)' : 'Presencial'}{c.enviado_em ? ` · ${data(c.enviado_em)}` : ''}</span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-start gap-1">
-                      <StatusMatricula s={m.status} />
-                      {m.status === 'aguardando_aprovacao' && c?.status === 'assinado' && <Etiqueta cor="verde">✍️ Contrato assinado na ficha</Etiqueta>}
-                    </div>
-                  )}
-                </Td>
-                <Td className="text-right">
-                  <div className="flex flex-wrap justify-end gap-1.5">
-                    {m.status === 'aguardando_aprovacao' && <>
-                      <Botao tamanho="sm" icone={<Check className="size-3.5" />} onClick={() => setAprovando({
-                        m, contrato: c?.status === 'assinado' ? c : null,
-                        plano_id: m.plano_id ?? planos[0]?.id ?? '', valor: m.valor_mensal ?? planos[0]?.valor_mensal ?? '',
-                        dia: String(m.dia_vencimento ?? 10), forma: 'boleto', graduacao: grads[0]?.id ?? '', provedor: 'zapsign',
-                      })}>Revisar e aprovar</Botao>
-                      <Botao tamanho="sm" variante="fantasma" onClick={() => recusar(m)}><X className="size-4" /></Botao>
-                    </>}
-                    {m.status === 'aguardando_assinatura' && c && <>
-                      <Botao tamanho="sm" variante="fantasma" icone={<FileText className="size-3.5" />} onClick={() => setVendoContrato(c)}>Ver</Botao>
-                      {c.provedor === 'zapsign' ? (
-                        <>
-                          {c.sign_url && <Botao tamanho="sm" variante="fantasma" icone={<Copy className="size-3.5" />} onClick={() => { navigator.clipboard.writeText(c.sign_url); aviso.ok('Link de assinatura copiado') }}>Link</Botao>}
-                          <Botao tamanho="sm" variante={c.status === 'enviado' ? 'secundario' : 'primario'} icone={<Send className="size-3.5" />}
-                            carregando={enviandoId === c.id} onClick={() => enviarZapSign(c.id)}>{c.status === 'enviado' ? 'Reenviar' : 'Enviar p/ assinatura'}</Botao>
-                        </>
-                      ) : (
-                        <>
-                          <Botao tamanho="sm" variante="secundario" icone={<Printer className="size-3.5" />} onClick={() => imprimir(c)}>PDF</Botao>
-                          <Botao tamanho="sm" icone={<Upload className="size-3.5" />} onClick={() => { setContratoManual(c); setTimeout(() => pdfRef.current?.click(), 0) }}>Subir assinado</Botao>
-                        </>
-                      )}
-                    </>}
-                  </div>
+                  {recusada(m) ? <span className="text-sm text-red-700">Recusada</span> : <StatusMatricula s={m.status} />}
+                  {recusada(m) && <div className="max-w-56 truncate text-xs text-stone-500">{String(m.observacoes).split('Recusada').pop()?.replace(/^:\s*/, '')}</div>}
                 </Td>
               </tr>
-            )
-          })}
-        </Tabela>
-      </Cartao>
-      <input ref={pdfRef} type="file" accept="application/pdf" className="hidden" onChange={(e) => { if (e.target.files?.[0]) subirAssinado(e.target.files[0]); e.target.value = '' }} />
+            ))}
+          </Tabela>
+        </Cartao>
+      )}
 
-      <ModalAprovar estado={aprovando} setEstado={setAprovando} planos={planos} grads={grads}
-        onAprovado={async (contratoId, provedor) => {
-          const jaAssinado = !!aprovando?.contrato
-          setAprovando(null)
-          await recarregar()
-          if (jaAssinado) { aviso.ok('Matrícula ativada! 🥋 O aluno já aparece como ativo.'); return }
-          setAba('aguardando_assinatura')
-          if (provedor === 'zapsign' && confirmar('Matrícula aprovada e contrato gerado. Enviar agora para assinatura pelo ZapSign?')) enviarZapSign(contratoId)
-        }} />
-
-      <Modal aberto={!!vendoContrato} onFechar={() => setVendoContrato(null)} titulo="Contrato gerado" largura="max-w-3xl"
-        rodape={<><Botao variante="secundario" icone={<Printer className="size-4" />} onClick={() => imprimir(vendoContrato)}>Imprimir / PDF</Botao><Botao onClick={() => setVendoContrato(null)}>Fechar</Botao></>}>
-        <div className="font-serif text-[15px] leading-relaxed [&_h1]:mb-3 [&_h1]:text-center [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mb-1 [&_h2]:mt-4 [&_h2]:font-bold [&_p]:mb-3"
-          dangerouslySetInnerHTML={{ __html: contratoParaHtml(vendoContrato?.conteudo_renderizado ?? '') }} />
-      </Modal>
+      {detalhe && (
+        <ModalDetalhe m={detalhe} c={contratoDe(detalhe.id)} aceitando={aceitandoId === detalhe.id}
+          onFechar={() => setDetalhe(null)} onAceitar={() => aceitar(detalhe)} onRecusar={() => { setRecusando(detalhe); setDetalhe(null) }} />
+      )}
+      {recusando && <ModalRecusar m={recusando} onFechar={() => setRecusando(null)} onRecusada={() => { setRecusando(null); recarregar() }} />}
     </>
   )
 }
 
-function ModalAprovar({ estado, setEstado, planos, grads, onAprovado }: {
-  estado: any; setEstado: (e: any) => void; planos: any[]; grads: any[]; onAprovado: (contratoId: string, provedor: string) => void
+/** Cartão de uma ficha esperando decisão: dados principais + assinatura + selfie + botões. */
+function CartaoFicha({ m, c, aceitando, onAceitar, onRecusar, onDetalhes }: {
+  m: any; c: any; aceitando: boolean; onAceitar: () => void; onRecusar: () => void; onDetalhes: () => void
 }) {
-  const aviso = useAviso()
-  const [salvando, setSalvando] = useState(false)
-  if (!estado) return null
-  const { m } = estado
+  return (
+    <Cartao className="flex flex-col">
+      <div className="flex gap-4 p-5">
+        {/* Selfie */}
+        <div className="shrink-0">
+          {c?.selfie_imagem
+            ? <img src={c.selfie_imagem} alt="Selfie do responsável" className="h-28 w-24 rounded-xl object-cover ring-1 ring-stone-200" />
+            : <div className="flex h-28 w-24 items-center justify-center rounded-xl bg-stone-100 text-center text-xs text-stone-400">sem selfie</div>}
+          <p className="mt-1 text-center text-[11px] text-stone-500">Selfie</p>
+        </div>
+        {/* Dados */}
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-semibold leading-tight">{m.alunos.nome}</p>
+          <p className="text-sm text-stone-500">{idade(m.alunos.data_nascimento)} anos · {m.dojos?.nome}</p>
+          <dl className="mt-3 space-y-1 text-sm">
+            <div><dt className="inline text-stone-500">Responsável: </dt><dd className="inline font-medium">{m.responsaveis?.nome}</dd></div>
+            <div><dt className="inline text-stone-500">Plano: </dt><dd className="inline font-medium">{m.planos?.nome ?? '—'}{m.valor_mensal != null && ` · ${reais(m.valor_mensal)}/mês`}</dd></div>
+            <div><dt className="inline text-stone-500">Enviada em: </dt><dd className="inline">{c?.assinado_em ? new Date(c.assinado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : data(m.created_at)}</dd></div>
+          </dl>
+          {m.alunos.observacoes_saude && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">Saúde: {m.alunos.observacoes_saude}</p>}
+        </div>
+      </div>
+      {/* Assinatura */}
+      <div className="mx-5 rounded-lg border border-stone-200 bg-white px-3 py-2">
+        <p className="text-[11px] uppercase tracking-wide text-stone-400">Assinatura</p>
+        {c?.assinatura_imagem
+          ? <img src={c.assinatura_imagem} alt="Assinatura" className="h-16 w-full object-contain" />
+          : <p className="py-4 text-center text-sm text-red-600">Ficha sem contrato assinado: recuse e peça para preencher de novo pelo link.</p>}
+      </div>
+      {/* Ações */}
+      <div className="mt-auto flex items-center gap-2 p-5 pt-4">
+        <Botao variante="fantasma" tamanho="sm" icone={<FileText className="size-3.5" />} onClick={onDetalhes}>Ver tudo</Botao>
+        <div className="ml-auto flex gap-2">
+          <Botao variante="perigo" icone={<X className="size-4" />} onClick={onRecusar}>Recusar</Botao>
+          <Botao icone={<Check className="size-4" />} carregando={aceitando} disabled={!c} onClick={onAceitar}>Aceitar</Botao>
+        </div>
+      </div>
+    </Cartao>
+  )
+}
+
+/** Todos os dados da ficha, a assinatura e a selfie em tamanho maior, e o contrato. */
+function ModalDetalhe({ m, c, aceitando, onFechar, onAceitar, onRecusar }: {
+  m: any; c: any; aceitando: boolean; onFechar: () => void; onAceitar: () => void; onRecusar: () => void
+}) {
+  const { academia } = useAcademia()
   const ficha = m.ficha_original ?? {}
-  const set = (k: string, v: any) => setEstado({ ...estado, [k]: v })
-
-  async function aprovar() {
-    setSalvando(true)
-    try {
-      const contratoId = checar(await supabase.rpc('aprovar_matricula', {
-        p_matricula: m.id, p_plano: estado.plano_id || null, p_valor_mensal: estado.valor ? Number(String(estado.valor).replace(',', '.')) : null,
-        p_dia_vencimento: Number(estado.dia), p_forma_cobranca: estado.forma, p_graduacao: estado.graduacao || null,
-        p_provedor_assinatura: estado.provedor,
-      })) as string
-      if (!estado.contrato) aviso.ok('Matrícula aprovada e contrato gerado')
-      onAprovado(contratoId, estado.provedor)
-    } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
-  }
-
-  const item = (r: string, v: any) => <div><dt className="text-xs text-stone-500">{r}</dt><dd className="font-medium">{v || '—'}</dd></div>
   const a = ficha.aluno ?? {}
   const r = ficha.responsavel ?? m.responsaveis ?? {}
+  const item = (rot: string, val: any) => <div><dt className="text-xs text-stone-500">{rot}</dt><dd className="font-medium">{val || '—'}</dd></div>
 
   return (
-    <Modal aberto onFechar={() => setEstado(null)} titulo={`Aprovar matrícula — ${m.alunos.nome}`} largura="max-w-3xl"
-      rodape={<><Botao variante="secundario" onClick={() => setEstado(null)}>Cancelar</Botao><Botao carregando={salvando} icone={<FileSignature className="size-4" />} onClick={aprovar}>{estado.contrato ? 'Aprovar e ativar matrícula' : 'Aprovar e gerar contrato'}</Botao></>}>
-      <div className="grid gap-6 md:grid-cols-2">
-        <div>
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">Dados da ficha</h3>
+    <Modal aberto onFechar={onFechar} titulo={`Ficha de ${m.alunos.nome}`} largura="max-w-4xl"
+      rodape={<>
+        {c && <Botao variante="fantasma" className="mr-auto" icone={<FileText className="size-4" />} onClick={() => imprimirContrato(c, academia!.nome)}>Ver contrato assinado</Botao>}
+        <Botao variante="perigo" icone={<X className="size-4" />} onClick={onRecusar}>Recusar</Botao>
+        <Botao icone={<Check className="size-4" />} carregando={aceitando} disabled={!c} onClick={onAceitar}>Aceitar matrícula</Botao>
+      </>}>
+      <div className="grid gap-6 md:grid-cols-[1fr_280px]">
+        <div className="space-y-5">
           <dl className="grid grid-cols-2 gap-3 rounded-lg bg-stone-50 p-4 text-sm">
             {item('Aluno', m.alunos.nome)}
             {item('Nascimento', `${data(m.alunos.data_nascimento)} (${idade(m.alunos.data_nascimento)} anos)`)}
             {item('CPF do aluno', m.alunos.cpf && mascaraCpf(m.alunos.cpf))}
-            {item('Cidade', a.cidade && `${a.cidade}/${a.uf ?? ''}`)}
+            {item('Endereço', [a.logradouro, a.numero, a.bairro, a.cidade && `${a.cidade}/${a.uf ?? ''}`].filter(Boolean).join(', '))}
             <div className="col-span-2 border-t border-stone-200" />
             {item('Responsável', r.nome)}
             {item('Parentesco', r.parentesco)}
             {item('CPF', r.cpf && mascaraCpf(r.cpf))}
             {item('WhatsApp', r.telefone && mascaraTelefone(r.telefone))}
-            <div className="col-span-2">{item('E-mail', r.email)}</div>
-            {a.observacoes_saude && <div className="col-span-2 rounded-md bg-amber-50 p-2 text-amber-900">{item('Saúde', a.observacoes_saude)}</div>}
-            {m.aceite_termos_em && <div className="col-span-2 text-xs text-stone-500">Termos aceitos em {new Date(m.aceite_termos_em).toLocaleString('pt-BR')}{m.aceite_ip ? ` · IP ${m.aceite_ip}` : ''}</div>}
+            {item('E-mail', r.email)}
+            {item('Plano', `${m.planos?.nome ?? '—'}${m.valor_mensal != null ? ` · ${reais(m.valor_mensal)}/mês` : ''}`)}
+            {m.alunos.observacoes_saude && <div className="col-span-2 rounded-md bg-amber-50 p-2 text-amber-900">{item('Saúde', m.alunos.observacoes_saude)}</div>}
           </dl>
-        </div>
-        <div className="space-y-4">
-          {estado.contrato && <ContratoAssinado c={estado.contrato} />}
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Definido pela academia</h3>
-          <Campo rotulo="Plano">
-            <Selecao value={estado.plano_id} vazio="Personalizado" onChange={(e) => {
-              const p = planos.find((x) => x.id === e.target.value)
-              setEstado({ ...estado, plano_id: e.target.value, valor: p ? p.valor_mensal : estado.valor })
-            }} opcoes={planos.map((p) => ({ valor: p.id, rotulo: `${p.nome} — ${reais(p.valor_mensal)}` }))} />
-          </Campo>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Mensalidade (R$)"><Entrada inputMode="decimal" value={estado.valor} onChange={(e) => set('valor', e.target.value)} /></Campo>
-            <Campo rotulo="Dia do vencimento"><Entrada type="number" min={1} max={28} value={estado.dia} onChange={(e) => set('dia', e.target.value)} /></Campo>
+          <div className="rounded-lg border border-stone-200 p-4">
+            <p className="mb-2 text-xs uppercase tracking-wide text-stone-400">Assinatura de {c?.signatario_nome ?? r.nome}</p>
+            {c?.assinatura_imagem ? <img src={c.assinatura_imagem} alt="Assinatura" className="h-28 w-full object-contain" /> : <p className="text-sm text-red-600">Sem contrato assinado.</p>}
           </div>
-          <Campo rotulo="Cobrar via">
-            <Selecao value={estado.forma} onChange={(e) => set('forma', e.target.value)} opcoes={Object.entries(FORMAS).map(([valor, rotulo]) => ({ valor, rotulo }))} />
-          </Campo>
-          <Campo rotulo="Graduação inicial">
-            <Selecao value={estado.graduacao} vazio="Sem graduação" onChange={(e) => set('graduacao', e.target.value)} opcoes={grads.map((g) => ({ valor: g.id, rotulo: g.nome }))} />
-          </Campo>
-          {!estado.contrato && <Campo rotulo="Assinatura do contrato">
-            <Selecao value={estado.provedor} onChange={(e) => set('provedor', e.target.value)} opcoes={[
-              { valor: 'zapsign', rotulo: 'ZapSign — selfie + foto do documento (automático)' },
-              { valor: 'govbr_manual', rotulo: 'gov.br — responsável assina e devolve o PDF' },
-              { valor: 'presencial', rotulo: 'Presencial — assinado no papel e digitalizado' },
-            ]} />
-          </Campo>}
-          {estado.contrato && <p className="text-xs text-amber-700">O contrato foi assinado com o plano escolhido na ficha. Se mudar o valor aqui, combine com o responsável.</p>}
-          {planos.length === 0 && <p className="text-xs text-amber-700">Dica: cadastre planos em Configurações → Planos para preencher o valor automaticamente.</p>}
+          {c && (
+            <p className="text-xs text-stone-500">
+              Assinado em {new Date(c.assinado_em).toLocaleString('pt-BR')}{c.evidencias?.ip ? ` · IP ${c.evidencias.ip}` : ''} ·
+              código do documento (SHA-256) <span className="font-mono">{String(c.hash_conteudo).slice(0, 16)}…</span>
+            </p>
+          )}
+        </div>
+        <div>
+          <p className="mb-2 text-xs uppercase tracking-wide text-stone-400">Selfie do responsável</p>
+          {c?.selfie_imagem
+            ? <img src={c.selfie_imagem} alt="Selfie" className="w-full rounded-xl object-cover ring-1 ring-stone-200" />
+            : <div className="flex aspect-[3/4] items-center justify-center rounded-xl bg-stone-100 text-sm text-stone-400">sem selfie</div>}
         </div>
       </div>
     </Modal>
   )
 }
 
-/** Mostra a assinatura feita na ficha, com a selfie e as evidências. */
-function ContratoAssinado({ c }: { c: any }) {
-  const { academia } = useAcademia()
+/** Recusa com motivo (fica registrado na matrícula). */
+function ModalRecusar({ m, onFechar, onRecusada }: { m: any; onFechar: () => void; onRecusada: () => void }) {
+  const aviso = useAviso()
+  const [motivo, setMotivo] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  async function recusar() {
+    setSalvando(true)
+    try {
+      checar(await supabase.rpc('recusar_matricula', { p_matricula: m.id, p_motivo: motivo || null }))
+      aviso.ok('Matrícula recusada')
+      onRecusada()
+    } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
+  }
   return (
-    <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-sm">
-      <p className="mb-2 font-semibold text-emerald-800">✍️ Contrato assinado na ficha</p>
-      <div className="flex items-center gap-3">
-        {c.assinatura_imagem && <img src={c.assinatura_imagem} alt="Assinatura" className="h-14 rounded border border-stone-200 bg-white px-2" />}
-        {c.selfie_imagem && <img src={c.selfie_imagem} alt="Selfie" className="size-14 rounded-lg object-cover ring-1 ring-stone-200" />}
-      </div>
-      <p className="mt-2 text-xs text-stone-600">
-        {c.signatario_nome} · {c.assinado_em ? new Date(c.assinado_em).toLocaleString('pt-BR') : ''}{c.evidencias?.ip ? ` · IP ${c.evidencias.ip}` : ''}
-      </p>
-      <button className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => imprimirContrato(c, academia!.nome)}>Ver / imprimir contrato assinado</button>
-    </div>
+    <Modal aberto onFechar={onFechar} titulo={`Recusar a matrícula de ${m.alunos.nome}?`}
+      rodape={<><Botao variante="secundario" onClick={onFechar}>Voltar</Botao><Botao variante="perigo" carregando={salvando} onClick={recusar}>Recusar matrícula</Botao></>}>
+      <Campo rotulo="Motivo (opcional)" ajuda="Ex.: selfie não confere, dados incorretos, turma lotada.">
+        <AreaTexto rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
+      </Campo>
+      <p className="mt-3 text-sm text-stone-500">A matrícula fica como <b>recusada</b> e o aluno, inativo. Se for engano, os pais podem preencher a ficha de novo pelo link.</p>
+    </Modal>
   )
 }

@@ -18,7 +18,7 @@ export default function Layout() {
   const itens: Item[] = [
     { para: '/', rotulo: 'Painel', icone: <LayoutDashboard className="size-4" />, mostrar: true },
     { para: '/alunos', rotulo: 'Alunos', icone: <Users className="size-4" />, mostrar: true },
-    { para: '/matriculas', rotulo: 'Matrículas', icone: <ClipboardList className="size-4" />, mostrar: pode.gerir },
+    { para: '/matriculas', rotulo: 'Matrículas', icone: <ClipboardList className="size-4" />, mostrar: pode.ensinar },
     { para: '/financeiro', rotulo: 'Financeiro', icone: <Wallet className="size-4" />, mostrar: pode.financeiro },
     { para: '/whatsapp', rotulo: 'WhatsApp', icone: <MessageCircle className="size-4" />, mostrar: pode.financeiro },
     { para: '/ranking', rotulo: 'Ranking', icone: <Trophy className="size-4" />, mostrar: true },

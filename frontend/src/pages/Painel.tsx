@@ -1,6 +1,6 @@
 import AjudaPagina from '../components/Ajuda'
 import { Link } from 'react-router-dom'
-import { Users, ClipboardList, PenLine, Cake, AlertTriangle } from 'lucide-react'
+import { Users, ClipboardList, Cake, AlertTriangle } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAoVivo } from '../lib/aoVivo'
@@ -37,13 +37,12 @@ export default function Painel() {
       <AjudaPagina id="painel" passos={[
           <>Aqui fica o resumo da academia (ou do dojô escolhido no topo da tela).</>,
           <>Os números se atualizam sozinhos quando chega uma ficha nova ou um pagamento é confirmado.</>,
-          <>Clique nos cartões de <b>Fichas para aprovar</b> ou <b>Aguardando assinatura</b> para ir direto às matrículas.</>,
+          <>Clique em <b>Fichas para aprovar</b> para conferir a assinatura e a selfie e aceitar ou recusar.</>,
         ]} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${f ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         <Indicador rotulo="Alunos ativos" valor={r.alunos_ativos} icone={<Users className="size-4" />} />
-        <Link to="/matriculas"><Indicador rotulo="Fichas para aprovar" valor={r.aguardando_aprovacao} cor={r.aguardando_aprovacao ? 'amarelo' : 'stone'} icone={<ClipboardList className="size-4" />} detalhe="Enviadas pelo link de matrícula" /></Link>
-        <Link to="/matriculas"><Indicador rotulo="Aguardando assinatura" valor={r.aguardando_assinatura} icone={<PenLine className="size-4" />} detalhe="Contrato enviado ao responsável" /></Link>
+        <Link to="/matriculas"><Indicador rotulo="Fichas para aprovar" valor={r.aguardando_aprovacao} cor={r.aguardando_aprovacao ? 'amarelo' : 'stone'} icone={<ClipboardList className="size-4" />} detalhe="Já assinadas: só aceitar ou recusar" /></Link>
         {f && <Indicador rotulo="Inadimplência" valor={reais(f.pendente)} cor={f.pendente > 0 ? 'vermelho' : 'verde'} icone={<AlertTriangle className="size-4" />} detalhe={`${f.qtd_pendentes} cobrança(s) vencida(s)`} />}
       </div>
 

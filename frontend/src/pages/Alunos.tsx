@@ -1,13 +1,13 @@
 import AjudaPagina from '../components/Ajuda'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Search } from 'lucide-react'
+import { Copy, ExternalLink, Plus, Search } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { mascaraTelefone } from '../lib/formato'
-import FormularioFicha from '../components/FormularioFicha'
+import { urlApp } from '../lib/urls'
 import { Avatar, Botao, Cabecalho, Campo, Carregando, Cartao, Entrada, Erro, Modal, Selecao, SituacaoCobranca, StatusMatricula, Tabela, Td, useAviso } from '../components/ui'
 
 export default function Alunos() {
@@ -56,7 +56,7 @@ export default function Alunos() {
       <AjudaPagina id="alunos" passos={[
           <>Lista de alunos com idade, faixa, responsável e situação financeira. Clique em um aluno para abrir a ficha completa.</>,
           <>Na ficha do aluno: foto e faixa (só ADM e professor), professores, matrícula, cobranças e documentos.</>,
-          <><b>Nova matrícula</b> serve para cadastrar pela secretaria. Pelo link do dojô, os próprios pais preenchem.</>,
+          <><b>Nova matrícula</b> abre a ficha online do dojô (para o responsável preencher e assinar no balcão) ou copia o link para enviar.</>,
         ]} />
 
       <Cartao>
@@ -103,19 +103,26 @@ export default function Alunos() {
         )}
       </Cartao>
 
-      <Modal aberto={novo} onFechar={() => setNovo(false)} titulo="Nova matrícula (cadastro pela secretaria)" largura="max-w-3xl">
+      <Modal aberto={novo} onFechar={() => setNovo(false)} titulo="Nova matrícula"
+        rodape={<Botao variante="secundario" onClick={() => setNovo(false)}>Fechar</Botao>}>
+        <p className="mb-4 text-sm text-stone-600">
+          Toda matrícula é feita pela <b>ficha online</b>, porque o responsável precisa assinar o contrato e tirar a selfie.
+          Escolha o dojô e abra a ficha aqui mesmo (para o responsável preencher no balcão) ou copie o link e envie para ele.
+        </p>
         <Campo rotulo="Dojô" className="mb-4">
           <Selecao value={dojoNovo} onChange={(e) => setDojoNovo(e.target.value)} opcoes={dojos.map((d) => ({ valor: d.id, rotulo: d.nome }))} />
         </Campo>
-        <div className="-mx-5 bg-stone-50 px-5 py-4">
-          <FormularioFicha comTermos={false} textoBotao="Cadastrar e ir para aprovação" onEnviar={async ({ aluno, responsavel }) => {
-            if (!dojoNovo) throw new Error('Cadastre um dojô primeiro')
-            checar(await supabase.rpc('matricula_manual', { p_dojo: dojoNovo, p_aluno: aluno, p_responsavel: responsavel }))
-            aviso.ok('Aluno cadastrado. Agora aprove a matrícula e gere o contrato.')
-            setNovo(false)
-            nav('/matriculas')
-          }} />
-        </div>
+        {(() => {
+          const d = dojos.find((x) => x.id === dojoNovo)
+          if (!d) return <p className="text-sm text-amber-700">Cadastre um dojô primeiro (menu Dojôs).</p>
+          const link = urlApp(`/matricula/${d.token_matricula}`)
+          return (
+            <div className="flex flex-wrap gap-2">
+              <a href={link} target="_blank" rel="noreferrer"><Botao icone={<ExternalLink className="size-4" />}>Abrir a ficha em nova aba</Botao></a>
+              <Botao variante="secundario" icone={<Copy className="size-4" />} onClick={() => { navigator.clipboard.writeText(link); aviso.ok('Link copiado! Envie para o responsável.') }}>Copiar link</Botao>
+            </div>
+          )
+        })()}
       </Modal>
     </>
   )
