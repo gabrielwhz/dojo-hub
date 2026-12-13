@@ -1,0 +1,114 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Plus, Search } from 'lucide-react'
+import { checar, supabase } from '../lib/supabase'
+import { useCarregar } from '../lib/useCarregar'
+import { useAcademia } from '../contexts/Sessao'
+import { mascaraTelefone } from '../lib/formato'
+import FormularioFicha from '../components/FormularioFicha'
+import { Avatar, Botao, Cabecalho, Campo, Carregando, Cartao, Entrada, Erro, Modal, Selecao, SituacaoCobranca, StatusMatricula, Tabela, Td, useAviso } from '../components/ui'
+
+export default function Alunos() {
+  const { academia, dojoId, dojos, pode } = useAcademia()
+  const aviso = useAviso()
+  const nav = useNavigate()
+  const [busca, setBusca] = useState('')
+  const [status, setStatus] = useState('ativo')
+  const [grad, setGrad] = useState('')
+  const [novo, setNovo] = useState(false)
+  const [dojoNovo, setDojoNovo] = useState('')
+
+  const { dados, carregando, erro } = useCarregar(async () => {
+    let q = supabase.from('v_alunos').select('*').eq('academy_id', academia!.id).order('nome')
+    if (dojoId) q = q.eq('dojo_id', dojoId)
+    const alunos = checar(await q) as any[]
+    const graduacoes = checar(await supabase.from('graduacoes').select('id, nome, cor_hex, ordem').eq('academy_id', academia!.id).order('ordem')) as any[]
+    let fin: Record<string, string> = {}
+    if (pode.financeiro) {
+      const f = checar(await supabase.from('v_alunos_financeiro').select('aluno_id, situacao_geral').eq('academy_id', academia!.id)) as any[]
+      fin = Object.fromEntries(f.map((x) => [x.aluno_id, x.situacao_geral]))
+    }
+    const caminhos = alunos.map((a) => a.foto_path).filter(Boolean)
+    let fotos: Record<string, string> = {}
+    if (caminhos.length) {
+      const { data } = await supabase.storage.from('fotos-alunos').createSignedUrls(caminhos, 3600)
+      fotos = Object.fromEntries((data ?? []).filter((d) => d.signedUrl).map((d) => [d.path!, d.signedUrl as string]))
+    }
+    return { alunos, graduacoes, fin, fotos }
+  }, [academia?.id, dojoId, pode.financeiro])
+
+  const lista = useMemo(() => {
+    if (!dados) return []
+    const b = busca.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    return dados.alunos.filter((a) =>
+      (!status || a.status === status) &&
+      (!grad || a.graduacao_id === grad) &&
+      (!b || `${a.nome} ${a.cpf ?? ''} ${a.responsavel_nome ?? ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(b)))
+  }, [dados, busca, status, grad])
+
+  return (
+    <>
+      <Cabecalho titulo="Alunos" subtitulo={dados ? `${lista.length} de ${dados.alunos.length} aluno(s)` : undefined}
+        acoes={pode.gerir && <Botao icone={<Plus className="size-4" />} onClick={() => { setDojoNovo(dojoId ?? dojos[0]?.id ?? ''); setNovo(true) }}>Nova matrícula</Botao>} />
+
+      <Cartao>
+        <div className="flex flex-wrap gap-3 border-b border-stone-100 p-4">
+          <div className="relative min-w-60 flex-1">
+            <Search className="absolute left-3 top-2.5 size-4 text-stone-400" />
+            <Entrada className="pl-9" placeholder="Buscar por nome, CPF ou responsável" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          </div>
+          <Selecao className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} vazio="Todos os status"
+            opcoes={[{ valor: 'ativo', rotulo: 'Ativos' }, { valor: 'pendente', rotulo: 'Pendentes' }, { valor: 'inativo', rotulo: 'Inativos' }]} />
+          <Selecao className="w-48" value={grad} onChange={(e) => setGrad(e.target.value)} vazio="Todas as faixas"
+            opcoes={(dados?.graduacoes ?? []).map((g) => ({ valor: g.id, rotulo: g.nome }))} />
+        </div>
+        {carregando ? <Carregando /> : erro ? <div className="p-4"><Erro msg={erro} /></div> : (
+          <Tabela colunas={['Aluno', 'Idade', 'Graduação', 'Dojô', 'Responsável', 'Status', pode.financeiro ? 'Financeiro' : '']}
+            vazio="Nenhum aluno encontrado com esses filtros.">
+            {lista.map((a) => (
+              <tr key={a.id} className="cursor-pointer hover:bg-stone-50" onClick={() => nav(`/alunos/${a.id}`)}>
+                <Td>
+                  <div className="flex items-center gap-3">
+                    <Avatar nome={a.nome} url={dados!.fotos[a.foto_path]} tamanho="sm" />
+                    <Link to={`/alunos/${a.id}`} className="font-medium hover:text-brand-600">{a.nome}</Link>
+                  </div>
+                </Td>
+                <Td className="tabular-nums">{a.idade} anos</Td>
+                <Td>
+                  {a.graduacao_nome ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="h-2.5 w-6 rounded-sm ring-1 ring-black/10" style={{ background: a.graduacao_cor ?? '#ddd' }} />
+                      {a.graduacao_nome}
+                    </span>
+                  ) : <span className="text-stone-400">—</span>}
+                </Td>
+                <Td className="text-stone-600">{a.dojo_nome}</Td>
+                <Td>
+                  <div className="text-stone-700">{a.responsavel_nome ?? '—'}</div>
+                  {a.responsavel_telefone && <div className="text-xs text-stone-500">{mascaraTelefone(a.responsavel_telefone)}</div>}
+                </Td>
+                <Td><StatusMatricula s={a.status} /></Td>
+                <Td>{pode.financeiro && dados!.fin[a.id] && <SituacaoCobranca s={dados!.fin[a.id]} />}</Td>
+              </tr>
+            ))}
+          </Tabela>
+        )}
+      </Cartao>
+
+      <Modal aberto={novo} onFechar={() => setNovo(false)} titulo="Nova matrícula (cadastro pela secretaria)" largura="max-w-3xl">
+        <Campo rotulo="Dojô" className="mb-4">
+          <Selecao value={dojoNovo} onChange={(e) => setDojoNovo(e.target.value)} opcoes={dojos.map((d) => ({ valor: d.id, rotulo: d.nome }))} />
+        </Campo>
+        <div className="-mx-5 bg-stone-50 px-5 py-4">
+          <FormularioFicha comTermos={false} textoBotao="Cadastrar e ir para aprovação" onEnviar={async ({ aluno, responsavel }) => {
+            if (!dojoNovo) throw new Error('Cadastre um dojô primeiro')
+            checar(await supabase.rpc('matricula_manual', { p_dojo: dojoNovo, p_aluno: aluno, p_responsavel: responsavel }))
+            aviso.ok('Aluno cadastrado. Agora aprove a matrícula e gere o contrato.')
+            setNovo(false)
+            nav('/matriculas')
+          }} />
+        </div>
+      </Modal>
+    </>
+  )
+}

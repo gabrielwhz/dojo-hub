@@ -208,7 +208,7 @@ group by academy_id, dojo_id, date_trunc('month', data);
 
 -- -----------------------------------------------------------------------------
 -- GERAÇÃO DAS MENSALIDADES
--- Chamada pelo agendamento (pg_cron, migration 06) ou manualmente pelo ADM.
+-- Chamada pelo agendamento (pg_cron, migration 07) ou manualmente pelo ADM.
 -- Idempotente: rodar duas vezes não duplica.
 -- -----------------------------------------------------------------------------
 create or replace function public.gerar_mensalidades(p_academy uuid default null, p_competencia date default null)

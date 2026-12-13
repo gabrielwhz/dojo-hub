@@ -1,0 +1,75 @@
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useAcademia, useAuth } from './contexts/Sessao'
+import { Carregando } from './components/ui'
+import Layout from './components/Layout'
+import Entrar from './pages/Entrar'
+import CriarAcademia from './pages/CriarAcademia'
+import Painel from './pages/Painel'
+import Dojos from './pages/Dojos'
+import Alunos from './pages/Alunos'
+import AlunoDetalhe from './pages/AlunoDetalhe'
+import Matriculas from './pages/Matriculas'
+import Financeiro from './pages/Financeiro'
+import WhatsApp from './pages/WhatsApp'
+import Ranking from './pages/ranking/Ranking'
+import RankingPublico from './pages/publico/RankingPublico'
+import NovaSenha from './pages/NovaSenha'
+import Configuracoes from './pages/config/Configuracoes'
+import FichaMatricula from './pages/publico/FichaMatricula'
+import AceitarConvite from './pages/publico/AceitarConvite'
+import { supabaseConfigurado } from './lib/supabase'
+
+function Protegido() {
+  const { sessao, pronto } = useAuth()
+  const { academias, carregando } = useAcademia()
+  const loc = useLocation()
+  if (!pronto || (sessao && carregando)) return <Carregando />
+  if (!sessao) return <Navigate to={`/entrar?voltar=${encodeURIComponent(loc.pathname)}`} replace />
+  if (academias.length === 0) return <Navigate to="/nova-academia" replace />
+  return <Layout />
+}
+
+function SoLogado({ children }: { children: JSX.Element }) {
+  const { sessao, pronto } = useAuth()
+  const loc = useLocation()
+  if (!pronto) return <Carregando />
+  if (!sessao) return <Navigate to={`/entrar?voltar=${encodeURIComponent(loc.pathname)}`} replace />
+  return children
+}
+
+export default function App() {
+  const { recuperandoSenha } = useAuth()
+  if (recuperandoSenha) return <NovaSenha />
+  if (!supabaseConfigurado) {
+    return (
+      <div className="mx-auto mt-24 max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        <h1 className="mb-2 text-lg font-semibold">Falta configurar a conexão com o Supabase</h1>
+        Preencha a URL e a chave anon do seu projeto no arquivo <code>frontend/src/config.ts</code>.
+      </div>
+    )
+  }
+  return (
+    <Routes>
+      {/* Públicas */}
+      <Route path="/matricula/:token" element={<FichaMatricula />} />
+      <Route path="/ranking/:slug" element={<RankingPublico />} />
+      <Route path="/entrar" element={<Entrar />} />
+      <Route path="/convite/:token" element={<SoLogado><AceitarConvite /></SoLogado>} />
+      <Route path="/nova-academia" element={<SoLogado><CriarAcademia /></SoLogado>} />
+
+      {/* Painel da academia */}
+      <Route element={<Protegido />}>
+        <Route path="/" element={<Painel />} />
+        <Route path="/dojos" element={<Dojos />} />
+        <Route path="/alunos" element={<Alunos />} />
+        <Route path="/alunos/:id" element={<AlunoDetalhe />} />
+        <Route path="/matriculas" element={<Matriculas />} />
+        <Route path="/financeiro" element={<Financeiro />} />
+        <Route path="/whatsapp" element={<WhatsApp />} />
+        <Route path="/ranking" element={<Ranking />} />
+        <Route path="/configuracoes" element={<Configuracoes />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

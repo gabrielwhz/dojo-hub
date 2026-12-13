@@ -1,6 +1,6 @@
 // Emite no gateway os boletos/PIX das cobranças em aberto que ainda não têm
 // boleto, e cancela no gateway os boletos de cobranças pagas em espécie ou
-// canceladas. Chamada diariamente pelo pg_cron (migration 06).
+// canceladas. Chamada diariamente pelo pg_cron (migration 07).
 //
 // Ao gravar boleto_url/pix, o trigger do banco coloca na fila a mensagem
 // "cobranca_gerada" para o WhatsApp do responsável.

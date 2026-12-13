@@ -1,0 +1,19 @@
+# Dependências e builds
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Variáveis locais (a configuração pública fica em frontend/src/config.ts)
+.env
+.env.*
+!.env.example
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+*.log
