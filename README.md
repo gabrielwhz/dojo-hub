@@ -22,35 +22,40 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 │       ├── pages/ranking/          ← Ranking geral, Professores, Competições, Lançar resultados, Pontuação
 │       └── pages/publico/          ← páginas sem login: ficha de matrícula, ranking público, convite
 ├── supabase/
-│   ├── migrations/                 ← banco de dados (rodar em ordem: 01 → 06; o 07 depois)
+│   ├── INSTALAR_TUDO.sql           ← ⭐ banco completo em um único comando
+│   ├── migrations/                 ← o mesmo banco, separado por módulo (histórico)
 │   ├── functions/                  ← edge functions: boletos, WhatsApp, ZapSign, webhooks
 │   └── tests/                      ← teste automático do banco
-└── docs/REFERENCIA.md              ← permissões, fluxos, financeiro, integrações e ranking em detalhe
+└── docs/
+    ├── REFERENCIA.md               ← permissões, fluxos, financeiro, integrações e ranking em detalhe
+    └── emails/                     ← modelos de e-mail (confirmar conta e redefinir senha)
 ```
 
 ---
 
 ## 🚀 Colocando no ar (uma vez só)
 
-### 1. Banco de dados no Supabase
-No painel do Supabase, abra o **SQL Editor** e rode, **um por vez e nesta ordem**, o conteúdo de cada arquivo de `supabase/migrations/`:
+### 1. Banco de dados no Supabase (um comando só)
+No painel do Supabase: **SQL Editor → New query** → cole **todo** o conteúdo de **`supabase/INSTALAR_TUDO.sql`** → **Run**.
+Ao terminar, aparece *"Instalação concluída!"*. Rode só uma vez, num projeto novo.
 
-| Ordem | Arquivo | O que cria |
-|---|---|---|
-| 1 | `…01_nucleo.sql` | academias, dojôs, equipe e permissões |
-| 2 | `…02_matriculas.sql` | alunos, responsáveis, matrículas, contratos e ficha online |
-| 3 | `…03_financeiro.sql` | cobranças, caixa e fila de WhatsApp |
-| 4 | `…04_storage.sql` | pastas de fotos, contratos e documentos |
-| 5 | `…05_ranking.sql` | ranking de atletas e professores |
-| 6 | `…06_apoio_frontend.sql` | funções usadas pelas telas |
-| 7 | `…07_agendamentos.sql` | **deixe para depois**: rotinas automáticas (veja "Automação" abaixo) |
-
-> O arquivo 07 precisa das extensões *pg_cron* e *pg_net* ativadas. Sem ele o sistema funciona: só não gera mensalidades e lembretes sozinho.
+> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 07). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
 
 ### 2. Login (Supabase → Authentication → URL Configuration)
 - **Site URL**: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`
 - **Redirect URLs**: adicione o mesmo endereço com `**` no final (ex.: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/**`)
 - Para testar, você pode desligar a confirmação por e-mail em *Authentication → Sign In / Providers → Email → Confirm email*.
+
+### 2.1 E-mails personalizados (opcional)
+Os modelos estão em `docs/emails/`. No Supabase, abra **Authentication → Emails → Templates**:
+
+| Modelo no Supabase | Assunto | Arquivo |
+|---|---|---|
+| **Confirm sign up** | `Confirme sua conta no Dojô 🥋` | `docs/emails/confirmar-conta.html` |
+| **Reset password** | `Redefinição de senha — Dojô` | `docs/emails/redefinir-senha.html` |
+
+Cole o HTML inteiro no campo *Message body* e salve.
+> Projetos novos no plano gratuito só podem editar os modelos depois de configurar um **SMTP próprio** (*Authentication → Emails → SMTP Settings*; Resend e Brevo têm planos grátis). Sem SMTP próprio, o Supabase também só envia e-mails para os membros da sua equipe no Supabase, com limite baixo por hora. Isso serve para testar, mas não para os pais.
 
 ### 3. Publicar com o GitHub Desktop
 1. Extraia o `.zip` numa pasta (ex.: `Documentos/sistema-karate`).
@@ -103,12 +108,11 @@ Fica em **`frontend/src/config.ts`** (URL do projeto e chave **anon**). A chave 
    supabase functions deploy webhook-pagamento --no-verify-jwt
    supabase functions deploy webhook-zapsign   --no-verify-jwt
    ```
-2. **Rotinas automáticas:** em *Database → Extensions*, ative **pg_cron** e **pg_net**. No SQL Editor, rode:
+2. **Rotinas automáticas:** o `INSTALAR_TUDO.sql` já agenda as rotinas. Para as que chamam edge functions (boletos e WhatsApp), guarde a service role key no Vault uma vez, pelo SQL Editor:
    ```sql
-   select vault.create_secret('https://tjitjmimepbveuypklxi.supabase.co', 'project_url');
    select vault.create_secret('SUA_SERVICE_ROLE_KEY', 'service_role_key');
    ```
-   Depois rode o arquivo `…07_agendamentos.sql`.
+   Se o script avisou que o pg_cron não foi ativado, ative-o em *Database → Extensions* e rode de novo só o arquivo `supabase/migrations/…07_agendamentos.sql`.
 3. **Chaves do Asaas, WhatsApp (Z-API/Evolution) e ZapSign:** cadastre no próprio sistema, em **Configurações → Integrações**. Elas ficam criptografadas no Vault, e a tela mostra as URLs de webhook prontas para copiar.
 
 Os detalhes de cada módulo estão em **[docs/REFERENCIA.md](docs/REFERENCIA.md)**.

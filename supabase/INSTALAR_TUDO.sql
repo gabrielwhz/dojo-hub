@@ -1,0 +1,2249 @@
+-- #############################################################################
+--  DOJÔ · SISTEMA PARA ACADEMIAS DE KARATÊ — INSTALAÇÃO COMPLETA DO BANCO
+-- #############################################################################
+--  Como usar: Supabase → SQL Editor → New query → cole TODO este arquivo → Run.
+--  Rode UMA vez, num projeto novo. Cria: academias e dojôs, equipe e permissões
+--  (RLS), matrículas e ficha online, contratos, financeiro, fila de WhatsApp,
+--  storage (fotos/contratos/documentos), ranking e as rotinas automáticas.
+--
+--  Conteúdo = supabase/migrations/01…07, na ordem.
+-- #############################################################################
+
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- 20261213000001_nucleo.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- =============================================================================
+-- 01 · NÚCLEO: ACADEMIAS, DOJÔS, MEMBROS DA EQUIPE E PERMISSÕES
+-- =============================================================================
+-- Modelo multi-academia (multi-tenant):
+--   academia (conta criada pelo dono)
+--     └── dojôs (locais de treino) — cada um com sua própria base de alunos
+--     └── membros da equipe (dono, admin, professor, financeiro)
+-- Todo dado de negócio carrega academy_id e é isolado por RLS.
+-- =============================================================================
+
+-- gen_random_uuid() é nativo do Postgres 13+. unaccent fica no schema
+-- "extensions", como é padrão no Supabase.
+create schema if not exists extensions;
+create extension if not exists unaccent with schema extensions;
+
+-- -----------------------------------------------------------------------------
+-- Tipos
+-- -----------------------------------------------------------------------------
+create type public.papel_membro as enum ('dono', 'admin', 'professor', 'financeiro');
+
+-- -----------------------------------------------------------------------------
+-- Utilitários
+-- -----------------------------------------------------------------------------
+create or replace function public.set_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+
+-- Mantém só dígitos (CPF, CNPJ, telefone, CEP)
+create or replace function public.so_digitos(t text)
+returns text language sql immutable as $$
+  select nullif(regexp_replace(coalesce(t, ''), '\D', '', 'g'), '')
+$$;
+
+-- Validação de CPF (dígitos verificadores)
+create or replace function public.cpf_valido(p_cpf text)
+returns boolean language plpgsql immutable as $$
+declare
+  c text := public.so_digitos(p_cpf);
+  soma int; resto int; d1 int; d2 int; i int;
+begin
+  if c is null or length(c) <> 11 or c ~ '^(\d)\1{10}$' then
+    return false;
+  end if;
+  soma := 0;
+  for i in 1..9 loop soma := soma + substr(c, i, 1)::int * (11 - i); end loop;
+  resto := (soma * 10) % 11; d1 := case when resto = 10 then 0 else resto end;
+  soma := 0;
+  for i in 1..10 loop soma := soma + substr(c, i, 1)::int * (12 - i); end loop;
+  resto := (soma * 10) % 11; d2 := case when resto = 10 then 0 else resto end;
+  return d1 = substr(c, 10, 1)::int and d2 = substr(c, 11, 1)::int;
+end $$;
+
+-- Idade em anos completos numa data de referência (padrão: hoje)
+create or replace function public.idade(p_nascimento date, p_ref date default current_date)
+returns int language sql immutable as $$
+  select extract(year from age(p_ref, p_nascimento))::int
+$$;
+
+create or replace function public.slugify(t text)
+returns text language sql immutable as $$
+  select trim(both '-' from regexp_replace(lower(extensions.unaccent(coalesce(t, ''))), '[^a-z0-9]+', '-', 'g'))
+$$;
+
+-- -----------------------------------------------------------------------------
+-- ACADEMIAS
+-- -----------------------------------------------------------------------------
+create table public.academies (
+  id            uuid primary key default gen_random_uuid(),
+  nome          text not null,
+  slug          text not null unique check (slug ~ '^[a-z0-9-]{3,60}$'),
+  cnpj          text,
+  email         text,
+  telefone      text,
+  logo_path     text,                          -- storage: bucket "logos"
+  fuso_horario  text not null default 'America/Sao_Paulo',
+  -- Regras financeiras padrão (podem ser sobrescritas no plano/matrícula)
+  multa_percentual   numeric(5,2) not null default 2.00,
+  juros_mes_percentual numeric(5,2) not null default 1.00,
+  dia_vencimento_padrao int not null default 10 check (dia_vencimento_padrao between 1 and 28),
+  created_by    uuid references auth.users(id) on delete set null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create trigger trg_academies_updated before update on public.academies
+  for each row execute function public.set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- DOJÔS (locais de treino de uma academia)
+-- -----------------------------------------------------------------------------
+create table public.dojos (
+  id            uuid primary key default gen_random_uuid(),
+  academy_id    uuid not null references public.academies(id) on delete cascade,
+  nome          text not null,
+  slug          text not null,
+  telefone      text,
+  email         text,
+  cep           text,
+  logradouro    text,
+  numero        text,
+  complemento   text,
+  bairro        text,
+  cidade        text,
+  uf            char(2),
+  ativo         boolean not null default true,
+  -- Token do link público da ficha de matrícula online deste dojô.
+  -- Para invalidar um link vazado: update dojos set token_matricula = gen_random_uuid()
+  token_matricula uuid not null default gen_random_uuid() unique,
+  matricula_online_ativa boolean not null default true,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (academy_id, slug),
+  unique (id, academy_id)           -- permite FKs compostas (garante mesmo tenant)
+);
+create index on public.dojos (academy_id);
+create trigger trg_dojos_updated before update on public.dojos
+  for each row execute function public.set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- MEMBROS DA EQUIPE
+-- dojo_id NULL  => acesso a todos os dojôs da academia
+-- dojo_id = X   => acesso apenas ao dojô X (pode haver várias linhas por usuário)
+-- -----------------------------------------------------------------------------
+create table public.academy_members (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  papel       public.papel_membro not null,
+  dojo_id     uuid,
+  nome_exibicao text,
+  created_at  timestamptz not null default now(),
+  foreign key (dojo_id, academy_id) references public.dojos(id, academy_id) on delete cascade,
+  unique nulls not distinct (academy_id, user_id, dojo_id)
+);
+create index on public.academy_members (user_id);
+create index on public.academy_members (academy_id);
+
+-- Convites para a equipe (o convidado aceita depois de criar a conta)
+create table public.academy_invites (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  email       text not null,
+  papel       public.papel_membro not null check (papel <> 'dono'),
+  dojo_id     uuid,
+  token       uuid not null default gen_random_uuid() unique,
+  convidado_por uuid references auth.users(id) on delete set null,
+  aceito_em   timestamptz,
+  expira_em   timestamptz not null default now() + interval '7 days',
+  created_at  timestamptz not null default now(),
+  foreign key (dojo_id, academy_id) references public.dojos(id, academy_id) on delete cascade
+);
+
+-- -----------------------------------------------------------------------------
+-- FUNÇÕES DE PERMISSÃO (usadas pelas políticas RLS)
+-- security definer + search_path fixo: leem academy_members sem recursão de RLS
+-- -----------------------------------------------------------------------------
+
+-- Usuário é membro da academia (opcionalmente com um dos papéis informados)?
+create or replace function public.tem_papel(p_academy uuid, p_papeis public.papel_membro[] default null)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.academy_members m
+    where m.academy_id = p_academy
+      and m.user_id = auth.uid()
+      and (p_papeis is null or m.papel = any (p_papeis))
+  )
+$$;
+
+-- Usuário enxerga dados do dojô? (membro de academia inteira OU daquele dojô)
+-- p_dojo NULL = registro "da academia" (ex.: plano global) → qualquer membro vê.
+create or replace function public.acessa_dojo(p_academy uuid, p_dojo uuid, p_papeis public.papel_membro[] default null)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.academy_members m
+    where m.academy_id = p_academy
+      and m.user_id = auth.uid()
+      and (m.dojo_id is null or p_dojo is null or m.dojo_id = p_dojo)
+      and (p_papeis is null or m.papel = any (p_papeis))
+  )
+$$;
+
+-- Atalhos de papéis
+create or replace function public.papeis_gestao() returns public.papel_membro[]
+language sql immutable as $$ select array['dono','admin']::public.papel_membro[] $$;
+create or replace function public.papeis_financeiro() returns public.papel_membro[]
+language sql immutable as $$ select array['dono','admin','financeiro']::public.papel_membro[] $$;
+create or replace function public.papeis_ensino() returns public.papel_membro[]
+language sql immutable as $$ select array['dono','admin','professor']::public.papel_membro[] $$;
+
+-- -----------------------------------------------------------------------------
+-- RLS
+-- -----------------------------------------------------------------------------
+alter table public.academies        enable row level security;
+alter table public.dojos            enable row level security;
+alter table public.academy_members  enable row level security;
+alter table public.academy_invites  enable row level security;
+
+-- Academias: membros leem; dono/admin editam. Criação só via RPC criar_academia().
+create policy academies_select on public.academies for select
+  using (public.tem_papel(id));
+create policy academies_update on public.academies for update
+  using (public.tem_papel(id, public.papeis_gestao()))
+  with check (public.tem_papel(id, public.papeis_gestao()));
+create policy academies_delete on public.academies for delete
+  using (public.tem_papel(id, array['dono']::public.papel_membro[]));
+
+-- Dojôs
+create policy dojos_select on public.dojos for select
+  using (public.acessa_dojo(academy_id, id));
+create policy dojos_insert on public.dojos for insert
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+create policy dojos_update on public.dojos for update
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+create policy dojos_delete on public.dojos for delete
+  using (public.tem_papel(academy_id, public.papeis_gestao()));
+
+-- Membros: todos da academia veem a equipe; dono/admin gerenciam.
+-- (ninguém se autopromove: o dono só nasce via criar_academia())
+create policy members_select on public.academy_members for select
+  using (public.tem_papel(academy_id));
+create policy members_insert on public.academy_members for insert
+  with check (public.tem_papel(academy_id, public.papeis_gestao()) and papel <> 'dono');
+create policy members_update on public.academy_members for update
+  using (public.tem_papel(academy_id, public.papeis_gestao()) and papel <> 'dono')
+  with check (public.tem_papel(academy_id, public.papeis_gestao()) and papel <> 'dono');
+create policy members_delete on public.academy_members for delete
+  using (public.tem_papel(academy_id, public.papeis_gestao()) and papel <> 'dono');
+
+create policy invites_all on public.academy_invites for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+-- -----------------------------------------------------------------------------
+-- RPCs DE ONBOARDING
+-- -----------------------------------------------------------------------------
+
+-- "Criar a própria academia": qualquer usuário logado cria a sua e vira dono.
+-- Os dados padrão (graduações, modelos de mensagem) são criados por
+-- triggers nas migrations seguintes.
+create or replace function public.criar_academia(p_nome text, p_slug text default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_slug text := coalesce(nullif(public.slugify(p_slug), ''), public.slugify(p_nome));
+begin
+  if auth.uid() is null then
+    raise exception 'É preciso estar logado para criar uma academia';
+  end if;
+  if exists (select 1 from public.academies where slug = v_slug) then
+    v_slug := v_slug || '-' || substr(gen_random_uuid()::text, 1, 4);
+  end if;
+
+  insert into public.academies (nome, slug, created_by)
+  values (p_nome, v_slug, auth.uid())
+  returning id into v_id;
+
+  insert into public.academy_members (academy_id, user_id, papel)
+  values (v_id, auth.uid(), 'dono');
+
+  return v_id;
+end $$;
+
+-- Aceitar convite de equipe (o e-mail do usuário logado precisa bater)
+create or replace function public.aceitar_convite(p_token uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  c public.academy_invites;
+  v_email text;
+begin
+  select email into v_email from auth.users where id = auth.uid();
+  select * into c from public.academy_invites
+   where token = p_token and aceito_em is null and expira_em > now();
+  if c.id is null then raise exception 'Convite inválido ou expirado'; end if;
+  if lower(c.email) <> lower(coalesce(v_email, '')) then
+    raise exception 'Este convite foi enviado para outro e-mail';
+  end if;
+
+  insert into public.academy_members (academy_id, user_id, papel, dojo_id)
+  values (c.academy_id, auth.uid(), c.papel, c.dojo_id)
+  on conflict do nothing;
+
+  update public.academy_invites set aceito_em = now() where id = c.id;
+  return c.academy_id;
+end $$;
+
+-- Transferir a posse da academia (só o dono atual)
+create or replace function public.transferir_dono(p_academy uuid, p_novo_dono uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.tem_papel(p_academy, array['dono']::public.papel_membro[]) then
+    raise exception 'Somente o dono pode transferir a academia';
+  end if;
+  if not exists (select 1 from public.academy_members where academy_id = p_academy and user_id = p_novo_dono) then
+    raise exception 'O novo dono precisa já fazer parte da equipe';
+  end if;
+  delete from public.academy_members where academy_id = p_academy and user_id = p_novo_dono;
+  insert into public.academy_members (academy_id, user_id, papel) values (p_academy, p_novo_dono, 'dono');
+  update public.academy_members set papel = 'admin'
+   where academy_id = p_academy and user_id = auth.uid() and papel = 'dono';
+end $$;
+
+-- Lista as academias do usuário logado (para o seletor do dashboard)
+create or replace function public.minhas_academias()
+returns table (academy_id uuid, nome text, slug text, papel public.papel_membro, dojo_id uuid)
+language sql stable security definer set search_path = public as $$
+  select a.id, a.nome, a.slug, m.papel, m.dojo_id
+  from public.academy_members m
+  join public.academies a on a.id = m.academy_id
+  where m.user_id = auth.uid()
+  order by a.nome
+$$;
+
+-- Visitantes anônimos não executam RPCs de gestão
+revoke execute on function public.criar_academia(text, text)  from public, anon;
+revoke execute on function public.aceitar_convite(uuid)       from public, anon;
+revoke execute on function public.transferir_dono(uuid, uuid) from public, anon;
+revoke execute on function public.minhas_academias()          from public, anon;
+grant  execute on function public.criar_academia(text, text)  to authenticated;
+grant  execute on function public.aceitar_convite(uuid)       to authenticated;
+grant  execute on function public.transferir_dono(uuid, uuid) to authenticated;
+grant  execute on function public.minhas_academias()          to authenticated;
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- 20261213000002_matriculas.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- =============================================================================
+-- 02 · MATRÍCULA: ALUNOS, RESPONSÁVEIS, PLANOS, CONTRATOS E FICHA ONLINE
+-- =============================================================================
+
+create type public.aluno_status      as enum ('pendente', 'ativo', 'inativo');
+create type public.matricula_status  as enum ('aguardando_aprovacao', 'aguardando_assinatura', 'ativa', 'trancada', 'cancelada');
+create type public.matricula_origem  as enum ('online', 'manual');
+create type public.forma_pagamento   as enum ('boleto', 'pix', 'dinheiro', 'cartao', 'transferencia');
+create type public.contrato_status   as enum ('rascunho', 'enviado', 'assinado', 'recusado', 'cancelado');
+-- zapsign: assinatura eletrônica com selfie + foto do documento (via API)
+-- govbr_manual: responsável baixa o PDF, assina no assinador.iti.br e devolve o arquivo
+-- presencial: assinado em papel e digitalizado
+create type public.assinatura_provedor as enum ('zapsign', 'govbr_manual', 'presencial');
+
+-- -----------------------------------------------------------------------------
+-- GRADUAÇÕES (faixas) — configuráveis por academia
+-- -----------------------------------------------------------------------------
+create table public.graduacoes (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  nome        text not null,               -- ex.: "Faixa Amarela"
+  kyu_dan     text,                        -- ex.: "7º kyu", "1º dan"
+  cor_hex     text check (cor_hex ~ '^#[0-9A-Fa-f]{6}$'),
+  ordem       int not null,
+  ativo       boolean not null default true,
+  unique (academy_id, ordem),
+  unique (id, academy_id)
+);
+
+-- -----------------------------------------------------------------------------
+-- ALUNOS
+-- Campos preenchidos pela ficha: nome, nascimento, CPF, endereço.
+-- Campos SÓ do administrador: graduacao_id e foto_path (a ficha pública não os aceita).
+-- A idade NÃO é armazenada: é calculada (função idade() e view v_alunos).
+-- -----------------------------------------------------------------------------
+create table public.alunos (
+  id              uuid primary key default gen_random_uuid(),
+  academy_id      uuid not null references public.academies(id) on delete cascade,
+  dojo_id         uuid not null,
+  nome            text not null check (length(trim(nome)) >= 3),
+  data_nascimento date not null check (data_nascimento between '1900-01-01' and current_date),
+  cpf             text check (cpf is null or public.cpf_valido(cpf)),
+  sexo            char(1) check (sexo in ('M', 'F')),
+  telefone        text,
+  email           text,
+  cep             text,
+  logradouro      text,
+  numero          text,
+  complemento     text,
+  bairro          text,
+  cidade          text,
+  uf              char(2),
+  observacoes_saude text,                     -- alergias, restrições, medicamentos
+  -- >>> exclusivos do ADM <<<
+  graduacao_id    uuid,
+  foto_path       text,                       -- storage: bucket "fotos-alunos"
+  -- ---------------------------
+  status          public.aluno_status not null default 'pendente',
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  foreign key (dojo_id, academy_id)      references public.dojos(id, academy_id),
+  foreign key (graduacao_id, academy_id) references public.graduacoes(id, academy_id),
+  unique (academy_id, cpf),
+  unique (id, academy_id)
+);
+create index on public.alunos (academy_id, dojo_id, status);
+create index on public.alunos (academy_id, lower(nome));
+create trigger trg_alunos_updated before update on public.alunos
+  for each row execute function public.set_updated_at();
+
+create table public.historico_graduacoes (
+  id            uuid primary key default gen_random_uuid(),
+  academy_id    uuid not null references public.academies(id) on delete cascade,
+  aluno_id      uuid not null,
+  graduacao_id  uuid not null,
+  data_exame    date not null default current_date,
+  observacao    text,
+  registrado_por uuid references auth.users(id) on delete set null,
+  created_at    timestamptz not null default now(),
+  foreign key (aluno_id, academy_id)     references public.alunos(id, academy_id) on delete cascade,
+  foreign key (graduacao_id, academy_id) references public.graduacoes(id, academy_id)
+);
+create index on public.historico_graduacoes (aluno_id, data_exame desc);
+
+-- Ao mudar a graduação do aluno, registra automaticamente no histórico
+create or replace function public.trg_registra_graduacao()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.graduacao_id is not null and new.graduacao_id is distinct from old.graduacao_id then
+    insert into public.historico_graduacoes (academy_id, aluno_id, graduacao_id, registrado_por)
+    values (new.academy_id, new.id, new.graduacao_id, auth.uid());
+  end if;
+  return new;
+end $$;
+create trigger trg_alunos_graduacao after update of graduacao_id on public.alunos
+  for each row execute function public.trg_registra_graduacao();
+
+-- -----------------------------------------------------------------------------
+-- RESPONSÁVEIS
+-- Um responsável pode ter vários alunos (irmãos) e recebe a cobrança.
+-- Aluno maior de idade pode ser responsável por si mesmo.
+-- -----------------------------------------------------------------------------
+create table public.responsaveis (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  nome        text not null check (length(trim(nome)) >= 3),
+  cpf         text not null check (public.cpf_valido(cpf)),
+  telefone    text not null,                 -- WhatsApp, só dígitos com DDD
+  email       text,
+  whatsapp_autorizado boolean not null default true,  -- consentimento LGPD
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (academy_id, cpf),
+  unique (id, academy_id)
+);
+create trigger trg_responsaveis_updated before update on public.responsaveis
+  for each row execute function public.set_updated_at();
+
+create table public.aluno_responsaveis (
+  aluno_id        uuid not null,
+  responsavel_id  uuid not null,
+  academy_id      uuid not null references public.academies(id) on delete cascade,
+  parentesco      text,                       -- mãe, pai, avó, próprio aluno...
+  responsavel_financeiro boolean not null default true,
+  primary key (aluno_id, responsavel_id),
+  foreign key (aluno_id, academy_id)       references public.alunos(id, academy_id) on delete cascade,
+  foreign key (responsavel_id, academy_id) references public.responsaveis(id, academy_id) on delete cascade
+);
+create unique index aluno_um_resp_financeiro on public.aluno_responsaveis (aluno_id) where responsavel_financeiro;
+
+-- Normaliza CPF/telefone/CEP para só dígitos antes de gravar
+create or replace function public.trg_normaliza_docs()
+returns trigger language plpgsql as $$
+begin
+  if tg_table_name = 'alunos' then
+    new.cpf := public.so_digitos(new.cpf);
+    new.telefone := public.so_digitos(new.telefone);
+    new.cep := public.so_digitos(new.cep);
+    new.uf := upper(new.uf);
+  elsif tg_table_name = 'responsaveis' then
+    new.cpf := public.so_digitos(new.cpf);
+    new.telefone := public.so_digitos(new.telefone);
+  end if;
+  new.email := lower(nullif(trim(new.email), ''));
+  return new;
+end $$;
+create trigger trg_alunos_norm before insert or update on public.alunos
+  for each row execute function public.trg_normaliza_docs();
+create trigger trg_responsaveis_norm before insert or update on public.responsaveis
+  for each row execute function public.trg_normaliza_docs();
+
+-- -----------------------------------------------------------------------------
+-- PLANOS (dojo_id NULL = vale para todos os dojôs da academia)
+-- -----------------------------------------------------------------------------
+create table public.planos (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  dojo_id     uuid,
+  nome        text not null,                 -- ex.: "Infantil 2x/semana"
+  valor_mensal numeric(10,2) not null check (valor_mensal >= 0),
+  taxa_matricula numeric(10,2) not null default 0,
+  ativo       boolean not null default true,
+  created_at  timestamptz not null default now(),
+  foreign key (dojo_id, academy_id) references public.dojos(id, academy_id) on delete cascade,
+  unique (id, academy_id)
+);
+
+-- -----------------------------------------------------------------------------
+-- MATRÍCULAS
+-- Fluxo: aguardando_aprovacao (ficha online) → aguardando_assinatura (ADM aprovou
+-- e gerou contrato) → ativa (contrato assinado) → trancada / cancelada
+-- -----------------------------------------------------------------------------
+create table public.matriculas (
+  id              uuid primary key default gen_random_uuid(),
+  academy_id      uuid not null references public.academies(id) on delete cascade,
+  dojo_id         uuid not null,
+  aluno_id        uuid not null,
+  responsavel_financeiro_id uuid,
+  plano_id        uuid,
+  status          public.matricula_status not null default 'aguardando_aprovacao',
+  origem          public.matricula_origem not null default 'manual',
+  valor_mensal    numeric(10,2) check (valor_mensal >= 0),
+  dia_vencimento  int check (dia_vencimento between 1 and 28),
+  forma_cobranca  public.forma_pagamento not null default 'boleto',
+  data_inicio     date,
+  data_fim        date,
+  -- Ficha online: cópia fiel do que foi enviado + evidências do aceite
+  ficha_original  jsonb,
+  aceite_termos_em timestamptz,
+  aceite_ip       text,
+  aceite_user_agent text,
+  aprovado_por    uuid references auth.users(id) on delete set null,
+  aprovado_em     timestamptz,
+  observacoes     text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  foreign key (dojo_id, academy_id)  references public.dojos(id, academy_id),
+  foreign key (aluno_id, academy_id) references public.alunos(id, academy_id) on delete cascade,
+  foreign key (responsavel_financeiro_id, academy_id) references public.responsaveis(id, academy_id),
+  foreign key (plano_id, academy_id) references public.planos(id, academy_id),
+  unique (id, academy_id),
+  check (status in ('aguardando_aprovacao', 'cancelada') or
+         (valor_mensal is not null and dia_vencimento is not null and responsavel_financeiro_id is not null))
+);
+-- No máximo uma matrícula "viva" por aluno
+create unique index matricula_viva_por_aluno on public.matriculas (aluno_id)
+  where status in ('aguardando_aprovacao', 'aguardando_assinatura', 'ativa', 'trancada');
+create index on public.matriculas (academy_id, dojo_id, status);
+create trigger trg_matriculas_updated before update on public.matriculas
+  for each row execute function public.set_updated_at();
+
+-- Matrícula ativa => aluno ativo; cancelada => aluno inativo
+create or replace function public.trg_sincroniza_status_aluno()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'ativa' and old.status is distinct from 'ativa' then
+    update public.alunos set status = 'ativo' where id = new.aluno_id;
+    new.data_inicio := coalesce(new.data_inicio, current_date);
+  elsif new.status = 'cancelada' and old.status is distinct from 'cancelada' then
+    update public.alunos set status = 'inativo' where id = new.aluno_id;
+    new.data_fim := coalesce(new.data_fim, current_date);
+  end if;
+  return new;
+end $$;
+create trigger trg_matriculas_status before update of status on public.matriculas
+  for each row execute function public.trg_sincroniza_status_aluno();
+
+-- -----------------------------------------------------------------------------
+-- CONTRATOS
+-- -----------------------------------------------------------------------------
+create table public.modelos_contrato (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  nome        text not null,
+  conteudo_markdown text not null,           -- aceita {{variaveis}}, ver render_contrato()
+  padrao      boolean not null default false,
+  ativo       boolean not null default true,
+  created_at  timestamptz not null default now(),
+  unique (id, academy_id)
+);
+create unique index modelo_contrato_padrao on public.modelos_contrato (academy_id) where padrao;
+
+create table public.contratos (
+  id              uuid primary key default gen_random_uuid(),
+  academy_id      uuid not null references public.academies(id) on delete cascade,
+  matricula_id    uuid not null,
+  modelo_id       uuid,
+  conteudo_renderizado text not null,        -- texto final enviado para assinatura
+  status          public.contrato_status not null default 'rascunho',
+  provedor        public.assinatura_provedor not null default 'zapsign',
+  signatario_nome text,
+  signatario_cpf  text,
+  signatario_email text,
+  signatario_telefone text,
+  external_token  text unique,               -- token do documento no ZapSign
+  sign_url        text,                      -- link de assinatura do responsável
+  enviado_em      timestamptz,
+  assinado_em     timestamptz,
+  arquivo_assinado_path text,                -- storage: bucket "contratos"
+  evidencias      jsonb,                     -- payload do webhook (IP, selfie, geolocalização...)
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  foreign key (matricula_id, academy_id) references public.matriculas(id, academy_id) on delete cascade,
+  foreign key (modelo_id, academy_id)    references public.modelos_contrato(id, academy_id)
+);
+create index on public.contratos (matricula_id);
+create trigger trg_contratos_updated before update on public.contratos
+  for each row execute function public.set_updated_at();
+
+-- Contrato assinado => matrícula ativa
+create or replace function public.trg_contrato_assinado()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'assinado' and old.status is distinct from 'assinado' then
+    new.assinado_em := coalesce(new.assinado_em, now());
+    update public.matriculas set status = 'ativa'
+     where id = new.matricula_id and status = 'aguardando_assinatura';
+  end if;
+  return new;
+end $$;
+create trigger trg_contratos_assinado before update of status on public.contratos
+  for each row execute function public.trg_contrato_assinado();
+
+-- Anexos (contrato de pagamento anexado manualmente, atestado médico, RG etc.)
+create table public.documentos (
+  id            uuid primary key default gen_random_uuid(),
+  academy_id    uuid not null references public.academies(id) on delete cascade,
+  aluno_id      uuid,
+  matricula_id  uuid,
+  tipo          text not null default 'outro'
+                check (tipo in ('contrato_pagamento', 'ficha_assinada', 'atestado', 'documento_identidade', 'outro')),
+  nome_arquivo  text not null,
+  storage_path  text not null,               -- storage: bucket "documentos"
+  enviado_por   uuid references auth.users(id) on delete set null,
+  created_at    timestamptz not null default now(),
+  foreign key (aluno_id, academy_id)     references public.alunos(id, academy_id) on delete cascade,
+  foreign key (matricula_id, academy_id) references public.matriculas(id, academy_id) on delete cascade,
+  check (aluno_id is not null or matricula_id is not null)
+);
+
+-- -----------------------------------------------------------------------------
+-- VIEW: alunos com idade calculada, dojô, graduação e responsável financeiro
+-- security_invoker => respeita o RLS de quem consulta
+-- -----------------------------------------------------------------------------
+create view public.v_alunos with (security_invoker = true) as
+select
+  a.id, a.academy_id, a.dojo_id, d.nome as dojo_nome,
+  a.nome, a.data_nascimento, public.idade(a.data_nascimento) as idade,
+  a.cpf, a.sexo, a.telefone, a.email, a.cidade, a.uf,
+  a.graduacao_id, g.nome as graduacao_nome, g.cor_hex as graduacao_cor, g.ordem as graduacao_ordem,
+  a.foto_path, a.status,
+  m.id as matricula_id, m.status as matricula_status, m.valor_mensal, m.dia_vencimento,
+  r.id as responsavel_id, r.nome as responsavel_nome, r.telefone as responsavel_telefone,
+  a.created_at
+from public.alunos a
+join public.dojos d on d.id = a.dojo_id
+left join public.graduacoes g on g.id = a.graduacao_id
+left join lateral (
+  select * from public.matriculas mm
+  where mm.aluno_id = a.id and mm.status <> 'cancelada'
+  order by mm.created_at desc limit 1
+) m on true
+left join public.responsaveis r on r.id = m.responsavel_financeiro_id;
+
+-- -----------------------------------------------------------------------------
+-- CONTRATO: renderiza o modelo com os dados da matrícula
+-- Variáveis: {{academia_nome}} {{academia_cnpj}} {{dojo_nome}} {{dojo_endereco}}
+--   {{aluno_nome}} {{aluno_cpf}} {{aluno_nascimento}} {{aluno_idade}} {{aluno_endereco}}
+--   {{responsavel_nome}} {{responsavel_cpf}} {{responsavel_telefone}} {{responsavel_email}}
+--   {{plano_nome}} {{valor_mensal}} {{dia_vencimento}} {{multa_percentual}}
+--   {{juros_mes_percentual}} {{data_hoje}}
+-- -----------------------------------------------------------------------------
+create or replace function public.formata_cpf(c text)
+returns text language sql immutable as $$
+  select case when length(c) = 11
+    then substr(c,1,3)||'.'||substr(c,4,3)||'.'||substr(c,7,3)||'-'||substr(c,10,2) else c end
+$$;
+
+create or replace function public.formata_reais(v numeric)
+returns text language sql immutable as $$
+  select 'R$ ' || replace(replace(replace(to_char(coalesce(v,0), 'FM999G999G990D00'), ',', '#'), '.', ','), '#', '.')
+$$;
+
+create or replace function public.render_contrato(p_matricula uuid, p_modelo uuid default null)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare
+  t text; v jsonb; k text;
+begin
+  select coalesce(
+           (select conteudo_markdown from modelos_contrato where id = p_modelo and academy_id = m.academy_id),
+           (select conteudo_markdown from modelos_contrato where academy_id = m.academy_id and padrao and ativo)),
+         jsonb_build_object(
+           'academia_nome', ac.nome, 'academia_cnpj', coalesce(ac.cnpj, ''),
+           'dojo_nome', d.nome,
+           'dojo_endereco', concat_ws(', ', d.logradouro, d.numero, d.bairro, d.cidade || '/' || d.uf),
+           'aluno_nome', a.nome, 'aluno_cpf', coalesce(formata_cpf(a.cpf), 'não informado'),
+           'aluno_nascimento', to_char(a.data_nascimento, 'DD/MM/YYYY'),
+           'aluno_idade', idade(a.data_nascimento)::text,
+           'aluno_endereco', concat_ws(', ', a.logradouro, a.numero, a.complemento, a.bairro, a.cidade || '/' || a.uf, 'CEP ' || a.cep),
+           'responsavel_nome', r.nome, 'responsavel_cpf', formata_cpf(r.cpf),
+           'responsavel_telefone', r.telefone, 'responsavel_email', coalesce(r.email, ''),
+           'plano_nome', coalesce(p.nome, 'Personalizado'),
+           'valor_mensal', formata_reais(m.valor_mensal),
+           'dia_vencimento', m.dia_vencimento::text,
+           'multa_percentual', ac.multa_percentual::text,
+           'juros_mes_percentual', ac.juros_mes_percentual::text,
+           'data_hoje', to_char(current_date, 'DD/MM/YYYY'))
+    into t, v
+  from matriculas m
+  join academies ac on ac.id = m.academy_id
+  join dojos d on d.id = m.dojo_id
+  join alunos a on a.id = m.aluno_id
+  left join responsaveis r on r.id = m.responsavel_financeiro_id
+  left join planos p on p.id = m.plano_id
+  where m.id = p_matricula
+    and tem_papel(m.academy_id, papeis_gestao());
+
+  if t is null then raise exception 'Matrícula não encontrada, sem permissão ou sem modelo de contrato padrão'; end if;
+  for k in select jsonb_object_keys(v) loop
+    t := replace(t, '{{' || k || '}}', coalesce(v ->> k, ''));
+  end loop;
+  return t;
+end $$;
+
+-- -----------------------------------------------------------------------------
+-- FICHA DE MATRÍCULA ONLINE (pública, via link do dojô — sem login)
+-- O anônimo NÃO acessa tabelas: só estas duas funções.
+-- -----------------------------------------------------------------------------
+
+-- Dados exibidos no topo do formulário público
+create or replace function public.dojo_publico(p_token uuid)
+returns table (academia_nome text, academia_logo text, dojo_nome text, cidade text, uf text)
+language sql stable security definer set search_path = public as $$
+  select a.nome, a.logo_path, d.nome, d.cidade, d.uf
+  from dojos d join academies a on a.id = d.academy_id
+  where d.token_matricula = p_token and d.ativo and d.matricula_online_ativa
+$$;
+
+-- Recebe a ficha. Exemplo de chamada (supabase-js):
+--   supabase.rpc('enviar_ficha_matricula', {
+--     p_token: '<token do dojô>',
+--     p_aluno: { nome, data_nascimento:'2015-03-20', cpf, sexo, telefone, email,
+--                cep, logradouro, numero, complemento, bairro, cidade, uf, observacoes_saude },
+--     p_responsavel: { nome, cpf, telefone, email, parentesco },   -- opcional se aluno ≥ 18
+--     p_aceite_termos: true })
+-- Retorna o protocolo (id da matrícula).
+create or replace function public.enviar_ficha_matricula(
+  p_token uuid, p_aluno jsonb, p_responsavel jsonb default null, p_aceite_termos boolean default false)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  d public.dojos;
+  v_aluno_id uuid; v_resp_id uuid; v_mat_id uuid;
+  v_nasc date; v_cpf_aluno text; v_cpf_resp text;
+  v_headers json := nullif(current_setting('request.headers', true), '')::json;
+  v_parentesco text;
+begin
+  select * into d from dojos where token_matricula = p_token and ativo and matricula_online_ativa;
+  if d.id is null then raise exception 'Link de matrícula inválido ou desativado'; end if;
+  if not coalesce(p_aceite_termos, false) then raise exception 'É necessário aceitar os termos'; end if;
+
+  -- Proteção simples contra abuso: máx. 30 fichas por dojô a cada 10 minutos
+  if (select count(*) from matriculas
+       where dojo_id = d.id and origem = 'online' and created_at > now() - interval '10 minutes') >= 30 then
+    raise exception 'Muitas fichas enviadas em pouco tempo. Tente novamente mais tarde.';
+  end if;
+
+  v_nasc := (p_aluno ->> 'data_nascimento')::date;
+  v_cpf_aluno := so_digitos(p_aluno ->> 'cpf');
+  if coalesce(trim(p_aluno ->> 'nome'), '') = '' or v_nasc is null then
+    raise exception 'Nome e data de nascimento do aluno são obrigatórios';
+  end if;
+  if v_cpf_aluno is not null and not cpf_valido(v_cpf_aluno) then
+    raise exception 'CPF do aluno inválido';
+  end if;
+  if v_cpf_aluno is not null and exists (select 1 from alunos where academy_id = d.academy_id and cpf = v_cpf_aluno) then
+    raise exception 'Já existe um cadastro com este CPF. Procure a secretaria da academia.';
+  end if;
+
+  -- Sem responsável informado: só para aluno maior de idade (ele é o próprio responsável)
+  if p_responsavel is null or p_responsavel = '{}'::jsonb then
+    if idade(v_nasc) < 18 then raise exception 'Aluno menor de idade: dados do responsável são obrigatórios'; end if;
+    p_responsavel := jsonb_build_object('nome', p_aluno ->> 'nome', 'cpf', v_cpf_aluno,
+                       'telefone', p_aluno ->> 'telefone', 'email', p_aluno ->> 'email');
+    v_parentesco := 'próprio aluno';
+  else
+    v_parentesco := p_responsavel ->> 'parentesco';
+  end if;
+
+  v_cpf_resp := so_digitos(p_responsavel ->> 'cpf');
+  if v_cpf_resp is null or not cpf_valido(v_cpf_resp) then raise exception 'CPF do responsável inválido'; end if;
+  if so_digitos(p_responsavel ->> 'telefone') is null or length(so_digitos(p_responsavel ->> 'telefone')) < 10 then
+    raise exception 'Telefone (WhatsApp) do responsável com DDD é obrigatório';
+  end if;
+
+  insert into alunos (academy_id, dojo_id, nome, data_nascimento, cpf, sexo, telefone, email,
+                      cep, logradouro, numero, complemento, bairro, cidade, uf, observacoes_saude, status)
+  values (d.academy_id, d.id, trim(p_aluno ->> 'nome'), v_nasc, v_cpf_aluno, nullif(p_aluno ->> 'sexo', ''),
+          p_aluno ->> 'telefone', p_aluno ->> 'email', p_aluno ->> 'cep', p_aluno ->> 'logradouro',
+          p_aluno ->> 'numero', p_aluno ->> 'complemento', p_aluno ->> 'bairro', p_aluno ->> 'cidade',
+          nullif(p_aluno ->> 'uf', ''), p_aluno ->> 'observacoes_saude', 'pendente')
+  returning id into v_aluno_id;
+
+  -- Responsável já cadastrado (ex.: irmão já matriculado)? Reaproveita SEM alterar
+  -- os dados existentes — o que veio na ficha fica em ficha_original para o ADM revisar.
+  select id into v_resp_id from responsaveis where academy_id = d.academy_id and cpf = v_cpf_resp;
+  if v_resp_id is null then
+    insert into responsaveis (academy_id, nome, cpf, telefone, email)
+    values (d.academy_id, trim(p_responsavel ->> 'nome'), v_cpf_resp, p_responsavel ->> 'telefone', p_responsavel ->> 'email')
+    returning id into v_resp_id;
+  end if;
+
+  insert into aluno_responsaveis (aluno_id, responsavel_id, academy_id, parentesco, responsavel_financeiro)
+  values (v_aluno_id, v_resp_id, d.academy_id, v_parentesco, true);
+
+  insert into matriculas (academy_id, dojo_id, aluno_id, responsavel_financeiro_id, status, origem,
+                          ficha_original, aceite_termos_em, aceite_ip, aceite_user_agent)
+  values (d.academy_id, d.id, v_aluno_id, v_resp_id, 'aguardando_aprovacao', 'online',
+          jsonb_build_object('aluno', p_aluno, 'responsavel', p_responsavel), now(),
+          coalesce(v_headers ->> 'x-forwarded-for', v_headers ->> 'x-real-ip'),
+          v_headers ->> 'user-agent')
+  returning id into v_mat_id;
+
+  return v_mat_id;
+end $$;
+
+grant execute on function public.dojo_publico(uuid) to anon, authenticated;
+grant execute on function public.enviar_ficha_matricula(uuid, jsonb, jsonb, boolean) to anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- ADM: aprovar matrícula (define plano/valor/vencimento, graduação) e gerar contrato
+-- -----------------------------------------------------------------------------
+create or replace function public.aprovar_matricula(
+  p_matricula uuid,
+  p_plano uuid default null,
+  p_valor_mensal numeric default null,
+  p_dia_vencimento int default null,
+  p_forma_cobranca public.forma_pagamento default 'boleto',
+  p_graduacao uuid default null,
+  p_provedor_assinatura public.assinatura_provedor default 'zapsign',
+  p_modelo_contrato uuid default null)
+returns uuid  -- id do contrato gerado
+language plpgsql security definer set search_path = public as $$
+declare
+  m public.matriculas; ac public.academies; r public.responsaveis;
+  v_valor numeric; v_contrato uuid;
+begin
+  select * into m from matriculas where id = p_matricula;
+  if m.id is null or not tem_papel(m.academy_id, papeis_gestao()) then
+    raise exception 'Matrícula não encontrada ou sem permissão';
+  end if;
+  if m.status not in ('aguardando_aprovacao', 'aguardando_assinatura') then
+    raise exception 'Matrícula já está %', m.status;
+  end if;
+  select * into ac from academies where id = m.academy_id;
+
+  v_valor := coalesce(p_valor_mensal, (select valor_mensal from planos where id = p_plano and academy_id = m.academy_id));
+  if v_valor is null then raise exception 'Informe o plano ou o valor da mensalidade'; end if;
+
+  update matriculas set
+    plano_id = p_plano, valor_mensal = v_valor,
+    dia_vencimento = coalesce(p_dia_vencimento, ac.dia_vencimento_padrao),
+    forma_cobranca = p_forma_cobranca,
+    status = 'aguardando_assinatura', aprovado_por = auth.uid(), aprovado_em = now()
+  where id = m.id;
+
+  if p_graduacao is not null then
+    update alunos set graduacao_id = p_graduacao where id = m.aluno_id;
+  end if;
+
+  -- cancela rascunhos/envios anteriores e gera um novo contrato
+  update contratos set status = 'cancelado' where matricula_id = m.id and status in ('rascunho', 'enviado');
+
+  select * into r from responsaveis where id = m.responsavel_financeiro_id;
+  insert into contratos (academy_id, matricula_id, modelo_id, conteudo_renderizado, provedor,
+                         signatario_nome, signatario_cpf, signatario_email, signatario_telefone)
+  values (m.academy_id, m.id, p_modelo_contrato, render_contrato(m.id, p_modelo_contrato), p_provedor_assinatura,
+          r.nome, r.cpf, r.email, r.telefone)
+  returning id into v_contrato;
+
+  return v_contrato;
+end $$;
+
+-- ADM: marcar contrato como assinado manualmente (gov.br manual / presencial),
+-- depois de subir o PDF assinado no bucket "contratos".
+create or replace function public.confirmar_assinatura_manual(p_contrato uuid, p_arquivo_path text)
+returns void language plpgsql security definer set search_path = public as $$
+declare c public.contratos;
+begin
+  select * into c from contratos where id = p_contrato;
+  if c.id is null or not tem_papel(c.academy_id, papeis_gestao()) then
+    raise exception 'Contrato não encontrado ou sem permissão';
+  end if;
+  if c.provedor = 'zapsign' then
+    raise exception 'Contratos ZapSign são confirmados automaticamente pelo webhook';
+  end if;
+  update contratos set status = 'assinado', arquivo_assinado_path = p_arquivo_path,
+         evidencias = jsonb_build_object('confirmado_por', auth.uid(), 'confirmado_em', now())
+   where id = c.id;
+end $$;
+
+revoke execute on function public.aprovar_matricula(uuid, uuid, numeric, int, public.forma_pagamento, uuid, public.assinatura_provedor, uuid) from public, anon;
+revoke execute on function public.confirmar_assinatura_manual(uuid, text) from public, anon;
+revoke execute on function public.render_contrato(uuid, uuid) from public, anon;
+grant execute on function public.aprovar_matricula(uuid, uuid, numeric, int, public.forma_pagamento, uuid, public.assinatura_provedor, uuid) to authenticated;
+grant execute on function public.confirmar_assinatura_manual(uuid, text) to authenticated;
+grant execute on function public.render_contrato(uuid, uuid) to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- DADOS PADRÃO de cada academia nova (graduações e modelo de contrato)
+-- -----------------------------------------------------------------------------
+create or replace function public.trg_seed_academia_matriculas()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into graduacoes (academy_id, nome, kyu_dan, cor_hex, ordem) values
+    (new.id, 'Faixa Branca',   '7º kyu', '#F5F5F5', 1),
+    (new.id, 'Faixa Amarela',  '6º kyu', '#F2C94C', 2),
+    (new.id, 'Faixa Vermelha', '5º kyu', '#D64545', 3),
+    (new.id, 'Faixa Laranja',  '4º kyu', '#F2994A', 4),
+    (new.id, 'Faixa Verde',    '3º kyu', '#3FA34D', 5),
+    (new.id, 'Faixa Roxa',     '2º kyu', '#7B4BB7', 6),
+    (new.id, 'Faixa Marrom',   '1º kyu', '#7A4A2A', 7),
+    (new.id, 'Faixa Preta',    '1º dan', '#111111', 8);
+
+  insert into modelos_contrato (academy_id, nome, padrao, conteudo_markdown) values (new.id,
+  'Contrato padrão de prestação de serviços', true,
+$md$# CONTRATO DE PRESTAÇÃO DE SERVIÇOS — AULAS DE KARATÊ
+
+**CONTRATADA:** {{academia_nome}}, CNPJ {{academia_cnpj}}, local de treino **{{dojo_nome}}** ({{dojo_endereco}}).
+
+**CONTRATANTE (responsável financeiro):** {{responsavel_nome}}, CPF {{responsavel_cpf}}, telefone {{responsavel_telefone}}, e-mail {{responsavel_email}}.
+
+**ALUNO(A):** {{aluno_nome}}, nascido(a) em {{aluno_nascimento}} ({{aluno_idade}} anos), CPF {{aluno_cpf}}, residente em {{aluno_endereco}}.
+
+## 1. Objeto
+Aulas de karatê no plano **{{plano_nome}}**, conforme horários divulgados pelo dojô.
+
+## 2. Valor e pagamento
+Mensalidade de **{{valor_mensal}}**, com vencimento todo dia **{{dia_vencimento}}**, paga por boleto, PIX ou em espécie na secretaria. Atrasos sofrem multa de {{multa_percentual}}% e juros de {{juros_mes_percentual}}% ao mês.
+
+## 3. Saúde e responsabilidade
+O CONTRATANTE declara que o aluno está apto à prática de atividade física e informará à academia qualquer condição de saúde relevante.
+
+## 4. Uso de imagem e comunicação
+O CONTRATANTE autoriza o envio de avisos e cobranças por WhatsApp e e-mail.
+
+## 5. Cancelamento
+Pode ser solicitado a qualquer tempo, com aviso prévio de 30 dias, sem prejuízo das mensalidades vencidas.
+
+*Modelo inicial gerado pelo sistema — revise com seu advogado antes de usar.*
+
+{{data_hoje}}
+$md$);
+  return new;
+end $$;
+create trigger trg_academies_seed_matriculas after insert on public.academies
+  for each row execute function public.trg_seed_academia_matriculas();
+
+-- -----------------------------------------------------------------------------
+-- RLS
+-- -----------------------------------------------------------------------------
+alter table public.graduacoes            enable row level security;
+alter table public.alunos                enable row level security;
+alter table public.historico_graduacoes  enable row level security;
+alter table public.responsaveis          enable row level security;
+alter table public.aluno_responsaveis    enable row level security;
+alter table public.planos                enable row level security;
+alter table public.matriculas            enable row level security;
+alter table public.modelos_contrato      enable row level security;
+alter table public.contratos             enable row level security;
+alter table public.documentos            enable row level security;
+
+-- Graduações: todos da academia leem; gestão edita
+create policy grad_select on public.graduacoes for select using (public.tem_papel(academy_id));
+create policy grad_write  on public.graduacoes for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+-- Alunos: equipe do dojô lê; gestão cria/apaga; professor pode atualizar (graduação, foto)
+create policy alunos_select on public.alunos for select using (public.acessa_dojo(academy_id, dojo_id));
+create policy alunos_insert on public.alunos for insert
+  with check (public.acessa_dojo(academy_id, dojo_id, public.papeis_gestao()));
+create policy alunos_update on public.alunos for update
+  using (public.acessa_dojo(academy_id, dojo_id, public.papeis_ensino()))
+  with check (public.acessa_dojo(academy_id, dojo_id, public.papeis_ensino()));
+create policy alunos_delete on public.alunos for delete
+  using (public.acessa_dojo(academy_id, dojo_id, public.papeis_gestao()));
+
+create policy histgrad_select on public.historico_graduacoes for select using (public.tem_papel(academy_id));
+create policy histgrad_write  on public.historico_graduacoes for all
+  using (public.tem_papel(academy_id, public.papeis_ensino()))
+  with check (public.tem_papel(academy_id, public.papeis_ensino()));
+
+-- Responsáveis: equipe lê (professor precisa do telefone); gestão/financeiro editam
+create policy resp_select on public.responsaveis for select using (public.tem_papel(academy_id));
+create policy resp_write  on public.responsaveis for all
+  using (public.tem_papel(academy_id, public.papeis_financeiro()))
+  with check (public.tem_papel(academy_id, public.papeis_financeiro()));
+
+create policy alresp_select on public.aluno_responsaveis for select using (public.tem_papel(academy_id));
+create policy alresp_write  on public.aluno_responsaveis for all
+  using (public.tem_papel(academy_id, public.papeis_financeiro()))
+  with check (public.tem_papel(academy_id, public.papeis_financeiro()));
+
+create policy planos_select on public.planos for select using (public.acessa_dojo(academy_id, dojo_id));
+create policy planos_write  on public.planos for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+create policy mat_select on public.matriculas for select using (public.acessa_dojo(academy_id, dojo_id));
+create policy mat_write  on public.matriculas for all
+  using (public.acessa_dojo(academy_id, dojo_id, public.papeis_gestao()))
+  with check (public.acessa_dojo(academy_id, dojo_id, public.papeis_gestao()));
+
+create policy modcontr_select on public.modelos_contrato for select using (public.tem_papel(academy_id));
+create policy modcontr_write  on public.modelos_contrato for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+create policy contr_select on public.contratos for select using (public.tem_papel(academy_id, public.papeis_financeiro()));
+create policy contr_write  on public.contratos for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+create policy docs_select on public.documentos for select using (public.tem_papel(academy_id, public.papeis_financeiro()));
+create policy docs_write  on public.documentos for all
+  using (public.tem_papel(academy_id, public.papeis_financeiro()))
+  with check (public.tem_papel(academy_id, public.papeis_financeiro()));
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- 20261213000003_financeiro.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- =============================================================================
+-- 03 · FINANCEIRO: COBRANÇAS, BOLETOS, PAGAMENTO EM ESPÉCIE, CAIXA E WHATSAPP
+-- =============================================================================
+-- Situação exibida (calculada automaticamente, sem precisar de rotina):
+--   pago      → cobrança quitada (boleto/PIX via webhook, ou baixa manual em espécie)
+--   no_prazo  → em aberto e ainda não venceu
+--   pendente  → em aberto e vencida (inadimplente)
+--   cancelado → cancelada pelo ADM
+-- =============================================================================
+
+create type public.cobranca_status   as enum ('aberta', 'paga', 'cancelada');
+create type public.cobranca_tipo     as enum ('mensalidade', 'matricula', 'exame_faixa', 'evento', 'outro');
+create type public.gatilho_mensagem  as enum (
+  'cobranca_gerada',        -- boleto/PIX do mês disponível
+  'lembrete_antes',         -- X dias antes do vencimento
+  'vence_hoje',
+  'atraso',                 -- X dias depois do vencimento
+  'pagamento_confirmado',
+  'contrato_para_assinar',
+  'matricula_recebida');
+create type public.mensagem_status   as enum ('pendente', 'enviando', 'enviada', 'erro', 'cancelada');
+
+-- Data de "hoje" no fuso da academia
+create or replace function public.hoje_academia(p_academy uuid)
+returns date language sql stable security definer set search_path = public as $$
+  select (now() at time zone coalesce((select fuso_horario from academies where id = p_academy), 'America/Sao_Paulo'))::date
+$$;
+
+-- Substitui {{variaveis}} de um texto a partir de um jsonb
+create or replace function public.preenche_variaveis(p_texto text, p_vars jsonb)
+returns text language plpgsql immutable as $$
+declare k text; t text := p_texto;
+begin
+  for k in select jsonb_object_keys(p_vars) loop
+    t := replace(t, '{{' || k || '}}', coalesce(p_vars ->> k, ''));
+  end loop;
+  return t;
+end $$;
+
+-- Id do cliente (responsável) no gateway de pagamento, para não recriar a cada boleto
+alter table public.responsaveis add column gateway_cliente_id text;
+
+-- -----------------------------------------------------------------------------
+-- COBRANÇAS (mensalidades e avulsas)
+-- -----------------------------------------------------------------------------
+create table public.cobrancas (
+  id              uuid primary key default gen_random_uuid(),
+  academy_id      uuid not null references public.academies(id) on delete cascade,
+  dojo_id         uuid not null,
+  matricula_id    uuid,
+  aluno_id        uuid not null,
+  responsavel_id  uuid not null,
+  tipo            public.cobranca_tipo not null default 'mensalidade',
+  descricao       text,
+  competencia     date check (competencia = date_trunc('month', competencia)::date), -- 1º dia do mês
+  vencimento      date not null,
+  valor           numeric(10,2) not null check (valor > 0),
+  desconto        numeric(10,2) not null default 0 check (desconto >= 0),
+  forma_cobranca  public.forma_pagamento not null default 'boleto',  -- como será cobrada
+  status          public.cobranca_status not null default 'aberta',
+  -- Baixa
+  pago_em         date,
+  valor_pago      numeric(10,2),
+  forma_pagamento public.forma_pagamento,                             -- como foi paga de fato
+  baixa_por       uuid references auth.users(id) on delete set null,  -- quem recebeu em espécie
+  baixa_origem    text check (baixa_origem in ('manual', 'gateway')),
+  observacao      text,
+  -- Gateway (Asaas por padrão — ver edge functions)
+  gateway         text,
+  gateway_id      text unique,
+  gateway_status  text,
+  boleto_url      text,
+  linha_digitavel text,
+  pix_copia_cola  text,
+  fatura_url      text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  foreign key (dojo_id, academy_id)        references public.dojos(id, academy_id),
+  foreign key (matricula_id, academy_id)   references public.matriculas(id, academy_id) on delete set null (matricula_id),
+  foreign key (aluno_id, academy_id)       references public.alunos(id, academy_id) on delete cascade,
+  foreign key (responsavel_id, academy_id) references public.responsaveis(id, academy_id),
+  unique (id, academy_id),
+  check (tipo <> 'mensalidade' or (competencia is not null and matricula_id is not null)),
+  check (status <> 'paga' or (pago_em is not null and valor_pago is not null and forma_pagamento is not null))
+);
+-- Uma mensalidade por matrícula por mês (impede cobrança em dobro)
+create unique index cobranca_mensal_unica on public.cobrancas (matricula_id, competencia)
+  where tipo = 'mensalidade' and status <> 'cancelada';
+create index on public.cobrancas (academy_id, status, vencimento);
+create index on public.cobrancas (responsavel_id, status);
+create index on public.cobrancas (aluno_id);
+create trigger trg_cobrancas_updated before update on public.cobrancas
+  for each row execute function public.set_updated_at();
+
+-- Situação automática
+create or replace function public.situacao_cobranca(p_status public.cobranca_status, p_vencimento date, p_hoje date)
+returns text language sql immutable as $$
+  select case
+    when p_status = 'paga'      then 'pago'
+    when p_status = 'cancelada' then 'cancelado'
+    when p_vencimento >= p_hoje then 'no_prazo'
+    else 'pendente' end
+$$;
+
+-- Valor atualizado com multa + juros pro rata (para exibir/cobrar em espécie)
+create or replace function public.valor_atualizado(p_cobranca public.cobrancas, p_data date default null)
+returns numeric language sql stable security definer set search_path = public as $$
+  select round(
+    (p_cobranca.valor - p_cobranca.desconto) *
+    case when coalesce(p_data, hoje_academia(p_cobranca.academy_id)) <= p_cobranca.vencimento then 1
+         else 1 + a.multa_percentual / 100
+                + a.juros_mes_percentual / 100 / 30 * (coalesce(p_data, hoje_academia(p_cobranca.academy_id)) - p_cobranca.vencimento)
+    end, 2)
+  from academies a where a.id = p_cobranca.academy_id
+$$;
+
+create view public.v_cobrancas with (security_invoker = true) as
+select
+  c.*,
+  public.situacao_cobranca(c.status, c.vencimento, public.hoje_academia(c.academy_id)) as situacao,
+  greatest(public.hoje_academia(c.academy_id) - c.vencimento, 0) * (c.status = 'aberta')::int as dias_atraso,
+  case when c.status = 'aberta' then public.valor_atualizado(c) end as valor_atualizado_hoje,
+  a.nome  as aluno_nome,
+  r.nome  as responsavel_nome,
+  r.telefone as responsavel_telefone,
+  d.nome  as dojo_nome
+from public.cobrancas c
+join public.alunos a       on a.id = c.aluno_id
+join public.responsaveis r on r.id = c.responsavel_id
+join public.dojos d        on d.id = c.dojo_id;
+
+-- Situação financeira de cada aluno (badge no dashboard)
+create view public.v_alunos_financeiro with (security_invoker = true) as
+select
+  a.id as aluno_id, a.academy_id, a.dojo_id, a.nome,
+  count(*) filter (where vc.situacao = 'pendente')                    as cobrancas_pendentes,
+  coalesce(sum(vc.valor - vc.desconto) filter (where vc.situacao = 'pendente'), 0) as total_pendente,
+  count(*) filter (where vc.situacao = 'no_prazo')                    as cobrancas_no_prazo,
+  case
+    when count(*) filter (where vc.situacao = 'pendente') > 0 then 'pendente'
+    when count(*) filter (where vc.situacao = 'no_prazo') > 0 then 'no_prazo'
+    else 'em_dia' end as situacao_geral
+from public.alunos a
+left join public.v_cobrancas vc on vc.aluno_id = a.id
+group by a.id;
+
+-- -----------------------------------------------------------------------------
+-- CAIXA / LANÇAMENTOS (controle financeiro do ADM: entradas e saídas)
+-- Pagamentos de cobranças geram entrada automaticamente.
+-- -----------------------------------------------------------------------------
+create table public.lancamentos (
+  id            uuid primary key default gen_random_uuid(),
+  academy_id    uuid not null references public.academies(id) on delete cascade,
+  dojo_id       uuid,
+  tipo          text not null check (tipo in ('entrada', 'saida')),
+  categoria     text not null default 'mensalidade', -- mensalidade, aluguel, material, evento, salário...
+  descricao     text,
+  valor         numeric(10,2) not null check (valor > 0),
+  data          date not null default current_date,
+  forma         public.forma_pagamento,
+  cobranca_id   uuid unique references public.cobrancas(id) on delete cascade,
+  registrado_por uuid references auth.users(id) on delete set null,
+  created_at    timestamptz not null default now(),
+  foreign key (dojo_id, academy_id) references public.dojos(id, academy_id)
+);
+create index on public.lancamentos (academy_id, data);
+
+create or replace function public.trg_cobranca_caixa()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'paga' and old.status is distinct from 'paga' then
+    insert into lancamentos (academy_id, dojo_id, tipo, categoria, descricao, valor, data, forma, cobranca_id, registrado_por)
+    values (new.academy_id, new.dojo_id, 'entrada', new.tipo::text,
+            coalesce(new.descricao, 'Cobrança ' || to_char(coalesce(new.competencia, new.vencimento), 'MM/YYYY')),
+            new.valor_pago, new.pago_em, new.forma_pagamento, new.id, new.baixa_por)
+    on conflict (cobranca_id) do update
+      set valor = excluded.valor, data = excluded.data, forma = excluded.forma;
+  elsif old.status = 'paga' and new.status <> 'paga' then
+    delete from lancamentos where cobranca_id = new.id;   -- estorno
+  end if;
+  return new;
+end $$;
+create trigger trg_cobrancas_caixa after update of status on public.cobrancas
+  for each row execute function public.trg_cobranca_caixa();
+
+-- Resumo mensal por dojô (dashboard do ADM)
+create view public.v_resumo_financeiro with (security_invoker = true) as
+select
+  c.academy_id, c.dojo_id, d.nome as dojo_nome,
+  date_trunc('month', c.vencimento)::date                                         as mes,
+  count(*) filter (where c.status <> 'cancelada')                                 as qtd_cobrancas,
+  coalesce(sum(c.valor - c.desconto) filter (where c.status <> 'cancelada'), 0)    as previsto,
+  coalesce(sum(c.valor_pago) filter (where c.status = 'paga'), 0)                 as recebido,
+  coalesce(sum(c.valor_pago) filter (where c.status = 'paga' and c.forma_pagamento = 'dinheiro'), 0) as recebido_especie,
+  coalesce(sum(c.valor - c.desconto) filter (where c.status = 'aberta' and c.vencimento >= public.hoje_academia(c.academy_id)), 0) as a_receber_no_prazo,
+  coalesce(sum(c.valor - c.desconto) filter (where c.status = 'aberta' and c.vencimento <  public.hoje_academia(c.academy_id)), 0) as inadimplente
+from public.cobrancas c
+join public.dojos d on d.id = c.dojo_id
+group by c.academy_id, c.dojo_id, d.nome, date_trunc('month', c.vencimento);
+
+create view public.v_fluxo_caixa with (security_invoker = true) as
+select academy_id, dojo_id, date_trunc('month', data)::date as mes,
+       coalesce(sum(valor) filter (where tipo = 'entrada'), 0) as entradas,
+       coalesce(sum(valor) filter (where tipo = 'saida'), 0)   as saidas,
+       coalesce(sum(case when tipo = 'entrada' then valor else -valor end), 0) as saldo
+from public.lancamentos
+group by academy_id, dojo_id, date_trunc('month', data);
+
+-- -----------------------------------------------------------------------------
+-- GERAÇÃO DAS MENSALIDADES
+-- Chamada pelo agendamento (pg_cron, migration 07) ou manualmente pelo ADM.
+-- Idempotente: rodar duas vezes não duplica.
+-- -----------------------------------------------------------------------------
+create or replace function public.gerar_mensalidades(p_academy uuid default null, p_competencia date default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_comp date := date_trunc('month', coalesce(p_competencia, current_date))::date;
+  v_qtd int;
+begin
+  if auth.uid() is not null then
+    if p_academy is null or not tem_papel(p_academy, papeis_financeiro()) then
+      raise exception 'Sem permissão para gerar cobranças';
+    end if;
+  end if;
+
+  insert into cobrancas (academy_id, dojo_id, matricula_id, aluno_id, responsavel_id, tipo,
+                         descricao, competencia, vencimento, valor, forma_cobranca)
+  select m.academy_id, m.dojo_id, m.id, m.aluno_id, m.responsavel_financeiro_id, 'mensalidade',
+         'Mensalidade ' || to_char(v_comp, 'MM/YYYY') || ' — ' || a.nome,
+         v_comp,
+         make_date(extract(year from v_comp)::int, extract(month from v_comp)::int, m.dia_vencimento),
+         m.valor_mensal, m.forma_cobranca
+  from matriculas m
+  join alunos a on a.id = m.aluno_id
+  where m.status = 'ativa'
+    and m.valor_mensal > 0
+    and (p_academy is null or m.academy_id = p_academy)
+    and coalesce(m.data_inicio, current_date) < (v_comp + interval '1 month')
+  on conflict do nothing;
+
+  get diagnostics v_qtd = row_count;
+  return v_qtd;
+end $$;
+
+-- Baixa manual (pagamento em espécie, PIX direto na conta, cartão na maquininha...)
+create or replace function public.registrar_pagamento(
+  p_cobranca uuid,
+  p_forma public.forma_pagamento default 'dinheiro',
+  p_valor numeric default null,
+  p_data date default null,
+  p_observacao text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare c public.cobrancas;
+begin
+  select * into c from cobrancas where id = p_cobranca for update;
+  if c.id is null or not tem_papel(c.academy_id, papeis_financeiro()) then
+    raise exception 'Cobrança não encontrada ou sem permissão';
+  end if;
+  if c.status <> 'aberta' then raise exception 'Cobrança já está %', c.status; end if;
+
+  update cobrancas set
+    status = 'paga',
+    pago_em = coalesce(p_data, hoje_academia(c.academy_id)),
+    valor_pago = coalesce(p_valor, valor_atualizado(c, coalesce(p_data, hoje_academia(c.academy_id)))),
+    forma_pagamento = p_forma,
+    baixa_por = auth.uid(),
+    baixa_origem = 'manual',
+    observacao = coalesce(p_observacao, observacao)
+  where id = c.id;
+  -- Se havia boleto emitido, a edge function "gerar-cobrancas" cancela no gateway.
+end $$;
+
+create or replace function public.estornar_pagamento(p_cobranca uuid, p_motivo text)
+returns void language plpgsql security definer set search_path = public as $$
+declare c public.cobrancas;
+begin
+  select * into c from cobrancas where id = p_cobranca for update;
+  if c.id is null or not tem_papel(c.academy_id, papeis_gestao()) then
+    raise exception 'Cobrança não encontrada ou sem permissão';
+  end if;
+  if c.status <> 'paga' or c.baixa_origem <> 'manual' then
+    raise exception 'Só é possível estornar baixas manuais';
+  end if;
+  update cobrancas set status = 'aberta', pago_em = null, valor_pago = null, forma_pagamento = null,
+         baixa_por = null, baixa_origem = null,
+         observacao = concat_ws(' | ', observacao, 'Estorno: ' || p_motivo)
+   where id = c.id;
+end $$;
+
+create or replace function public.cancelar_cobranca(p_cobranca uuid, p_motivo text)
+returns void language plpgsql security definer set search_path = public as $$
+declare c public.cobrancas;
+begin
+  select * into c from cobrancas where id = p_cobranca for update;
+  if c.id is null or not tem_papel(c.academy_id, papeis_financeiro()) then
+    raise exception 'Cobrança não encontrada ou sem permissão';
+  end if;
+  if c.status <> 'aberta' then raise exception 'Só cobranças em aberto podem ser canceladas'; end if;
+  update cobrancas set status = 'cancelada', observacao = concat_ws(' | ', observacao, 'Cancelada: ' || p_motivo)
+   where id = c.id;
+  update mensagens_whatsapp set status = 'cancelada' where cobranca_id = c.id and status = 'pendente';
+end $$;
+
+-- Baixa automática vinda do webhook do gateway (somente service_role)
+create or replace function public.baixar_cobranca_gateway(
+  p_gateway_id text, p_valor numeric, p_data date, p_forma public.forma_pagamento, p_gateway_status text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  update cobrancas set
+    status = 'paga', pago_em = p_data, valor_pago = p_valor, forma_pagamento = p_forma,
+    baixa_origem = 'gateway', gateway_status = p_gateway_status
+  where gateway_id = p_gateway_id and status = 'aberta'
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- -----------------------------------------------------------------------------
+-- INTEGRAÇÕES (credenciais por academia ficam no Supabase Vault, nunca na tabela)
+-- -----------------------------------------------------------------------------
+create table public.integracoes (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  tipo        text not null check (tipo in ('pagamento', 'whatsapp', 'assinatura')),
+  provedor    text not null,          -- pagamento: asaas | whatsapp: zapi, evolution | assinatura: zapsign
+  config      jsonb not null default '{}'::jsonb,  -- dados NÃO secretos (instance_id, url base, sandbox...)
+  segredo_id  uuid,                   -- id em vault.secrets
+  ativo       boolean not null default true,
+  created_at  timestamptz not null default now(),
+  unique (academy_id, tipo)
+);
+
+-- ADM salva/atualiza a integração e o segredo (token/API key) de forma criptografada
+create or replace function public.salvar_integracao(
+  p_academy uuid, p_tipo text, p_provedor text, p_config jsonb, p_segredo text default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare i public.integracoes; v_secret uuid;
+begin
+  if not tem_papel(p_academy, papeis_gestao()) then raise exception 'Sem permissão'; end if;
+  select * into i from integracoes where academy_id = p_academy and tipo = p_tipo;
+  v_secret := i.segredo_id;
+  if p_segredo is not null then
+    if v_secret is null then
+      v_secret := vault.create_secret(p_segredo, 'integ_' || p_academy || '_' || p_tipo);
+    else
+      perform vault.update_secret(v_secret, p_segredo);
+    end if;
+  end if;
+  insert into integracoes (academy_id, tipo, provedor, config, segredo_id)
+  values (p_academy, p_tipo, p_provedor, coalesce(p_config, '{}'), v_secret)
+  on conflict (academy_id, tipo) do update
+    set provedor = excluded.provedor, config = excluded.config, segredo_id = excluded.segredo_id, ativo = true
+  returning id into v_secret;
+  return v_secret;
+end $$;
+
+-- Lido apenas pelas edge functions (service_role)
+create or replace function public.obter_integracao(p_academy uuid, p_tipo text)
+returns table (provedor text, config jsonb, segredo text)
+language sql stable security definer set search_path = public as $$
+  select i.provedor, i.config, s.decrypted_secret
+  from integracoes i
+  left join vault.decrypted_secrets s on s.id = i.segredo_id
+  where i.academy_id = p_academy and i.tipo = p_tipo and i.ativo
+$$;
+
+-- -----------------------------------------------------------------------------
+-- WHATSAPP: modelos de mensagem (régua de cobrança) e fila de envio
+-- -----------------------------------------------------------------------------
+create table public.modelos_mensagem (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  gatilho     public.gatilho_mensagem not null,
+  dias        int not null default 0 check (dias >= 0),  -- p/ lembrete_antes e atraso
+  texto       text not null,
+  ativo       boolean not null default true,
+  unique (academy_id, gatilho, dias)
+);
+
+create table public.mensagens_whatsapp (
+  id            uuid primary key default gen_random_uuid(),
+  academy_id    uuid not null references public.academies(id) on delete cascade,
+  responsavel_id uuid references public.responsaveis(id) on delete cascade,
+  cobranca_id   uuid references public.cobrancas(id) on delete cascade,
+  contrato_id   uuid references public.contratos(id) on delete cascade,
+  gatilho       public.gatilho_mensagem not null,
+  telefone      text not null,
+  texto         text not null,
+  status        public.mensagem_status not null default 'pendente',
+  tentativas    int not null default 0,
+  ultimo_erro   text,
+  agendada_para timestamptz not null default now(),
+  enviada_em    timestamptz,
+  provider_message_id text,
+  chave_dedup   text unique,            -- impede mandar o mesmo aviso duas vezes
+  created_at    timestamptz not null default now()
+);
+create index on public.mensagens_whatsapp (status, agendada_para) where status = 'pendente';
+create index on public.mensagens_whatsapp (academy_id, created_at desc);
+
+-- Variáveis disponíveis nos modelos:
+--   {{responsavel_nome}} {{aluno_nome}} {{academia_nome}} {{dojo_nome}} {{valor}}
+--   {{vencimento}} {{competencia}} {{link_boleto}} {{linha_digitavel}} {{pix}}
+--   {{dias_atraso}} {{link_assinatura}}
+create or replace function public.vars_cobranca(p_cobranca uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'responsavel_nome', split_part(r.nome, ' ', 1),
+    'aluno_nome', split_part(a.nome, ' ', 1),
+    'academia_nome', ac.nome, 'dojo_nome', d.nome,
+    'valor', formata_reais(c.valor - c.desconto),
+    'vencimento', to_char(c.vencimento, 'DD/MM/YYYY'),
+    'competencia', to_char(coalesce(c.competencia, c.vencimento), 'MM/YYYY'),
+    'link_boleto', coalesce(c.fatura_url, c.boleto_url, ''),
+    'linha_digitavel', coalesce(c.linha_digitavel, ''),
+    'pix', coalesce(c.pix_copia_cola, ''),
+    'dias_atraso', greatest(hoje_academia(c.academy_id) - c.vencimento, 0)::text)
+  from cobrancas c
+  join alunos a on a.id = c.aluno_id
+  join responsaveis r on r.id = c.responsavel_id
+  join academies ac on ac.id = c.academy_id
+  join dojos d on d.id = c.dojo_id
+  where c.id = p_cobranca
+$$;
+
+create or replace function public.enfileirar_mensagem(
+  p_academy uuid, p_gatilho public.gatilho_mensagem, p_dias int,
+  p_responsavel uuid, p_vars jsonb, p_chave text,
+  p_cobranca uuid default null, p_contrato uuid default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_modelo text; r public.responsaveis; v_id uuid;
+begin
+  select texto into v_modelo from modelos_mensagem
+   where academy_id = p_academy and gatilho = p_gatilho and dias = p_dias and ativo;
+  if v_modelo is null then return null; end if;                    -- gatilho desligado
+  select * into r from responsaveis where id = p_responsavel;
+  if r.id is null or not r.whatsapp_autorizado or r.telefone is null then return null; end if;
+
+  insert into mensagens_whatsapp (academy_id, responsavel_id, cobranca_id, contrato_id, gatilho,
+                                  telefone, texto, chave_dedup)
+  values (p_academy, r.id, p_cobranca, p_contrato, p_gatilho,
+          case when length(r.telefone) <= 11 then '55' || r.telefone else r.telefone end,
+          preenche_variaveis(v_modelo, p_vars), p_chave)
+  on conflict (chave_dedup) do nothing
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- Gatilhos automáticos a partir das cobranças
+create or replace function public.trg_cobranca_mensagens()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  -- Boleto/PIX ficou disponível → envia a cobrança do mês
+  if new.status = 'aberta' and (
+       (tg_op = 'INSERT' and new.forma_cobranca = 'dinheiro') or
+       (tg_op = 'UPDATE' and old.boleto_url is null and old.pix_copia_cola is null
+                         and (new.boleto_url is not null or new.pix_copia_cola is not null))) then
+    perform enfileirar_mensagem(new.academy_id, 'cobranca_gerada', 0, new.responsavel_id,
+              vars_cobranca(new.id), 'cobranca_gerada:' || new.id, new.id);
+  end if;
+  -- Pagamento confirmado
+  if tg_op = 'UPDATE' and new.status = 'paga' and old.status <> 'paga' then
+    perform enfileirar_mensagem(new.academy_id, 'pagamento_confirmado', 0, new.responsavel_id,
+              vars_cobranca(new.id), 'pago:' || new.id, new.id);
+    update mensagens_whatsapp set status = 'cancelada'
+     where cobranca_id = new.id and status = 'pendente' and gatilho in ('lembrete_antes', 'vence_hoje', 'atraso');
+  end if;
+  return new;
+end $$;
+create trigger trg_cobrancas_msg after insert or update on public.cobrancas
+  for each row execute function public.trg_cobranca_mensagens();
+
+-- Link de assinatura disponível → envia para o responsável
+create or replace function public.trg_contrato_mensagem()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare m public.matriculas; a public.alunos; ac public.academies;
+begin
+  if new.sign_url is not null and old.sign_url is distinct from new.sign_url then
+    select * into m from matriculas where id = new.matricula_id;
+    select * into a from alunos where id = m.aluno_id;
+    select * into ac from academies where id = new.academy_id;
+    perform enfileirar_mensagem(new.academy_id, 'contrato_para_assinar', 0, m.responsavel_financeiro_id,
+      jsonb_build_object('responsavel_nome', split_part(new.signatario_nome, ' ', 1),
+                         'aluno_nome', split_part(a.nome, ' ', 1),
+                         'academia_nome', ac.nome, 'link_assinatura', new.sign_url),
+      'contrato:' || new.id || ':' || md5(new.sign_url), null, new.id);
+  end if;
+  return new;
+end $$;
+create trigger trg_contratos_msg after update of sign_url on public.contratos
+  for each row execute function public.trg_contrato_mensagem();
+
+-- Ficha online recebida → confirma para o responsável
+create or replace function public.trg_matricula_recebida()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare a public.alunos; ac public.academies;
+begin
+  if new.origem = 'online' then
+    select * into a from alunos where id = new.aluno_id;
+    select * into ac from academies where id = new.academy_id;
+    perform enfileirar_mensagem(new.academy_id, 'matricula_recebida', 0, new.responsavel_financeiro_id,
+      jsonb_build_object('aluno_nome', split_part(a.nome, ' ', 1), 'academia_nome', ac.nome,
+                         'responsavel_nome', (select split_part(nome, ' ', 1) from responsaveis where id = new.responsavel_financeiro_id)),
+      'matricula:' || new.id);
+  end if;
+  return new;
+end $$;
+create trigger trg_matriculas_msg after insert on public.matriculas
+  for each row execute function public.trg_matricula_recebida();
+
+-- Régua de cobrança diária (lembretes antes, no dia e depois do vencimento)
+create or replace function public.agendar_lembretes_cobranca()
+returns int language plpgsql security definer set search_path = public as $$
+declare mm record; c record; v_total int := 0;
+begin
+  for mm in select * from modelos_mensagem where ativo and gatilho in ('lembrete_antes', 'vence_hoje', 'atraso') loop
+    for c in
+      select cb.* from cobrancas cb
+      where cb.academy_id = mm.academy_id and cb.status = 'aberta'
+        and case mm.gatilho
+              when 'lembrete_antes' then cb.vencimento - hoje_academia(cb.academy_id) = mm.dias
+              when 'vence_hoje'     then cb.vencimento = hoje_academia(cb.academy_id)
+              when 'atraso'         then hoje_academia(cb.academy_id) - cb.vencimento = mm.dias
+            end
+    loop
+      if enfileirar_mensagem(c.academy_id, mm.gatilho, mm.dias, c.responsavel_id, vars_cobranca(c.id),
+                             mm.gatilho || ':' || mm.dias || ':' || c.id, c.id) is not null then
+        v_total := v_total + 1;
+      end if;
+    end loop;
+  end loop;
+  return v_total;
+end $$;
+
+-- Worker (edge function) pega um lote de mensagens com trava, sem duplicar envio
+create or replace function public.pegar_mensagens_pendentes(p_limite int default 50)
+returns setof public.mensagens_whatsapp language sql security definer set search_path = public as $$
+  update mensagens_whatsapp m set status = 'enviando', tentativas = tentativas + 1
+  where m.id in (
+    select id from mensagens_whatsapp
+    where status = 'pendente' and agendada_para <= now()
+    order by agendada_para
+    limit p_limite
+    for update skip locked)
+  returning m.*
+$$;
+
+create or replace function public.marcar_mensagem(p_id uuid, p_ok boolean, p_provider_id text default null, p_erro text default null)
+returns void language sql security definer set search_path = public as $$
+  update mensagens_whatsapp set
+    status = case when p_ok then 'enviada'::mensagem_status
+                  when tentativas >= 3 then 'erro'::mensagem_status
+                  else 'pendente'::mensagem_status end,
+    enviada_em = case when p_ok then now() end,
+    provider_message_id = coalesce(p_provider_id, provider_message_id),
+    ultimo_erro = p_erro,
+    agendada_para = case when p_ok then agendada_para else now() + interval '15 minutes' end
+  where id = p_id
+$$;
+
+-- Mensagens padrão de cada academia nova (editáveis no painel)
+create or replace function public.trg_seed_academia_financeiro()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into modelos_mensagem (academy_id, gatilho, dias, texto) values
+  (new.id, 'matricula_recebida', 0,
+   'Olá, {{responsavel_nome}}! 🥋 Recebemos a ficha de matrícula de {{aluno_nome}} na {{academia_nome}}. Em breve enviaremos o contrato para assinatura.'),
+  (new.id, 'contrato_para_assinar', 0,
+   'Olá, {{responsavel_nome}}! O contrato de matrícula de {{aluno_nome}} na {{academia_nome}} está pronto. Assine pelo link (será pedida uma selfie e foto do documento): {{link_assinatura}}'),
+  (new.id, 'cobranca_gerada', 0,
+   'Olá, {{responsavel_nome}}! A mensalidade de {{competencia}} de {{aluno_nome}} ({{valor}}) vence em {{vencimento}}. Boleto/PIX: {{link_boleto}}'),
+  (new.id, 'lembrete_antes', 3,
+   'Oi, {{responsavel_nome}}! Lembrete: a mensalidade de {{aluno_nome}} ({{valor}}) vence em {{vencimento}}. {{link_boleto}}'),
+  (new.id, 'vence_hoje', 0,
+   'Oi, {{responsavel_nome}}! A mensalidade de {{aluno_nome}} ({{valor}}) vence hoje. {{link_boleto}} Se já pagou, desconsidere. 🙏'),
+  (new.id, 'atraso', 3,
+   'Olá, {{responsavel_nome}}. Não identificamos o pagamento da mensalidade de {{competencia}} de {{aluno_nome}} (venceu em {{vencimento}}). Segunda via: {{link_boleto}}. Qualquer dúvida, fale com a gente!'),
+  (new.id, 'pagamento_confirmado', 0,
+   'Pagamento recebido! ✅ Obrigado, {{responsavel_nome}}. Mensalidade de {{competencia}} de {{aluno_nome}} quitada. Oss! 🥋');
+  return new;
+end $$;
+create trigger trg_academies_seed_financeiro after insert on public.academies
+  for each row execute function public.trg_seed_academia_financeiro();
+
+-- -----------------------------------------------------------------------------
+-- PERMISSÕES DAS FUNÇÕES
+-- -----------------------------------------------------------------------------
+revoke execute on function public.gerar_mensalidades(uuid, date)                          from public, anon;
+revoke execute on function public.registrar_pagamento(uuid, public.forma_pagamento, numeric, date, text) from public, anon;
+revoke execute on function public.estornar_pagamento(uuid, text)                          from public, anon;
+revoke execute on function public.cancelar_cobranca(uuid, text)                           from public, anon;
+revoke execute on function public.salvar_integracao(uuid, text, text, jsonb, text)        from public, anon;
+grant  execute on function public.gerar_mensalidades(uuid, date)                          to authenticated;
+grant  execute on function public.registrar_pagamento(uuid, public.forma_pagamento, numeric, date, text) to authenticated;
+grant  execute on function public.estornar_pagamento(uuid, text)                          to authenticated;
+grant  execute on function public.cancelar_cobranca(uuid, text)                           to authenticated;
+grant  execute on function public.salvar_integracao(uuid, text, text, jsonb, text)        to authenticated;
+
+-- Somente backend (service_role / cron)
+revoke execute on function public.baixar_cobranca_gateway(text, numeric, date, public.forma_pagamento, text) from public, anon, authenticated;
+revoke execute on function public.obter_integracao(uuid, text)                            from public, anon, authenticated;
+revoke execute on function public.pegar_mensagens_pendentes(int)                          from public, anon, authenticated;
+revoke execute on function public.marcar_mensagem(uuid, boolean, text, text)              from public, anon, authenticated;
+revoke execute on function public.agendar_lembretes_cobranca()                            from public, anon, authenticated;
+revoke execute on function public.enfileirar_mensagem(uuid, public.gatilho_mensagem, int, uuid, jsonb, text, uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.vars_cobranca(uuid)                                     from public, anon, authenticated;
+grant  execute on function public.baixar_cobranca_gateway(text, numeric, date, public.forma_pagamento, text) to service_role;
+grant  execute on function public.obter_integracao(uuid, text)                            to service_role;
+grant  execute on function public.pegar_mensagens_pendentes(int)                          to service_role;
+grant  execute on function public.marcar_mensagem(uuid, boolean, text, text)              to service_role;
+grant  execute on function public.agendar_lembretes_cobranca()                            to service_role;
+grant  execute on function public.gerar_mensalidades(uuid, date)                          to service_role;
+
+-- -----------------------------------------------------------------------------
+-- RLS — professor NÃO vê financeiro
+-- -----------------------------------------------------------------------------
+alter table public.cobrancas          enable row level security;
+alter table public.lancamentos        enable row level security;
+alter table public.integracoes        enable row level security;
+alter table public.modelos_mensagem   enable row level security;
+alter table public.mensagens_whatsapp enable row level security;
+
+create policy cob_select on public.cobrancas for select
+  using (public.acessa_dojo(academy_id, dojo_id, public.papeis_financeiro()));
+-- Criar cobranças avulsas e editar desconto/vencimento; baixas passam pelas RPCs
+create policy cob_insert on public.cobrancas for insert
+  with check (public.acessa_dojo(academy_id, dojo_id, public.papeis_financeiro()) and status = 'aberta');
+create policy cob_update on public.cobrancas for update
+  using (public.acessa_dojo(academy_id, dojo_id, public.papeis_financeiro()) and status = 'aberta')
+  with check (public.acessa_dojo(academy_id, dojo_id, public.papeis_financeiro()) and status = 'aberta');
+
+create policy lanc_all on public.lancamentos for all
+  using (public.acessa_dojo(academy_id, dojo_id, public.papeis_financeiro()))
+  with check (public.acessa_dojo(academy_id, dojo_id, public.papeis_financeiro()) and cobranca_id is null);
+
+create policy integ_select on public.integracoes for select
+  using (public.tem_papel(academy_id, public.papeis_gestao()));
+
+create policy modmsg_select on public.modelos_mensagem for select
+  using (public.tem_papel(academy_id, public.papeis_financeiro()));
+create policy modmsg_write on public.modelos_mensagem for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+create policy msg_select on public.mensagens_whatsapp for select
+  using (public.tem_papel(academy_id, public.papeis_financeiro()));
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- 20261213000004_storage.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- =============================================================================
+-- 04 · STORAGE: fotos dos alunos, contratos, documentos e logos
+-- Convenção de caminho: <academy_id>/<qualquer coisa>
+--   fotos-alunos/<academy_id>/<aluno_id>.jpg
+--   contratos/<academy_id>/<matricula_id>/<contrato_id>.pdf
+--   documentos/<academy_id>/<aluno_id>/<arquivo>
+--   logos/<academy_id>/logo.png
+-- Todos os buckets são PRIVADOS (exceto logos); o app usa URLs assinadas.
+-- =============================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+  ('fotos-alunos', 'fotos-alunos', false, 5242880,  array['image/jpeg', 'image/png', 'image/webp']),
+  ('contratos',    'contratos',    false, 15728640, array['application/pdf']),
+  ('documentos',   'documentos',   false, 15728640, array['application/pdf', 'image/jpeg', 'image/png']),
+  ('logos',        'logos',        true,  2097152,  array['image/jpeg', 'image/png', 'image/svg+xml', 'image/webp'])
+on conflict (id) do nothing;
+
+-- academy_id = primeira pasta do caminho
+create or replace function public.storage_academy(p_name text)
+returns uuid language plpgsql immutable as $$
+begin
+  return (string_to_array(p_name, '/'))[1]::uuid;
+exception when others then
+  return null;
+end $$;
+
+-- Fotos: equipe vê; gestão e professores enviam/trocam (foto é campo do ADM)
+create policy fotos_select on storage.objects for select to authenticated
+  using (bucket_id = 'fotos-alunos' and public.tem_papel(public.storage_academy(name)));
+create policy fotos_write on storage.objects for insert to authenticated
+  with check (bucket_id = 'fotos-alunos' and public.tem_papel(public.storage_academy(name), public.papeis_ensino()));
+create policy fotos_update on storage.objects for update to authenticated
+  using (bucket_id = 'fotos-alunos' and public.tem_papel(public.storage_academy(name), public.papeis_ensino()));
+create policy fotos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'fotos-alunos' and public.tem_papel(public.storage_academy(name), public.papeis_gestao()));
+
+-- Contratos e documentos: gestão + financeiro
+create policy contratos_select on storage.objects for select to authenticated
+  using (bucket_id in ('contratos', 'documentos') and public.tem_papel(public.storage_academy(name), public.papeis_financeiro()));
+create policy contratos_write on storage.objects for insert to authenticated
+  with check (bucket_id in ('contratos', 'documentos') and public.tem_papel(public.storage_academy(name), public.papeis_financeiro()));
+create policy contratos_delete on storage.objects for delete to authenticated
+  using (bucket_id in ('contratos', 'documentos') and public.tem_papel(public.storage_academy(name), public.papeis_gestao()));
+
+-- Logos: leitura pública (bucket público); escrita só gestão
+create policy logos_write on storage.objects for insert to authenticated
+  with check (bucket_id = 'logos' and public.tem_papel(public.storage_academy(name), public.papeis_gestao()));
+create policy logos_update on storage.objects for update to authenticated
+  using (bucket_id = 'logos' and public.tem_papel(public.storage_academy(name), public.papeis_gestao()));
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- 20261213000005_ranking.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- =============================================================================
+-- 05 · RANKING DE ATLETAS E PROFESSORES
+-- =============================================================================
+-- Mesma lógica do sistema de ranking original:
+--   • Tipos de competição definem os pontos de INSCRIÇÃO, OURO, PRATA e BRONZE
+--     (padrão: Copas/Municipais, Estaduais, Nacionais, Mundiais — editáveis).
+--   • Cada competição tem um tipo. Os resultados são lançados por MODALIDADE:
+--       - "inscricao": marca quem se inscreveu (soma os pontos de inscrição)
+--       - kata/kumitê (individual, equipe, revezamento): colocação ouro/prata/bronze
+--   • Ranking = soma dos pontos; filtros por gênero, categoria de idade,
+--     modalidade, dojô (unidade) e professor.
+--   • Categorias de idade: Mirim A (até 5) … Sênior C (45+), pela idade atual.
+--   • Ranking de professores = soma dos pontos dos alunos vinculados a cada um.
+--   • Ranking público opcional (nomes abreviados, sem foto e sem documentos).
+-- Os atletas são os ALUNOS da ficha de matrícula (idade calculada pela data
+-- de nascimento, sexo e faixa vêm do cadastro).
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- Categorias de idade e modalidades
+-- -----------------------------------------------------------------------------
+create or replace function public.ranking_categoria(p_idade int)
+returns text language sql immutable as $$
+  select case
+    when p_idade <= 5  then 'mirim_a'
+    when p_idade <= 7  then 'mirim_b'
+    when p_idade <= 9  then 'mirim_c'
+    when p_idade <= 11 then 'infantil_a'
+    when p_idade <= 13 then 'infantil_b'
+    when p_idade <= 15 then 'infanto'
+    when p_idade <= 17 then 'juvenil'
+    when p_idade <= 34 then 'senior_a'
+    when p_idade <= 44 then 'senior_b'
+    else 'senior_c' end
+$$;
+
+create or replace function public.ranking_modalidade_valida(m text)
+returns boolean language sql immutable as $$
+  select m in ('inscricao', 'kata_individual', 'kata_equipe', 'kumite_individual', 'kumite_equipe', 'kumite_equipe_revezamento')
+$$;
+
+-- -----------------------------------------------------------------------------
+-- PROFESSORES (podem ou não ter login no sistema)
+-- -----------------------------------------------------------------------------
+create table public.professores (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  dojo_id     uuid,
+  nome        text not null,
+  email       text,
+  telefone    text,
+  user_id     uuid references auth.users(id) on delete set null,
+  ativo       boolean not null default true,
+  created_at  timestamptz not null default now(),
+  foreign key (dojo_id, academy_id) references public.dojos(id, academy_id) on delete set null (dojo_id),
+  unique (id, academy_id)
+);
+
+create table public.aluno_professores (
+  aluno_id     uuid not null,
+  professor_id uuid not null,
+  academy_id   uuid not null references public.academies(id) on delete cascade,
+  primary key (aluno_id, professor_id),
+  foreign key (aluno_id, academy_id)     references public.alunos(id, academy_id) on delete cascade,
+  foreign key (professor_id, academy_id) references public.professores(id, academy_id) on delete cascade
+);
+
+-- -----------------------------------------------------------------------------
+-- TIPOS DE COMPETIÇÃO (tabela de pontos)
+-- -----------------------------------------------------------------------------
+create table public.ranking_tipos_competicao (
+  id                uuid primary key default gen_random_uuid(),
+  academy_id        uuid not null references public.academies(id) on delete cascade,
+  nome              text not null,
+  pontos_inscricao  int not null default 0 check (pontos_inscricao >= 0),
+  pontos_ouro       int not null default 0 check (pontos_ouro >= 0),
+  pontos_prata      int not null default 0 check (pontos_prata >= 0),
+  pontos_bronze     int not null default 0 check (pontos_bronze >= 0),
+  ordem             int not null default 0,
+  created_at        timestamptz not null default now(),
+  unique (id, academy_id)
+);
+
+-- -----------------------------------------------------------------------------
+-- COMPETIÇÕES
+-- -----------------------------------------------------------------------------
+create table public.ranking_competicoes (
+  id          uuid primary key default gen_random_uuid(),
+  academy_id  uuid not null references public.academies(id) on delete cascade,
+  nome        text not null,
+  data        date not null,
+  local       text,
+  tipo_id     uuid not null,
+  criado_por  uuid references auth.users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  foreign key (tipo_id, academy_id) references public.ranking_tipos_competicao(id, academy_id) on delete restrict,
+  unique (id, academy_id)
+);
+create index on public.ranking_competicoes (academy_id, data desc);
+
+-- -----------------------------------------------------------------------------
+-- RESULTADOS (um por atleta + competição + modalidade)
+-- -----------------------------------------------------------------------------
+create table public.ranking_resultados (
+  id            uuid primary key default gen_random_uuid(),
+  academy_id    uuid not null references public.academies(id) on delete cascade,
+  competicao_id uuid not null,
+  aluno_id      uuid not null,
+  modalidade    text not null check (public.ranking_modalidade_valida(modalidade)),
+  inscrito      boolean not null default false,
+  colocacao     text check (colocacao in ('ouro', 'prata', 'bronze')),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  foreign key (competicao_id, academy_id) references public.ranking_competicoes(id, academy_id) on delete cascade,
+  foreign key (aluno_id, academy_id)      references public.alunos(id, academy_id) on delete cascade,
+  unique (competicao_id, aluno_id, modalidade),
+  -- inscrição só marca "inscrito"; modalidades só têm colocação
+  check ((modalidade = 'inscricao' and colocacao is null) or (modalidade <> 'inscricao' and not inscrito))
+);
+create index on public.ranking_resultados (aluno_id);
+create trigger trg_ranking_resultados_updated before update on public.ranking_resultados
+  for each row execute function public.set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- VIEWS
+-- -----------------------------------------------------------------------------
+-- Atletas = alunos ativos, com idade e categoria (contrato de integração)
+create view public.ranking_v_atletas with (security_invoker = true) as
+select
+  a.id as aluno_id, a.academy_id, a.dojo_id, d.nome as dojo_nome, a.nome, a.data_nascimento,
+  public.idade(a.data_nascimento) as idade,
+  public.ranking_categoria(public.idade(a.data_nascimento)) as categoria,
+  a.sexo, a.graduacao_id, g.nome as graduacao_nome, g.cor_hex as graduacao_cor, g.ordem as graduacao_ordem,
+  a.foto_path, a.status
+from public.alunos a
+join public.dojos d on d.id = a.dojo_id
+left join public.graduacoes g on g.id = a.graduacao_id
+where a.status = 'ativo';
+
+-- Cada resultado com os pontos calculados pela tabela do tipo de competição
+create view public.ranking_v_pontos with (security_invoker = true) as
+select
+  r.id, r.academy_id, r.competicao_id, r.aluno_id, r.modalidade, r.inscrito, r.colocacao,
+  c.nome as competicao_nome, c.data as competicao_data, c.local as competicao_local,
+  t.id as tipo_id, t.nome as tipo_nome,
+  (case when r.inscrito then t.pontos_inscricao else 0 end)
+  + case r.colocacao when 'ouro' then t.pontos_ouro when 'prata' then t.pontos_prata
+                     when 'bronze' then t.pontos_bronze else 0 end as pontos
+from public.ranking_resultados r
+join public.ranking_competicoes c on c.id = r.competicao_id
+join public.ranking_tipos_competicao t on t.id = c.tipo_id;
+
+-- -----------------------------------------------------------------------------
+-- RANKING GERAL (respeita as permissões de quem consulta)
+-- -----------------------------------------------------------------------------
+create or replace function public.ranking_geral(
+  p_academy uuid,
+  p_sexo char(1) default null,
+  p_categoria text default null,
+  p_modalidade text default null,
+  p_dojo uuid default null,
+  p_professor uuid default null,
+  p_ano int default null)
+returns table (
+  aluno_id uuid, nome text, sexo char(1), idade int, categoria text,
+  graduacao_nome text, graduacao_cor text, graduacao_ordem int,
+  dojo_id uuid, dojo_nome text, foto_path text,
+  pontos bigint, competicoes bigint, ouros bigint, pratas bigint, bronzes bigint, posicao bigint)
+language sql stable security invoker set search_path = public as $$
+  with pts as (
+    select p.aluno_id,
+           sum(p.pontos) as pontos,
+           count(distinct p.competicao_id) as competicoes,
+           count(*) filter (where p.colocacao = 'ouro')   as ouros,
+           count(*) filter (where p.colocacao = 'prata')  as pratas,
+           count(*) filter (where p.colocacao = 'bronze') as bronzes
+    from ranking_v_pontos p
+    where p.academy_id = p_academy
+      and (p_modalidade is null or p.modalidade = p_modalidade)
+      and (p_ano is null or extract(year from p.competicao_data) = p_ano)
+    group by p.aluno_id
+  )
+  select a.aluno_id, a.nome, a.sexo, a.idade, a.categoria,
+         a.graduacao_nome, a.graduacao_cor, a.graduacao_ordem,
+         a.dojo_id, a.dojo_nome, a.foto_path,
+         coalesce(pts.pontos, 0), coalesce(pts.competicoes, 0),
+         coalesce(pts.ouros, 0), coalesce(pts.pratas, 0), coalesce(pts.bronzes, 0),
+         rank() over (order by coalesce(pts.pontos, 0) desc)
+  from ranking_v_atletas a
+  left join pts on pts.aluno_id = a.aluno_id
+  where a.academy_id = p_academy
+    and (p_sexo is null or a.sexo = p_sexo)
+    and (p_categoria is null or a.categoria = p_categoria)
+    and (p_dojo is null or a.dojo_id = p_dojo)
+    and (p_professor is null or exists (
+          select 1 from aluno_professores ap where ap.aluno_id = a.aluno_id and ap.professor_id = p_professor))
+  order by coalesce(pts.pontos, 0) desc, a.nome
+$$;
+
+-- Ranking de professores: soma dos pontos dos alunos vinculados
+create or replace function public.ranking_professores(p_academy uuid, p_ano int default null)
+returns table (professor_id uuid, nome text, dojo_nome text, alunos bigint, pontos bigint, posicao bigint)
+language sql stable security invoker set search_path = public as $$
+  select pr.id, pr.nome, d.nome,
+         count(distinct ap.aluno_id),
+         coalesce(sum(p.pontos), 0),
+         rank() over (order by coalesce(sum(p.pontos), 0) desc)
+  from professores pr
+  left join dojos d on d.id = pr.dojo_id
+  left join aluno_professores ap on ap.professor_id = pr.id
+  left join ranking_v_pontos p on p.aluno_id = ap.aluno_id
+        and (p_ano is null or extract(year from p.competicao_data) = p_ano)
+  where pr.academy_id = p_academy and pr.ativo
+  group by pr.id, pr.nome, d.nome
+  order by coalesce(sum(p.pontos), 0) desc, pr.nome
+$$;
+
+-- Salva os resultados de uma competição + modalidade de uma vez
+-- p_linhas: [{ "aluno_id": "...", "inscrito": true, "colocacao": null }, ...]
+create or replace function public.ranking_salvar_resultados(p_competicao uuid, p_modalidade text, p_linhas jsonb)
+returns int language plpgsql security definer set search_path = public as $$
+declare c public.ranking_competicoes; l jsonb; v_qtd int := 0;
+begin
+  select * into c from ranking_competicoes where id = p_competicao;
+  if c.id is null or not tem_papel(c.academy_id, papeis_ensino()) then
+    raise exception 'Competição não encontrada ou sem permissão';
+  end if;
+  if not ranking_modalidade_valida(p_modalidade) then raise exception 'Modalidade inválida'; end if;
+
+  for l in select * from jsonb_array_elements(p_linhas) loop
+    if (p_modalidade = 'inscricao' and coalesce((l ->> 'inscrito')::boolean, false))
+       or (p_modalidade <> 'inscricao' and nullif(l ->> 'colocacao', '') is not null) then
+      insert into ranking_resultados (academy_id, competicao_id, aluno_id, modalidade, inscrito, colocacao)
+      values (c.academy_id, c.id, (l ->> 'aluno_id')::uuid, p_modalidade,
+              p_modalidade = 'inscricao', case when p_modalidade = 'inscricao' then null else l ->> 'colocacao' end)
+      on conflict (competicao_id, aluno_id, modalidade) do update
+        set inscrito = excluded.inscrito, colocacao = excluded.colocacao;
+      v_qtd := v_qtd + 1;
+    else
+      delete from ranking_resultados
+       where competicao_id = c.id and aluno_id = (l ->> 'aluno_id')::uuid and modalidade = p_modalidade;
+    end if;
+  end loop;
+  return v_qtd;
+end $$;
+revoke execute on function public.ranking_salvar_resultados(uuid, text, jsonb) from public, anon;
+grant  execute on function public.ranking_salvar_resultados(uuid, text, jsonb) to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- RANKING PÚBLICO (link aberto, opcional por academia)
+-- Mostra só primeiro + segundo nome, categoria, faixa, dojô e pontos.
+-- -----------------------------------------------------------------------------
+alter table public.academies add column if not exists ranking_publico boolean not null default false;
+
+create or replace function public.ranking_publico_academia(p_slug text)
+returns table (academia_nome text, academia_logo text, dojos jsonb)
+language sql stable security definer set search_path = public as $$
+  select a.nome, a.logo_path,
+         (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'nome', d.nome) order by d.nome), '[]')
+            from dojos d where d.academy_id = a.id and d.ativo)
+  from academies a where a.slug = p_slug and a.ranking_publico
+$$;
+
+create or replace function public.ranking_publico(
+  p_slug text, p_sexo char(1) default null, p_categoria text default null,
+  p_modalidade text default null, p_dojo uuid default null, p_ano int default null)
+returns table (nome text, sexo char(1), categoria text, graduacao_nome text, graduacao_cor text,
+               dojo_nome text, pontos bigint, competicoes bigint, ouros bigint, pratas bigint, bronzes bigint, posicao bigint)
+language sql stable security definer set search_path = public as $$
+  with ac as (select id from academies where slug = p_slug and ranking_publico),
+  pts as (
+    select p.aluno_id, sum(p.pontos) as pontos, count(distinct p.competicao_id) as competicoes,
+           count(*) filter (where p.colocacao = 'ouro') as ouros,
+           count(*) filter (where p.colocacao = 'prata') as pratas,
+           count(*) filter (where p.colocacao = 'bronze') as bronzes
+    from ranking_v_pontos p
+    where p.academy_id = (select id from ac)
+      and (p_modalidade is null or p.modalidade = p_modalidade)
+      and (p_ano is null or extract(year from p.competicao_data) = p_ano)
+    group by p.aluno_id
+  )
+  select array_to_string((regexp_split_to_array(trim(a.nome), '\s+'))[1:2], ' '),
+         a.sexo, a.categoria, a.graduacao_nome, a.graduacao_cor, a.dojo_nome,
+         pts.pontos, pts.competicoes, pts.ouros, pts.pratas, pts.bronzes,
+         rank() over (order by pts.pontos desc)
+  from ranking_v_atletas a
+  join pts on pts.aluno_id = a.aluno_id            -- só quem já pontuou aparece no público
+  where a.academy_id = (select id from ac)
+    and (p_sexo is null or a.sexo = p_sexo)
+    and (p_categoria is null or a.categoria = p_categoria)
+    and (p_dojo is null or a.dojo_id = p_dojo)
+  order by pts.pontos desc, a.nome
+$$;
+grant execute on function public.ranking_publico_academia(text) to anon, authenticated;
+grant execute on function public.ranking_publico(text, char, text, text, uuid, int) to anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- Tipos de competição padrão (academias novas e existentes)
+-- -----------------------------------------------------------------------------
+create or replace function public.ranking_seed_tipos(p_academy uuid)
+returns void language sql security definer set search_path = public as $$
+  insert into ranking_tipos_competicao (academy_id, nome, pontos_inscricao, pontos_ouro, pontos_prata, pontos_bronze, ordem)
+  select p_academy, t.nome, t.pi, t.po, t.pp, t.pb, t.ordem
+  from (values ('Copas e Municipais',    25,  50, 25, 15, 1),
+               ('Campeonatos Estaduais', 45,  90, 45, 25, 2),
+               ('Campeonatos Nacionais', 50, 120, 60, 30, 3),
+               ('Campeonatos Mundiais',  75, 150, 75, 35, 4)) as t(nome, pi, po, pp, pb, ordem)
+  where not exists (select 1 from ranking_tipos_competicao where academy_id = p_academy)
+$$;
+revoke execute on function public.ranking_seed_tipos(uuid) from public, anon, authenticated;
+
+create or replace function public.trg_seed_academia_ranking()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform ranking_seed_tipos(new.id);
+  return new;
+end $$;
+create trigger trg_academies_seed_ranking after insert on public.academies
+  for each row execute function public.trg_seed_academia_ranking();
+
+select public.ranking_seed_tipos(id) from public.academies;
+
+-- -----------------------------------------------------------------------------
+-- RLS
+-- -----------------------------------------------------------------------------
+alter table public.professores               enable row level security;
+alter table public.aluno_professores         enable row level security;
+alter table public.ranking_tipos_competicao  enable row level security;
+alter table public.ranking_competicoes       enable row level security;
+alter table public.ranking_resultados        enable row level security;
+
+create policy prof_select on public.professores for select using (public.tem_papel(academy_id));
+create policy prof_write  on public.professores for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+create policy alprof_select on public.aluno_professores for select using (public.tem_papel(academy_id));
+create policy alprof_write  on public.aluno_professores for all
+  using (public.tem_papel(academy_id, public.papeis_ensino()))
+  with check (public.tem_papel(academy_id, public.papeis_ensino()));
+
+create policy rk_tipos_select on public.ranking_tipos_competicao for select using (public.tem_papel(academy_id));
+create policy rk_tipos_write  on public.ranking_tipos_competicao for all
+  using (public.tem_papel(academy_id, public.papeis_gestao()))
+  with check (public.tem_papel(academy_id, public.papeis_gestao()));
+
+create policy rk_comp_select on public.ranking_competicoes for select using (public.tem_papel(academy_id));
+create policy rk_comp_write  on public.ranking_competicoes for all
+  using (public.tem_papel(academy_id, public.papeis_ensino()))
+  with check (public.tem_papel(academy_id, public.papeis_ensino()));
+
+create policy rk_res_select on public.ranking_resultados for select using (public.tem_papel(academy_id));
+create policy rk_res_write  on public.ranking_resultados for all
+  using (public.tem_papel(academy_id, public.papeis_ensino()))
+  with check (public.tem_papel(academy_id, public.papeis_ensino()));
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- 20261213000006_apoio_frontend.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- =============================================================================
+-- 06 · FUNÇÕES DE APOIO ÀS TELAS
+-- =============================================================================
+
+-- Equipe da academia com e-mail (auth.users não é acessível pelo app)
+create or replace function public.equipe_academia(p_academy uuid)
+returns table (id uuid, user_id uuid, email text, papel public.papel_membro, dojo_id uuid,
+               dojo_nome text, nome_exibicao text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select m.id, m.user_id, u.email::text, m.papel, m.dojo_id, d.nome, m.nome_exibicao, m.created_at
+  from academy_members m
+  join auth.users u on u.id = m.user_id
+  left join dojos d on d.id = m.dojo_id
+  where m.academy_id = p_academy and tem_papel(p_academy)
+  order by m.papel, u.email
+$$;
+revoke execute on function public.equipe_academia(uuid) from public, anon;
+grant  execute on function public.equipe_academia(uuid) to authenticated;
+
+-- Números do painel inicial (respeita o dojô selecionado e o papel do usuário)
+create or replace function public.painel_resumo(p_academy uuid, p_dojo uuid default null)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_hoje date := hoje_academia(p_academy);
+  v_ini date := date_trunc('month', v_hoje)::date;
+  v_fin boolean := tem_papel(p_academy, papeis_financeiro());
+  r jsonb;
+begin
+  if not acessa_dojo(p_academy, p_dojo) then raise exception 'Sem permissão'; end if;
+  select jsonb_build_object(
+    'alunos_ativos', (select count(*) from alunos where academy_id = p_academy and status = 'ativo'
+                        and (p_dojo is null or dojo_id = p_dojo) and acessa_dojo(academy_id, dojo_id)),
+    'aguardando_aprovacao', (select count(*) from matriculas where academy_id = p_academy and status = 'aguardando_aprovacao'
+                        and (p_dojo is null or dojo_id = p_dojo) and acessa_dojo(academy_id, dojo_id)),
+    'aguardando_assinatura', (select count(*) from matriculas where academy_id = p_academy and status = 'aguardando_assinatura'
+                        and (p_dojo is null or dojo_id = p_dojo) and acessa_dojo(academy_id, dojo_id)),
+    'aniversariantes', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'nome', nome, 'dia', extract(day from data_nascimento))
+                              order by extract(day from data_nascimento)), '[]')
+                        from alunos where academy_id = p_academy and status = 'ativo'
+                          and extract(month from data_nascimento) = extract(month from v_hoje)
+                          and (p_dojo is null or dojo_id = p_dojo) and acessa_dojo(academy_id, dojo_id)),
+    'financeiro', case when not v_fin then null else (
+      select jsonb_build_object(
+        'previsto_mes',  coalesce(sum(valor - desconto) filter (where status <> 'cancelada' and vencimento >= v_ini and vencimento < v_ini + interval '1 month'), 0),
+        'recebido_mes',  coalesce(sum(valor_pago) filter (where status = 'paga' and pago_em >= v_ini and pago_em < v_ini + interval '1 month'), 0),
+        'no_prazo',      coalesce(sum(valor - desconto) filter (where status = 'aberta' and vencimento >= v_hoje), 0),
+        'pendente',      coalesce(sum(valor - desconto) filter (where status = 'aberta' and vencimento <  v_hoje), 0),
+        'qtd_pendentes', count(*) filter (where status = 'aberta' and vencimento < v_hoje))
+      from cobrancas where academy_id = p_academy and (p_dojo is null or dojo_id = p_dojo) and acessa_dojo(academy_id, dojo_id)
+    ) end
+  ) into r;
+  return r;
+end $$;
+revoke execute on function public.painel_resumo(uuid, uuid) from public, anon;
+grant  execute on function public.painel_resumo(uuid, uuid) to authenticated;
+
+-- Cadastro manual pelo ADM (sem passar pelo link público): reaproveita a ficha
+create or replace function public.matricula_manual(p_dojo uuid, p_aluno jsonb, p_responsavel jsonb default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare d public.dojos; v_id uuid;
+begin
+  select * into d from dojos where id = p_dojo;
+  if d.id is null or not acessa_dojo(d.academy_id, d.id, papeis_gestao()) then
+    raise exception 'Sem permissão neste dojô';
+  end if;
+  -- usa a mesma validação da ficha online, mesmo com o link público desligado
+  update dojos set matricula_online_ativa = true where id = d.id and not d.matricula_online_ativa;
+  v_id := enviar_ficha_matricula(d.token_matricula, p_aluno, p_responsavel, true);
+  update dojos set matricula_online_ativa = d.matricula_online_ativa where id = d.id;
+  update matriculas set origem = 'manual', aceite_ip = null, aceite_user_agent = null where id = v_id;
+  return v_id;
+end $$;
+revoke execute on function public.matricula_manual(uuid, jsonb, jsonb) from public, anon;
+grant  execute on function public.matricula_manual(uuid, jsonb, jsonb) to authenticated;
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- 20261213000007_agendamentos.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- =============================================================================
+-- 07 · AGENDAMENTOS AUTOMÁTICOS (pg_cron + pg_net)
+-- =============================================================================
+-- Ativa as extensões e agenda as rotinas. Se algo não puder ser ativado, o
+-- script só avisa (NOTICE) e segue: o resto do sistema funciona normalmente.
+-- Para as rotinas que chamam edge functions, guarde a service role key no Vault
+-- (uma vez, depois de publicar as edge functions):
+--   select vault.create_secret('SUA_SERVICE_ROLE_KEY', 'service_role_key');
+-- Horários em UTC (São Paulo = UTC-3).
+-- =============================================================================
+
+do $$
+begin
+  begin
+    create extension if not exists pg_cron;
+  exception when others then raise notice 'pg_cron não ativado: %', sqlerrm;
+  end;
+  begin
+    create extension if not exists pg_net;
+  exception when others then raise notice 'pg_net não ativado: %', sqlerrm;
+  end;
+  begin
+    if not exists (select 1 from vault.secrets where name = 'project_url') then
+      perform vault.create_secret('https://tjitjmimepbveuypklxi.supabase.co', 'project_url');
+    end if;
+  exception when others then raise notice 'Vault indisponível: %', sqlerrm;
+  end;
+end $$;
+
+-- Chama uma edge function com a service role key guardada no Vault
+create or replace function public.chamar_edge_function(p_nome text, p_body jsonb default '{}'::jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_url text; v_key text; v_req bigint;
+begin
+  select decrypted_secret into v_url from vault.decrypted_secrets where name = 'project_url';
+  select decrypted_secret into v_key from vault.decrypted_secrets where name = 'service_role_key';
+  if v_url is null or v_key is null then
+    raise notice 'Edge function "%" não chamada: falta project_url/service_role_key no Vault', p_nome;
+    return null;
+  end if;
+  execute 'select net.http_post(url := $1, headers := $2, body := $3)'
+    into v_req
+    using v_url || '/functions/v1/' || p_nome,
+          jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key),
+          p_body;
+  return v_req;
+end $$;
+revoke execute on function public.chamar_edge_function(text, jsonb) from public, anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    -- Dia 1º de cada mês, 06:00 (BRT): gera as mensalidades do mês
+    perform cron.schedule('gerar-mensalidades', '0 9 1 * *', 'select public.gerar_mensalidades(null, current_date)');
+    -- Todo dia 06:15 (BRT): emite boletos no gateway e cancela os pagos em espécie
+    perform cron.schedule('emitir-boletos', '15 9 * * *', 'select public.chamar_edge_function(''gerar-cobrancas'')');
+    -- Todo dia 09:00 (BRT): régua de cobrança (lembrete, vence hoje, atraso)
+    perform cron.schedule('lembretes-cobranca', '0 12 * * *', 'select public.agendar_lembretes_cobranca()');
+    -- A cada 5 min, das 08h às 20h (BRT): envia a fila de WhatsApp
+    perform cron.schedule('enviar-whatsapp', '*/5 11-23 * * *', 'select public.chamar_edge_function(''processar-whatsapp'')');
+  else
+    raise notice 'Rotinas automáticas não agendadas (pg_cron ausente). Ative pg_cron e rode este bloco de novo.';
+  end if;
+end $$;
+
+-- Fim da instalação ✅
+select 'Instalação concluída! Agora abra o sistema e crie sua conta.' as resultado;

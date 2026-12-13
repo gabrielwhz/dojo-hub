@@ -16,12 +16,6 @@
 -- de nascimento, sexo e faixa vêm do cadastro).
 -- =============================================================================
 
--- Para quem já rodou a versão provisória anterior deste arquivo:
-drop view  if exists public.ranking_v_classificacao, public.ranking_v_pontos, public.ranking_v_atletas;
-drop table if exists public.ranking_resultados, public.ranking_competicoes cascade;
-drop function if exists public.trg_ranking_idade();
-drop type  if exists public.ranking_medalha;
-
 -- -----------------------------------------------------------------------------
 -- Categorias de idade e modalidades
 -- -----------------------------------------------------------------------------
