@@ -13,6 +13,7 @@ import Financeiro from './pages/Financeiro'
 import WhatsApp from './pages/WhatsApp'
 import Ranking from './pages/ranking/Ranking'
 import RankingPublico from './pages/publico/RankingPublico'
+import SelfieCelular from './pages/publico/SelfieCelular'
 import NovaSenha from './pages/NovaSenha'
 import Configuracoes from './pages/config/Configuracoes'
 import FichaMatricula from './pages/publico/FichaMatricula'
@@ -57,6 +58,7 @@ export default function App() {
       {/* Públicas */}
       <Route path="/matricula/:token" element={<FichaMatricula />} />
       <Route path="/ranking/:slug" element={<RankingPublico />} />
+      <Route path="/selfie/:sessao" element={<SelfieCelular />} />
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/convite/:token" element={<SoLogado><AceitarConvite /></SoLogado>} />
       <Route path="/nova-academia" element={<SoLogado><CriarAcademia /></SoLogado>} />

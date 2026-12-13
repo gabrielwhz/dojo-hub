@@ -222,8 +222,8 @@ function EtapaAssinatura({ token, dojo, ficha, plano, voltar, concluir }: {
       {dojo.exigir_selfie && (
         <section className={secao}>
           <h2 className="mb-1 text-lg font-semibold">Selfie do responsável</h2>
-          <p className="mb-4 text-sm text-stone-500">Confirma que foi você quem assinou. A foto fica guardada só com o contrato.</p>
-          <CapturaSelfie onChange={setSelfie} />
+          <p className="mb-4 text-sm text-stone-500">Confirma que foi você quem assinou. A foto precisa ser tirada agora e fica guardada só com o contrato.</p>
+          <CapturaSelfie tokenDojo={token} nome={nome} onChange={setSelfie} />
         </section>
       )}
 

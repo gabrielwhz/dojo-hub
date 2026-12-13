@@ -210,4 +210,24 @@ select '11f. após aprovar' t, m.status, a.status aluno, (select count(*) from c
   from matriculas m join alunos a on a.id = m.aluno_id where a.nome = 'Pedro Souza';
 reset role;
 
+-- ---------- 12. Selfie pelo celular (QR Code)
+set role anon;
+create temp table if not exists x (id uuid);
+select '12. cria sessão' t, criar_sessao_selfie((select token_matricula from tok), 'Ana Souza') is not null ok;
+do $$ declare v uuid; f text; begin
+  v := criar_sessao_selfie((select token_matricula from tok), 'Ana Souza');
+  if buscar_selfie_sessao(v) is not null then raise exception 'não devia ter foto ainda'; end if;
+  if (select situacao from info_sessao_selfie(v)) <> 'aguardando' then raise exception 'situação errada'; end if;
+  perform enviar_selfie_sessao(v, 'data:image/jpeg;base64,/9j/AAAA');
+  f := buscar_selfie_sessao(v);
+  if f is null then raise exception 'foto não chegou'; end if;
+  if (select situacao from info_sessao_selfie(v)) <> 'enviada' then raise exception 'situação errada 2'; end if;
+  raise notice '12. foto do celular chegou no computador: %', left(f, 30);
+  begin perform enviar_selfie_sessao(gen_random_uuid(), 'data:image/jpeg;base64,/9j/'); raise exception 'x';
+  exception when others then raise notice '12. código inválido recusado: %', sqlerrm; end;
+end $$;
+do $$ begin perform count(*) from selfie_sessoes; raise exception 'deveria falhar';
+exception when insufficient_privilege then raise notice '12. visitante não lê a tabela de selfies'; end $$;
+reset role;
+
 select 'FIM' t, 'todos os testes passaram' resultado;

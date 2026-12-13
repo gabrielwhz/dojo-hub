@@ -2,7 +2,7 @@
 
 Sistema web para **várias academias**. Cada dono cria a própria academia e, dentro dela, os **dojôs** (locais de treino), cada um com sua base de alunos.
 
-- **Matrícula online** por link: os pais preenchem a ficha, escolhem o plano e **assinam o contrato na hora** (assinatura na tela + selfie). O ADM só confere e aprova. Também dá para usar ZapSign, gov.br ou papel
+- **Matrícula online** por link: os pais preenchem a ficha, escolhem o plano e **assinam o contrato na hora** (assinatura na tela + selfie tirada na hora; no computador, a selfie é tirada pelo celular via QR Code). O ADM só confere e aprova. Também dá para usar ZapSign, gov.br ou papel
 - **Financeiro**: mensalidades com boleto/PIX (Asaas), pagamento em espécie, caixa e situação automática (*no prazo / pendente / pago*)
 - **WhatsApp automático**: boleto do mês, lembretes, atraso e confirmação de pagamento
 - **Ranking** de atletas e de professores, por inscrição e colocação, com categorias de idade e ranking público opcional
@@ -42,7 +42,7 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 No painel do Supabase: **SQL Editor → New query** → cole **todo** o conteúdo de **`supabase/INSTALAR_TUDO.sql`** → **Run**.
 Ao terminar, aparece *"Instalação concluída!"*. Rode só uma vez, num projeto novo.
 
-> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 10). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
+> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 11). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
 
 ### 2. Login (Supabase → Authentication → URL Configuration)
 - **Site URL**: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`

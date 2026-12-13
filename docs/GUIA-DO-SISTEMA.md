@@ -85,6 +85,7 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
   1. `dojo_publico(token)` traz o nome da academia e os planos.
   2. `previa_contrato_ficha(...)` monta o contrato com os dados digitados, no servidor.
   3. `enviar_ficha_matricula(...)` grava aluno, responsável, matrícula e contrato assinado, com estas provas: imagem da assinatura, selfie, IP, navegador, data e hora, e o **hash SHA-256** do texto. O hash é uma "impressão digital" do contrato: se alguém mudar uma vírgula, ele muda.
+- **Selfie:** só pode ser tirada **na hora**, não dá para enviar uma foto da galeria. No celular, a câmera abre na própria página. No **computador**, aparece um **QR Code**: a pessoa lê com o celular, abre a página `#/selfie/<código>`, tira a foto e envia. O computador pergunta ao banco a cada 2 segundos se a foto chegou (funções `criar_sessao_selfie`, `enviar_selfie_sessao` e `buscar_selfie_sessao`). Cada QR Code vale 15 minutos.
 - **Importante:** quem não tem login **não acessa nenhuma tabela**, só essas funções. Elas são `security definer`, ou seja, rodam com permissão própria e validam tudo antes de gravar.
 
 ### Alunos
