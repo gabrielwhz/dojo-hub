@@ -27,7 +27,11 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
 
 // ---------------------------------------------------------------- Academia atual
 export type Papel = 'dono' | 'admin' | 'professor' | 'financeiro'
-export type Academia = { id: string; nome: string; slug: string; papel: Papel; dojosRestritos: string[] | null }
+export type Academia = {
+  id: string; nome: string; slug: string; papel: Papel
+  dojosRestritos: string[] | null   // null = acesso a todos os dojôs
+  acessoFinanceiro: boolean         // professor com acesso ao financeiro (dos dojôs dele)
+}
 export type Dojo = { id: string; nome: string; slug: string; ativo: boolean; token_matricula: string; matricula_online_ativa: boolean; cidade: string | null; uf: string | null }
 
 type AcadCtx = {
@@ -39,7 +43,14 @@ type AcadCtx = {
   setDojoId: (id: string | null) => void
   recarregar: () => Promise<void>
   carregando: boolean
-  pode: { gerir: boolean; financeiro: boolean; ensinar: boolean; dono: boolean }
+  pode: {
+    dono: boolean
+    gerir: boolean           // dono ou admin
+    ensinar: boolean         // dono, admin ou professor
+    financeiro: boolean      // vê o financeiro (professor só se tiver acesso, e só dos dojôs dele)
+    financeiroTotal: boolean // financeiro da academia inteira (gerar mensalidades, despesas gerais)
+    whatsapp: boolean        // dono, admin ou financeiro
+  }
 }
 const Ctx = createContext<AcadCtx>(null as any)
 export const useAcademia = () => useContext(Ctx)
@@ -66,10 +77,11 @@ export function ProvedorAcademia({ children }: { children: ReactNode }) {
     for (const l of linhas ?? []) {
       const a = mapa.get(l.academy_id)
       if (!a) {
-        mapa.set(l.academy_id, { id: l.academy_id, nome: l.nome, slug: l.slug, papel: l.papel, dojosRestritos: l.dojo_id ? [l.dojo_id] : null })
+        mapa.set(l.academy_id, { id: l.academy_id, nome: l.nome, slug: l.slug, papel: l.papel, dojosRestritos: l.dojo_id ? [l.dojo_id] : null, acessoFinanceiro: Boolean(l.acesso_financeiro) })
       } else {
         if (ordemPapel.indexOf(l.papel) < ordemPapel.indexOf(a.papel)) a.papel = l.papel
         a.dojosRestritos = l.dojo_id && a.dojosRestritos ? [...a.dojosRestritos, l.dojo_id] : null
+        a.acessoFinanceiro = a.acessoFinanceiro || Boolean(l.acesso_financeiro)
       }
     }
     const lista = [...mapa.values()]
@@ -93,12 +105,18 @@ export function ProvedorAcademia({ children }: { children: ReactNode }) {
 
   const academia = academias.find((a) => a.id === atualId) ?? null
   const papel = academia?.papel
-  const pode = useMemo(() => ({
-    dono: papel === 'dono',
-    gerir: papel === 'dono' || papel === 'admin',
-    financeiro: papel === 'dono' || papel === 'admin' || papel === 'financeiro',
-    ensinar: papel === 'dono' || papel === 'admin' || papel === 'professor',
-  }), [papel])
+  const pode = useMemo(() => {
+    const gestaoOuFin = papel === 'dono' || papel === 'admin' || papel === 'financeiro'
+    const profComFin = papel === 'professor' && Boolean(academia?.acessoFinanceiro)
+    return {
+      dono: papel === 'dono',
+      gerir: papel === 'dono' || papel === 'admin',
+      ensinar: papel === 'dono' || papel === 'admin' || papel === 'professor',
+      financeiro: gestaoOuFin || profComFin,
+      financeiroTotal: gestaoOuFin || (profComFin && !academia?.dojosRestritos),
+      whatsapp: gestaoOuFin,
+    }
+  }, [papel, academia?.acessoFinanceiro, academia?.dojosRestritos])
 
   const trocarAcademia = (id: string) => {
     localStorage.setItem('academia_atual', id)

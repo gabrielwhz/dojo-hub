@@ -10,12 +10,16 @@ Detalhes de permissões, matrícula, financeiro, integrações e ranking.
 | Ver alunos do(s) seu(s) dojô(s) | ✅ | ✅ | ✅ | ✅ |
 | Aceitar ou recusar matrícula | ✅ | ✅ | ✅ (do seu dojô) | ❌ |
 | **Graduação e foto do aluno** | ✅ | ✅ | ✅ | ❌ |
-| Ver cobranças, dar baixa em espécie, caixa | ✅ | ✅ | ❌ | ✅ |
+| Ver cobranças, dar baixa em espécie, caixa | ✅ | ✅ | ⚙️ opcional (só dos dojôs dele) | ✅ |
+| Gerar mensalidades e lançar despesas gerais | ✅ | ✅ | ⚙️ só se tiver financeiro + todos os dojôs | ✅ |
+| WhatsApp (fila e integração) | ✅ | ✅ | ❌ | ✅ |
 | Ver contratos e documentos | ✅ | ✅ | ❌ | ✅ |
 | Criar competições e lançar resultados (ranking) | ✅ | ✅ | ✅ | ❌ |
 | Transferir ou excluir a academia | ✅ | ❌ | ❌ | ❌ |
 
-Um membro com `dojo_id` preenchido em `academy_members` só enxerga aquele dojô. Com `dojo_id` vazio, enxerga todos.
+**Dojôs:** ao convidar (ou em Configurações → Equipe → *Editar acesso*), o dono escolhe **um, vários ou todos** os dojôs. No banco, cada dojô vira uma linha em `academy_members` com `dojo_id` preenchido; "todos os dojôs" é uma linha só com `dojo_id` vazio.
+
+**Financeiro do professor (⚙️):** a caixa *Acesso ao financeiro* (coluna `acesso_financeiro`) libera para o professor as cobranças, baixas em espécie e o caixa **apenas dos dojôs que ele tem**. Quem decide isso no banco é a função `acessa_financeiro(academia, dojô)`, usada nas regras de RLS de `cobrancas` e `lancamentos`.
 
 ---
 

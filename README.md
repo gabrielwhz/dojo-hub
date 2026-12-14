@@ -42,7 +42,7 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 No painel do Supabase: **SQL Editor → New query** → cole **todo** o conteúdo de **`supabase/INSTALAR_TUDO.sql`** → **Run**.
 Ao terminar, aparece *"Instalação concluída!"*. Rode só uma vez, num projeto novo.
 
-> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 13). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
+> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 14). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
 
 ### 2. Login (Supabase → Authentication → URL Configuration)
 - **Site URL**: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`

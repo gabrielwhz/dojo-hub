@@ -45,7 +45,7 @@ export default function Financeiro() {
 }
 
 function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: string }) {
-  const { academia, dojoId } = useAcademia()
+  const { academia, dojoId, pode } = useAcademia()
   const aviso = useAviso()
   const [situacao, setSituacao] = useState(situacaoInicial)
   const [forma, setForma] = useState('')
@@ -100,7 +100,7 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
             { valor: 'pago', rotulo: 'Pago' }, { valor: 'cancelado', rotulo: 'Cancelado' }]} />
           <Selecao className="w-36" value={forma} onChange={(e) => setForma(e.target.value)} vazio="Toda forma" opcoes={Object.entries(FORMAS).map(([valor, rotulo]) => ({ valor, rotulo }))} />
           <Botao variante="secundario" icone={<Plus className="size-4" />} onClick={() => setAvulsa(true)}>Avulsa</Botao>
-          <Botao icone={<RefreshCw className="size-4" />} carregando={gerando} onClick={gerar}>Gerar mensalidades</Botao>
+          {pode.financeiroTotal && <Botao icone={<RefreshCw className="size-4" />} carregando={gerando} onClick={gerar}>Gerar mensalidades</Botao>}
         </div>
         {carregando ? <Carregando /> : erro ? <div className="p-4"><Erro msg={erro} /></div> : <TabelaCobrancas cobrancas={lista} onMudou={recarregar} />}
       </Cartao>
@@ -110,9 +110,10 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
 }
 
 function AbaCaixa({ mes }: { mes: string }) {
-  const { academia, dojoId, dojos } = useAcademia()
+  const { academia, dojoId, dojos, pode } = useAcademia()
   const aviso = useAviso()
-  const vazio = { tipo: 'saida', categoria: 'aluguel', descricao: '', valor: '', data: hojeISO(), forma: 'pix', dojo_id: dojoId ?? '' }
+  // Quem só tem acesso a alguns dojôs não lança despesas "da academia inteira"
+  const vazio = { tipo: 'saida', categoria: 'aluguel', descricao: '', valor: '', data: hojeISO(), forma: 'pix', dojo_id: dojoId ?? (pode.financeiroTotal ? '' : dojos[0]?.id ?? '') }
   const [novo, setNovo] = useState<any | null>(null)
 
   const { dados, carregando, erro, recarregar } = useCarregar(async () => {
@@ -176,7 +177,7 @@ function AbaCaixa({ mes }: { mes: string }) {
             <Campo rotulo="Valor (R$)"><Entrada inputMode="decimal" value={novo.valor} onChange={(e) => setNovo({ ...novo, valor: e.target.value })} /></Campo>
             <Campo rotulo="Data"><Entrada type="date" value={novo.data} onChange={(e) => setNovo({ ...novo, data: e.target.value })} /></Campo>
             <Campo rotulo="Forma"><Selecao value={novo.forma} onChange={(e) => setNovo({ ...novo, forma: e.target.value })} opcoes={Object.entries(FORMAS).map(([valor, rotulo]) => ({ valor, rotulo }))} /></Campo>
-            <Campo rotulo="Dojô"><Selecao value={novo.dojo_id} vazio="Academia (geral)" onChange={(e) => setNovo({ ...novo, dojo_id: e.target.value })} opcoes={dojos.map((d) => ({ valor: d.id, rotulo: d.nome }))} /></Campo>
+            <Campo rotulo="Dojô"><Selecao value={novo.dojo_id} vazio={pode.financeiroTotal ? 'Academia (geral)' : undefined} onChange={(e) => setNovo({ ...novo, dojo_id: e.target.value })} opcoes={dojos.map((d) => ({ valor: d.id, rotulo: d.nome }))} /></Campo>
           </div>
         )}
       </Modal>

@@ -252,10 +252,68 @@ function Contrato() {
 }
 
 // ---------------------------------------------------------------- Equipe
+type Acesso = { papel: string; todos: boolean; dojos: string[]; financeiro: boolean }
+
+/**
+ * Escolha de papel, dojôs (um, vários ou todos) e acesso ao financeiro.
+ * O acesso ao financeiro só aparece para Professor: ele vê o financeiro
+ * apenas dos dojôs marcados (ou de todos, se "Todos os dojôs" estiver marcado).
+ */
+function SeletorAcesso({ valor, onChange }: { valor: Acesso; onChange: (a: Acesso) => void }) {
+  const { dojos } = useAcademia()
+  const alternarDojo = (id: string, marcar: boolean) =>
+    onChange({ ...valor, dojos: marcar ? [...valor.dojos, id] : valor.dojos.filter((d) => d !== id) })
+  const nomesDojos = valor.todos ? 'todos os dojôs' : dojos.filter((d) => valor.dojos.includes(d.id)).map((d) => d.nome).join(', ') || 'nenhum dojô'
+
+  return (
+    <div className="space-y-4">
+      <Campo rotulo="Papel">
+        <Selecao value={valor.papel} onChange={(e) => onChange({ ...valor, papel: e.target.value })}
+          opcoes={['professor', 'financeiro', 'admin'].map((p) => ({ valor: p, rotulo: PAPEIS[p] }))} />
+      </Campo>
+
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-stone-700">Acesso aos dojôs</p>
+        <div className="rounded-lg border border-stone-200">
+          <label className="flex items-center gap-2 border-b border-stone-100 px-3 py-2 text-sm font-medium">
+            <input type="checkbox" className="size-4 accent-brand-600" checked={valor.todos} onChange={(e) => onChange({ ...valor, todos: e.target.checked })} />
+            Todos os dojôs <span className="font-normal text-stone-500">(inclusive os que forem criados depois)</span>
+          </label>
+          {!valor.todos && dojos.map((d) => (
+            <label key={d.id} className="flex items-center gap-2 px-3 py-1.5 pl-8 text-sm">
+              <input type="checkbox" className="size-4 accent-brand-600" checked={valor.dojos.includes(d.id)} onChange={(e) => alternarDojo(d.id, e.target.checked)} />
+              {d.nome}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {valor.papel === 'professor' && (
+        <label className="flex items-start gap-3 rounded-lg border border-stone-200 p-3">
+          <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={valor.financeiro} onChange={(e) => onChange({ ...valor, financeiro: e.target.checked })} />
+          <span className="text-sm">
+            <span className="font-medium">Acesso ao financeiro</span>
+            <span className="block text-stone-500">
+              Vê as cobranças, recebe pagamentos em espécie e lança no caixa <b>somente de {nomesDojos}</b>.
+              {valor.todos && ' Com todos os dojôs, também gera as mensalidades e vê as despesas gerais da academia.'}
+            </span>
+          </span>
+        </label>
+      )}
+      {valor.papel === 'financeiro' && <p className="text-xs text-stone-500">O papel Financeiro já tem acesso ao financeiro dos dojôs escolhidos.</p>}
+      {valor.papel === 'admin' && <p className="text-xs text-stone-500">Administrador pode tudo nos dojôs escolhidos, exceto excluir ou transferir a academia.</p>}
+    </div>
+  )
+}
+
+const acessoValido = (a: Acesso) => a.todos || a.dojos.length > 0
+
 function Equipe() {
   const { academia, dojos, pode } = useAcademia()
   const aviso = useAviso()
-  const [convite, setConvite] = useState<any | null>(null)
+  const [convite, setConvite] = useState<(Acesso & { email: string }) | null>(null)
+  const [editando, setEditando] = useState<(Acesso & { user_id: string; email: string }) | null>(null)
+  const [salvando, setSalvando] = useState(false)
   const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     const membros = checar(await supabase.rpc('equipe_academia', { p_academy: academia!.id })) as any[]
     const convites = checar(await supabase.from('academy_invites').select('*').eq('academy_id', academia!.id).is('aceito_em', null).order('created_at', { ascending: false })) as any[]
@@ -263,70 +321,118 @@ function Equipe() {
   }, [academia?.id])
 
   const linkConvite = (t: string) => urlApp(`/convite/${t}`)
+  const nomeDojo = (id: string) => dojos.find((d) => d.id === id)?.nome ?? '—'
 
   async function convidar() {
+    if (!convite || !convite.email.includes('@')) return aviso.erro('Informe o e-mail')
+    if (!acessoValido(convite)) return aviso.erro('Marque pelo menos um dojô (ou "Todos os dojôs")')
+    setSalvando(true)
     try {
-      const r = checar(await supabase.from('academy_invites').insert({ academy_id: academia!.id, email: convite.email.trim().toLowerCase(), papel: convite.papel, dojo_id: convite.dojo_id || null }).select().single()) as any
+      const r = checar(await supabase.from('academy_invites').insert({
+        academy_id: academia!.id, email: convite.email.trim().toLowerCase(), papel: convite.papel,
+        dojo_ids: convite.todos ? null : convite.dojos,
+        acesso_financeiro: convite.papel === 'professor' && convite.financeiro,
+      }).select().single()) as any
       navigator.clipboard?.writeText(linkConvite(r.token)).catch(() => {})
-      aviso.ok('Convite criado e link copiado. Envie para a pessoa pelo WhatsApp ou e-mail.')
+      aviso.ok('Convite criado e link copiado. O convite também aparece para a pessoa na tela Início, ao entrar com esse e-mail.')
       setConvite(null); recarregar()
-    } catch (e) { aviso.erro(e as Error) }
+    } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
+  }
+  async function salvarAcesso() {
+    if (!editando || !acessoValido(editando)) return aviso.erro('Marque pelo menos um dojô (ou "Todos os dojôs")')
+    setSalvando(true)
+    try {
+      checar(await supabase.rpc('atualizar_acesso_membro', {
+        p_academy: academia!.id, p_user: editando.user_id, p_papel: editando.papel,
+        p_dojos: editando.todos ? null : editando.dojos, p_financeiro: editando.financeiro,
+      }))
+      aviso.ok('Acesso atualizado'); setEditando(null); recarregar()
+    } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
   }
   async function remover(m: any) {
-    if (!confirmar(`Remover ${m.email} da equipe?`)) return
-    try { checar(await supabase.from('academy_members').delete().eq('id', m.id)); recarregar() } catch (e) { aviso.erro(e as Error) }
+    if (!confirmar(`Remover ${m.email} da equipe? A pessoa perde o acesso a esta academia.`)) return
+    try { checar(await supabase.rpc('remover_membro', { p_academy: academia!.id, p_user: m.user_id })); aviso.ok('Removido da equipe'); recarregar() }
+    catch (e) { aviso.erro(e as Error) }
   }
   async function cancelarConvite(c: any) {
     try { checar(await supabase.from('academy_invites').delete().eq('id', c.id)); recarregar() } catch (e) { aviso.erro(e as Error) }
   }
 
+  const ChipsDojos = ({ todos, ids }: { todos: boolean; ids: string[] }) => todos
+    ? <span className="text-stone-600">Todos os dojôs</span>
+    : <span className="flex flex-wrap gap-1">{ids.map((id) => <Etiqueta key={id}>{nomeDojo(id)}</Etiqueta>)}</span>
+
   if (carregando) return <Carregando />
   if (erro) return <Erro msg={erro} />
   return (
     <div className="space-y-6">
-      <Cartao titulo="Equipe" acao={<Botao tamanho="sm" icone={<Plus className="size-3.5" />} onClick={() => setConvite({ email: '', papel: 'professor', dojo_id: '' })}>Convidar</Botao>}>
-        <Tabela colunas={['E-mail', 'Papel', 'Acesso', '']}>
-          {dados!.membros.map((m) => (
-            <tr key={m.id}>
-              <Td className="font-medium">{m.email}</Td>
-              <Td><Etiqueta cor={m.papel === 'dono' ? 'vermelho' : m.papel === 'admin' ? 'roxo' : m.papel === 'financeiro' ? 'verde' : 'azul'}>{PAPEIS[m.papel]}</Etiqueta></Td>
-              <Td className="text-stone-600">{m.dojo_nome ?? 'Todos os dojôs'}</Td>
-              <Td>{m.papel !== 'dono' && pode.gerir && <Botao tamanho="sm" variante="fantasma" onClick={() => remover(m)}><Trash2 className="size-4" /></Botao>}</Td>
-            </tr>
-          ))}
-        </Tabela>
-      </Cartao>
-      {dados!.convites.length > 0 && (
-        <Cartao titulo="Convites pendentes">
-          <Tabela colunas={['E-mail', 'Papel', 'Expira em', '']}>
-            {dados!.convites.map((c) => (
-              <tr key={c.id}>
-                <Td>{c.email}</Td>
-                <Td>{PAPEIS[c.papel]}</Td>
-                <Td className="text-stone-600">{new Date(c.expira_em).toLocaleDateString('pt-BR')}</Td>
-                <Td className="text-right">
-                  <Botao tamanho="sm" variante="fantasma" icone={<Copy className="size-3.5" />} onClick={() => { navigator.clipboard.writeText(linkConvite(c.token)); aviso.ok('Link copiado') }}>Copiar link</Botao>
-                  <Botao tamanho="sm" variante="fantasma" onClick={() => cancelarConvite(c)}><Trash2 className="size-4" /></Botao>
+      <Cartao titulo="Equipe" acao={<Botao tamanho="sm" icone={<Plus className="size-3.5" />}
+        onClick={() => setConvite({ email: '', papel: 'professor', todos: dojos.length <= 1, dojos: [], financeiro: false })}>Convidar</Botao>}>
+        <Tabela colunas={['E-mail', 'Papel', 'Dojôs', 'Financeiro', '']}>
+          {dados!.membros.map((m) => {
+            const ids = (m.dojos as any[]).map((d) => d.id)
+            const temFin = m.papel === 'dono' || m.papel === 'admin' || m.papel === 'financeiro' || m.acesso_financeiro
+            return (
+              <tr key={m.user_id}>
+                <Td className="font-medium">{m.email}</Td>
+                <Td><Etiqueta cor={m.papel === 'dono' ? 'vermelho' : m.papel === 'admin' ? 'roxo' : m.papel === 'financeiro' ? 'verde' : 'azul'}>{PAPEIS[m.papel]}</Etiqueta></Td>
+                <Td><ChipsDojos todos={m.todos_dojos} ids={ids} /></Td>
+                <Td>{temFin ? <span className="text-emerald-700">✓ {m.papel === 'professor' ? (m.todos_dojos ? 'todos os dojôs' : 'dos dojôs dele') : 'sim'}</span> : <span className="text-stone-400">não</span>}</Td>
+                <Td className="whitespace-nowrap text-right">
+                  {m.papel !== 'dono' && pode.gerir && <>
+                    <Botao tamanho="sm" variante="fantasma" onClick={() => setEditando({ user_id: m.user_id, email: m.email, papel: m.papel, todos: m.todos_dojos, dojos: ids, financeiro: m.acesso_financeiro })}>Editar acesso</Botao>
+                    <Botao tamanho="sm" variante="fantasma" onClick={() => remover(m)}><Trash2 className="size-4" /></Botao>
+                  </>}
                 </Td>
               </tr>
-            ))}
+            )
+          })}
+        </Tabela>
+      </Cartao>
+
+      {dados!.convites.length > 0 && (
+        <Cartao titulo="Convites pendentes">
+          <Tabela colunas={['E-mail', 'Papel', 'Dojôs', 'Expira em', '']}>
+            {dados!.convites.map((c) => {
+              const ids: string[] = c.dojo_ids?.length ? c.dojo_ids : c.dojo_id ? [c.dojo_id] : []
+              return (
+                <tr key={c.id}>
+                  <Td>{c.email}</Td>
+                  <Td>{PAPEIS[c.papel]}{c.papel === 'professor' && c.acesso_financeiro && <span className="ml-1 text-xs text-emerald-700">+ financeiro</span>}</Td>
+                  <Td><ChipsDojos todos={ids.length === 0} ids={ids} /></Td>
+                  <Td className="text-stone-600">{new Date(c.expira_em).toLocaleDateString('pt-BR')}</Td>
+                  <Td className="whitespace-nowrap text-right">
+                    <Botao tamanho="sm" variante="fantasma" icone={<Copy className="size-3.5" />} onClick={() => { navigator.clipboard.writeText(linkConvite(c.token)); aviso.ok('Link copiado') }}>Copiar link</Botao>
+                    <Botao tamanho="sm" variante="fantasma" onClick={() => cancelarConvite(c)}><Trash2 className="size-4" /></Botao>
+                  </Td>
+                </tr>
+              )
+            })}
           </Tabela>
         </Cartao>
       )}
+
       <div className="rounded-lg bg-stone-100 p-4 text-sm text-stone-600">
-        <b>Professor:</b> vê alunos, muda graduação e foto, lança resultados no ranking. Não vê o financeiro.<br />
-        <b>Financeiro:</b> cobranças, baixas em espécie, caixa e WhatsApp.<br />
-        <b>Administrador:</b> tudo, exceto excluir/transferir a academia.
+        <b>Professor:</b> vê os alunos dos dojôs dele, cuida das graduações, aceita ou recusa matrículas e lança resultados no ranking. Com <b>acesso ao financeiro</b>, também vê e recebe as cobranças desses dojôs.<br />
+        <b>Financeiro:</b> cobranças, baixas em espécie, caixa e WhatsApp dos dojôs escolhidos.<br />
+        <b>Administrador:</b> tudo, exceto excluir ou transferir a academia.
       </div>
+
       <Modal aberto={!!convite} onFechar={() => setConvite(null)} titulo="Convidar para a equipe"
-        rodape={<><Botao variante="secundario" onClick={() => setConvite(null)}>Cancelar</Botao><Botao onClick={convidar}>Criar convite</Botao></>}>
+        rodape={<><Botao variante="secundario" onClick={() => setConvite(null)}>Cancelar</Botao><Botao carregando={salvando} onClick={convidar}>Criar convite</Botao></>}>
         {convite && (
           <div className="space-y-4">
-            <Campo rotulo="E-mail da pessoa" ajuda="Ela precisa criar a conta com este mesmo e-mail."><Entrada type="email" value={convite.email} onChange={(e) => setConvite({ ...convite, email: e.target.value })} /></Campo>
-            <Campo rotulo="Papel"><Selecao value={convite.papel} onChange={(e) => setConvite({ ...convite, papel: e.target.value })} opcoes={['admin', 'professor', 'financeiro'].map((p) => ({ valor: p, rotulo: PAPEIS[p] }))} /></Campo>
-            <Campo rotulo="Acesso"><Selecao value={convite.dojo_id} vazio="Todos os dojôs" onChange={(e) => setConvite({ ...convite, dojo_id: e.target.value })} opcoes={dojos.map((d) => ({ valor: d.id, rotulo: `Somente ${d.nome}` }))} /></Campo>
+            <Campo rotulo="E-mail da pessoa" ajuda="Ela precisa entrar no sistema com este mesmo e-mail. O convite aparece na tela Início dela.">
+              <Entrada type="email" value={convite.email} onChange={(e) => setConvite({ ...convite, email: e.target.value })} />
+            </Campo>
+            <SeletorAcesso valor={convite} onChange={(a) => setConvite({ ...convite, ...a })} />
           </div>
         )}
+      </Modal>
+
+      <Modal aberto={!!editando} onFechar={() => setEditando(null)} titulo={`Acesso de ${editando?.email ?? ''}`}
+        rodape={<><Botao variante="secundario" onClick={() => setEditando(null)}>Cancelar</Botao><Botao carregando={salvando} onClick={salvarAcesso}>Salvar acesso</Botao></>}>
+        {editando && <SeletorAcesso valor={editando} onChange={(a) => setEditando({ ...editando, ...a })} />}
       </Modal>
     </div>
   )

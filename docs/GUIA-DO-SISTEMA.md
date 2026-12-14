@@ -45,7 +45,8 @@ Imagine um prédio com vários apartamentos:
 No banco, isso vira:
 - toda tabela importante tem a coluna `academy_id`, que diz a qual academia aquele registro pertence;
 - a tabela `academy_members` diz **quem** pertence a **qual** academia e com **qual papel**: `dono`, `admin`, `professor` ou `financeiro`;
-- se o membro tiver `dojo_id` preenchido, ele só enxerga aquele dojô.
+- se o membro tiver `dojo_id` preenchido, ele só enxerga aquele dojô. Um professor com vários dojôs tem uma linha para cada dojô;
+- a coluna `acesso_financeiro` diz se um **professor** também pode ver e receber as cobranças (só dos dojôs dele).
 
 ---
 

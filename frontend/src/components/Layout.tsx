@@ -22,7 +22,7 @@ export default function Layout() {
     { para: '/alunos', rotulo: 'Alunos', icone: <Users className="size-4" />, mostrar: true },
     { para: '/matriculas', rotulo: 'Matrículas', icone: <ClipboardList className="size-4" />, mostrar: pode.ensinar },
     { para: '/financeiro', rotulo: 'Financeiro', icone: <Wallet className="size-4" />, mostrar: pode.financeiro },
-    { para: '/whatsapp', rotulo: 'WhatsApp', icone: <MessageCircle className="size-4" />, mostrar: pode.financeiro },
+    { para: '/whatsapp', rotulo: 'WhatsApp', icone: <MessageCircle className="size-4" />, mostrar: pode.whatsapp },
     { para: '/ranking', rotulo: 'Ranking', icone: <Trophy className="size-4" />, mostrar: true },
     { para: '/dojos', rotulo: 'Dojôs', icone: <MapPin className="size-4" />, mostrar: true },
     { para: '/configuracoes', rotulo: 'Configurações', icone: <Settings className="size-4" />, mostrar: pode.gerir },
@@ -48,7 +48,7 @@ export default function Layout() {
           </select>
           <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-3 size-4 text-brand-300" />
         </label>
-        {academia && <p className="mt-1.5 px-1 text-xs text-brand-300">Você é {PAPEIS[academia.papel].toLowerCase()}</p>}
+        {academia && <p className="mt-1.5 px-1 text-xs text-brand-300">Você é {PAPEIS[academia.papel].toLowerCase()}{academia.papel === 'professor' && academia.acessoFinanceiro && ' · com financeiro'}</p>}
       </div>
 
       <nav className="mt-5 flex-1 space-y-0.5 px-3">

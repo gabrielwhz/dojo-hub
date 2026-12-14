@@ -271,4 +271,53 @@ do $$ begin perform registrar_exame_faixa((select academy_id from alunos limit 1
 exception when others then raise notice '14. data no futuro bloqueada: %', sqlerrm; end $$;
 reset role;
 
+-- ---------- 15. Professor com acesso ao financeiro só do dojô dele
+reset role;
+insert into auth.users values ('ffffffff-0000-0000-0000-000000000006', 'prof.fin@academia.com');
+insert into auth.users values ('99999999-0000-0000-0000-000000000007', 'prof.dois@academia.com');
+-- convite: professor, Dojô Centro, COM financeiro  |  convite 2: professor, Centro + Bairro, SEM financeiro
+insert into academy_invites (academy_id, email, papel, dojo_ids, acesso_financeiro)
+select academy_id, 'prof.fin@academia.com', 'professor', array[id], true from dojos where slug = 'centro';
+insert into academy_invites (academy_id, email, papel, dojo_ids, acesso_financeiro)
+select (select academy_id from dojos where slug='centro'), 'prof.dois@academia.com', 'professor', array_agg(id), false from dojos where slug in ('centro','bairro');
+-- uma cobrança em cada dojô
+insert into cobrancas (academy_id, dojo_id, aluno_id, responsavel_id, tipo, descricao, vencimento, valor, forma_cobranca)
+select a.academy_id, a.dojo_id, a.id, ar.responsavel_id, 'outro', 'Teste ' || d.slug, current_date + 10, 50, 'dinheiro'
+from alunos a join dojos d on d.id = a.dojo_id join aluno_responsaveis ar on ar.aluno_id = a.id
+where a.nome in ('Joãozinho Silva', 'Pedro Souza');
+
+set role authenticated; set request.jwt.claim.sub = 'ffffffff-0000-0000-0000-000000000006';
+select '15. convite visto' t, papel, dojo_nome from meus_convites();
+select aceitar_convite((select token from meus_convites() limit 1)) is not null as aceitou;
+select '15. prof.fin academias' t, papel, acesso_financeiro, (select nome from dojos where id = dojo_id) dojo from minhas_academias();
+select '15. prof.fin vê cobranças' t, d.nome dojo, count(*) from cobrancas c join dojos d on d.id = c.dojo_id group by d.nome;
+select '15. prof.fin recebe no Centro' t, registrar_pagamento((select id from cobrancas where descricao = 'Teste centro'), 'dinheiro') is null ok;
+do $$ begin perform registrar_pagamento((select id from cobrancas where descricao = 'Teste bairro' limit 1)); raise exception 'deveria falhar';
+exception when others then raise notice '15. prof.fin não mexe no Bairro: %', sqlerrm; end $$;
+do $$ begin perform gerar_mensalidades((select academy_id from dojos where slug='centro')); raise exception 'deveria falhar';
+exception when others then raise notice '15. prof.fin restrito não gera mensalidades da academia: %', sqlerrm; end $$;
+select '15. painel prof.fin' t, (painel_resumo((select academy_id from dojos where slug='centro')) -> 'financeiro') is not null tem_financeiro;
+do $$ begin insert into lancamentos (academy_id, dojo_id, tipo, categoria, valor) select academy_id, null, 'saida', 'aluguel', 10 from dojos where slug='centro'; raise exception 'deveria falhar';
+exception when insufficient_privilege then raise notice '15. prof.fin não lança despesa geral da academia'; end $$;
+insert into lancamentos (academy_id, dojo_id, tipo, categoria, valor) select academy_id, id, 'saida', 'material', 10 from dojos where slug='centro';
+select '15. prof.fin lança no Centro' t, count(*) from lancamentos where categoria = 'material';
+
+set request.jwt.claim.sub = '99999999-0000-0000-0000-000000000007';
+select '15. convite 2 dojôs' t, dojo_nome from meus_convites();
+select aceitar_convite((select token from meus_convites() limit 1)) is not null as aceitou;
+select '15. prof.dois dojôs' t, count(*) dojos, bool_or(acesso_financeiro) fin from minhas_academias();
+select '15. prof.dois vê cobranças?' t, count(*) from cobrancas;
+select '15. prof.dois vê alunos dos 2 dojôs' t, count(distinct dojo_id) from alunos;
+
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '15. equipe' t, email, papel, todos_dojos, jsonb_array_length(dojos) qtd_dojos, acesso_financeiro from equipe_academia((select academy_id from dojos where slug='centro'));
+select atualizar_acesso_membro((select academy_id from dojos where slug='centro'), '99999999-0000-0000-0000-000000000007', 'professor',
+       array[(select id from dojos where slug='bairro')], true);
+select '15. após editar' t, email, jsonb_array_length(dojos) qtd_dojos, acesso_financeiro from equipe_academia((select academy_id from dojos where slug='centro')) where email = 'prof.dois@academia.com';
+do $$ begin perform atualizar_acesso_membro((select academy_id from dojos where slug='centro'), 'aaaaaaaa-0000-0000-0000-000000000001', 'admin', null, false); raise exception 'x';
+exception when others then raise notice '15. acesso do dono não muda: %', sqlerrm; end $$;
+select remover_membro((select academy_id from dojos where slug='centro'), '99999999-0000-0000-0000-000000000007');
+select '15. após remover' t, count(*) from equipe_academia((select academy_id from dojos where slug='centro')) where email = 'prof.dois@academia.com';
+reset role;
+
 select 'FIM' t, 'todos os testes passaram' resultado;
