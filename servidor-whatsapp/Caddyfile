@@ -1,0 +1,5 @@
+# O Caddy pega o certificado HTTPS (Let's Encrypt) sozinho e renova automaticamente.
+{$DOMINIO} {
+	encode gzip
+	reverse_proxy evolution:8080
+}

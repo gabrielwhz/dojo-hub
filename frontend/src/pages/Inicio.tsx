@@ -8,12 +8,14 @@ import { ArrowRight, Building2, LogOut, Plus } from 'lucide-react'
 import { useAcademia, useAuth } from '../contexts/Sessao'
 import { PAPEIS } from '../lib/formato'
 import CentralNotificacoes from '../components/CentralNotificacoes'
+import { useNotificacoes } from '../lib/notificacoes'
 import { Botao, Cartao } from '../components/ui'
 
 export default function Inicio() {
   const { sessao, sair } = useAuth()
   const { academias, trocarAcademia } = useAcademia()
   const nav = useNavigate()
+  const { ehAdmin } = useNotificacoes()
   const nome = (sessao?.user.user_metadata?.nome as string | undefined)?.split(' ')[0]
 
   return (
@@ -23,6 +25,7 @@ export default function Inicio() {
           <div className="flex size-8 items-center justify-center rounded-lg bg-brand-600"><div className="size-3.5 rounded-full bg-brand-100" /></div>
           <span className="text-lg font-bold">Dojô</span>
           <span className="ml-auto hidden text-sm text-stone-500 sm:block">{sessao?.user.email}</span>
+          {ehAdmin && <Botao variante="secundario" tamanho="sm" onClick={() => nav('/plataforma')}>Plataforma</Botao>}
           <Botao variante="fantasma" tamanho="sm" icone={<LogOut className="size-4" />} onClick={sair}>Sair</Botao>
         </div>
       </header>

@@ -17,3 +17,7 @@ supabase/.branches/
 Thumbs.db
 .idea/
 *.log
+
+# Servidor de WhatsApp: senhas e backups ficam só no VPS
+servidor-whatsapp/.env
+servidor-whatsapp/backups/

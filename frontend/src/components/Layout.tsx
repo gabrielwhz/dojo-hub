@@ -2,8 +2,7 @@ import { ReactNode, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Users, ClipboardList, Wallet, MessageCircle, Trophy, Settings, MapPin,
-  LogOut, Menu, X, ChevronsUpDown, Plus, Bell,
-} from 'lucide-react'
+  LogOut, Menu, X, ChevronsUpDown, Plus, Bell, ShieldCheck } from 'lucide-react'
 import { useNotificacoes } from '../lib/notificacoes'
 import { useAcademia, useAuth } from '../contexts/Sessao'
 import { PAPEIS } from '../lib/formato'
@@ -14,7 +13,7 @@ export default function Layout() {
   const { academia, academias, trocarAcademia, dojos, dojoId, setDojoId, pode } = useAcademia()
   const { sessao, sair } = useAuth()
   const [menuAberto, setMenuAberto] = useState(false)
-  const { naoLidas } = useNotificacoes()
+  const { naoLidas, ehAdmin } = useNotificacoes()
   const nav = useNavigate()
 
   const itens: Item[] = [
@@ -26,6 +25,7 @@ export default function Layout() {
     { para: '/ranking', rotulo: 'Ranking', icone: <Trophy className="size-4" />, mostrar: true },
     { para: '/dojos', rotulo: 'Dojôs', icone: <MapPin className="size-4" />, mostrar: true },
     { para: '/configuracoes', rotulo: 'Configurações', icone: <Settings className="size-4" />, mostrar: pode.gerir },
+    { para: '/plataforma', rotulo: 'Plataforma', icone: <ShieldCheck className="size-4" />, mostrar: ehAdmin },
   ]
 
   const lateral = (

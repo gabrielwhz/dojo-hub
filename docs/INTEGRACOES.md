@@ -1,5 +1,8 @@
 # Como configurar as integrações para um cliente (academia)
 
+> **Novo (recomendado): integrações gerenciadas pela plataforma.** Você configura uma vez o servidor de WhatsApp (pasta `servidor-whatsapp/`) e a sua conta Asaas com subcontas; cada academia só lê um QR code e preenche os dados de quem recebe, em *Configurações → Integrações*. O passo a passo está no **Guia de integrações da plataforma** (documento entregue junto com esta versão) e a tela **Plataforma** confere se está tudo certo. O que vem abaixo vale para academias que preferem usar **contas próprias** (*Integrações → Opções avançadas*).
+
+
 Este guia é para você, que vai implantar o sistema para academias clientes.
 
 ## Primeiro: o que é feito UMA vez e o que é feito POR CLIENTE

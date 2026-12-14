@@ -37,6 +37,7 @@ export class Asaas {
   async criarCobranca(p: {
     cliente: string; valor: number; vencimento: string; descricao: string; referencia: string;
     multaPct: number; jurosMesPct: number; tipo: "BOLETO" | "PIX";
+    split?: { walletId: string; fixedValue: number }[] | null;
   }) {
     const pay = await this.req("POST", "/payments", {
       customer: p.cliente,
@@ -47,6 +48,7 @@ export class Asaas {
       externalReference: p.referencia,
       fine: { value: p.multaPct },
       interest: { value: p.jurosMesPct },
+      ...(p.split?.length ? { split: p.split } : {}),
     });
     let linha: string | null = null;
     let pix: string | null = null;

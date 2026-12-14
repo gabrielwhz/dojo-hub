@@ -14,8 +14,13 @@ Deno.serve(async (req) => {
   let enviadas = 0, falhas = 0;
   for (const m of lote ?? []) {
     try {
-      const integ = await integracao(db, m.academy_id, "whatsapp");
+      let integ = await integracao(db, m.academy_id, "whatsapp");
       if (!integ) throw new Error("Academia sem WhatsApp configurado");
+      // WhatsApp conectado por QR code: usa o servidor da plataforma
+      if (integ.config?.gerenciado) {
+        if (integ.config.status !== "conectado") throw new Error("WhatsApp da academia desconectado: conecte de novo em Configurações → Integrações");
+        integ = { provedor: "evolution", config: { base_url: Deno.env.get("EVOLUTION_URL"), instance: integ.config.instance }, segredo: Deno.env.get("EVOLUTION_API_KEY") ?? null };
+      }
       const idProvedor = await enviarWhatsApp(integ, m);
       await db.rpc("marcar_mensagem", { p_id: m.id, p_ok: true, p_provider_id: idProvedor });
       enviadas++;

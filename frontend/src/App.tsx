@@ -16,6 +16,7 @@ import RankingPublico from './pages/publico/RankingPublico'
 import SelfieCelular from './pages/publico/SelfieCelular'
 import NovaSenha from './pages/NovaSenha'
 import Inicio from './pages/Inicio'
+import Plataforma from './pages/Plataforma'
 import Notificacoes from './pages/Notificacoes'
 import Configuracoes from './pages/config/Configuracoes'
 import FichaMatricula from './pages/publico/FichaMatricula'
@@ -66,6 +67,7 @@ export default function App() {
       <Route path="/convite/:token" element={<SoLogado><AceitarConvite /></SoLogado>} />
       <Route path="/nova-academia" element={<SoLogado><CriarAcademia /></SoLogado>} />
       <Route path="/inicio" element={<SoLogado><Inicio /></SoLogado>} />
+      <Route path="/plataforma" element={<SoLogado><Plataforma /></SoLogado>} />
 
       {/* Painel da academia */}
       <Route element={<Protegido />}>

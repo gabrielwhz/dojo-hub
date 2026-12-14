@@ -1,3 +1,4 @@
+import { CartaoPagamentos, CartaoWhatsApp, useStatusIntegracoes } from '../../components/IntegracoesGerenciadas'
 import AjudaPagina from '../../components/Ajuda'
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -461,8 +462,10 @@ function Integracoes() {
   const aviso = useAviso()
   const { dados, recarregar, carregando } = useCarregar(async () => {
     const r = checar(await supabase.from('integracoes').select('*').eq('academy_id', academia!.id)) as any[]
-    return Object.fromEntries(r.map((i) => [i.tipo, i]))
+    // As integrações feitas pelo QR code / conta de recebimento aparecem nos cartões de cima
+    return Object.fromEntries(r.filter((i) => !i.config?.gerenciado).map((i) => [i.tipo, i]))
   }, [academia?.id])
+  const gerenciadas = useStatusIntegracoes()
   if (carregando) return <Carregando />
 
   const copiar = (t: string) => { navigator.clipboard.writeText(t); aviso.ok('Copiado') }
@@ -472,11 +475,26 @@ function Integracoes() {
 
   return (
     <>
-      <div className="mb-5 rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-600">
-        <b className="text-stone-800">Como funciona:</b> cada academia usa as <b>próprias contas</b> nos serviços abaixo. O dinheiro dos boletos cai na conta
-        Asaas da academia, e o WhatsApp sai do número dela. Siga os passos de cada cartão, cole as chaves e clique em <b>Salvar</b>.
-        As chaves ficam criptografadas e ninguém consegue lê-las de volta pelo sistema.
+      <div className="mb-5 rounded-xl border border-brand-100 bg-brand-50/60 p-4 text-sm text-stone-700">
+        <b className="text-stone-900">Tudo pronto em poucos minutos:</b> conecte o WhatsApp lendo um QR code e ative os recebimentos preenchendo os
+        dados de quem recebe. Não precisa criar contas nem copiar chaves.
       </div>
+      {gerenciadas.carregando && !gerenciadas.dados ? <Carregando /> : (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <CartaoWhatsApp st={gerenciadas.dados?.whatsapp ?? null} onMudou={() => { gerenciadas.recarregar(); recarregar() }} />
+          <CartaoPagamentos st={gerenciadas.dados?.pagamento ?? null} onMudou={() => { gerenciadas.recarregar(); recarregar() }} />
+        </div>
+      )}
+
+      <details className="group mt-8 rounded-xl border border-stone-200 bg-white">
+        <summary className="cursor-pointer list-none px-5 py-4 text-sm font-medium text-stone-700">
+          <span className="mr-2 inline-block transition group-open:rotate-90">▸</span>
+          Opções avançadas: usar contas próprias (API oficial da Meta, Asaas próprio, Z-API)
+        </summary>
+        <div className="border-t border-stone-100 p-5">
+          <p className="mb-5 text-sm text-stone-600">
+            Só para quem já tem contas próprias nesses serviços. Se a academia conectar pelo QR code ou ativar os recebimentos acima, aquela opção passa a valer no lugar destas.
+          </p>
       <div className="grid gap-6 lg:grid-cols-2">
         <CartaoIntegracao titulo="Boleto e PIX — Asaas" tipo="pagamento" atual={dados!.pagamento} onSalvo={recarregar}
           campos={[{ k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' }]}
@@ -522,6 +540,8 @@ function Integracoes() {
           extra={(_, prov) => prov === 'meta' ? <p className="rounded-lg bg-brand-50 p-3 text-xs text-stone-700">Pela API oficial, só templates aprovados podem iniciar conversa. Depois de salvar, vá em <b>WhatsApp</b> e clique em <b>Criar templates na Meta</b>.</p> : null}
           novoConfig={() => ({})} />
       </div>
+        </div>
+      </details>
     </>
   )
 }

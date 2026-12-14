@@ -6,6 +6,7 @@
 // "cobranca_gerada" para o WhatsApp do responsável.
 import { adminClient, integracao, json, mesmoToken } from "../_shared/comum.ts";
 import { Asaas } from "../_shared/asaas.ts";
+import { splitPlataforma } from "../_shared/plataforma.ts";
 
 Deno.serve(async (req) => {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
@@ -27,10 +28,12 @@ Deno.serve(async (req) => {
   if (error) return json({ erro: error.message }, 500);
 
   const hoje = new Date().toISOString().slice(0, 10);
+  const split = await splitPlataforma(db).catch(() => null); // sua taxa por cobrança (só nas subcontas)
   for (const c of (pendentes ?? []) as any[]) {
     try {
       const integ = await integracao(db, c.academy_id, "pagamento");
       if (!integ || integ.provedor !== "asaas" || !integ.segredo) continue; // academia sem gateway: só controle manual
+      if (integ.config.gerenciado && integ.config.status !== "aprovada") continue; // subconta ainda em análise
       const asaas = new Asaas(integ.segredo, !!integ.config.sandbox);
       const r: any = c.responsaveis;
 
@@ -49,6 +52,7 @@ Deno.serve(async (req) => {
         multaPct: Number((c as any).academies.multa_percentual),
         jurosMesPct: Number((c as any).academies.juros_mes_percentual),
         tipo: c.forma_cobranca === "pix" ? "PIX" : "BOLETO",
+        split: integ.config.gerenciado ? split : null,
       });
 
       await db.from("cobrancas").update({

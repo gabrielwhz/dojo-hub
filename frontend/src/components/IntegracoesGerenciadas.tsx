@@ -1,0 +1,423 @@
+// =============================================================================
+// Integrações "sem complicação":
+//  • WhatsApp: a academia lê um QR code e as mensagens saem do número dela.
+//  • Receber pagamentos: a academia preenche os dados, envia os documentos pelo
+//    link do Asaas e informa para onde o dinheiro vai. O resto é automático.
+// As chaves ficam no servidor (edge function "integracoes-academia").
+// =============================================================================
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRightLeft, CheckCircle2, ExternalLink, FileCheck2, Landmark, MessageCircle, QrCode, RefreshCw, Send, Smartphone, Unplug, Wallet } from 'lucide-react'
+import { supabase, checar } from '../lib/supabase'
+import { useCarregar } from '../lib/useCarregar'
+import { useAcademia } from '../contexts/Sessao'
+import { buscarCep, data, reais as moeda } from '../lib/formato'
+import {
+  descreverDestino, Destino, Documento, integracao, ROTULO_DOC, ROTULO_STATUS_PAGAMENTO, StatusIntegracoes, StatusPagamento,
+} from '../lib/integracoes'
+import { Botao, Campo, Carregando, Cartao, confirmar, Entrada, Etiqueta, Modal, Selecao, useAviso } from './ui'
+
+export function useStatusIntegracoes() {
+  const { academia } = useAcademia()
+  return useCarregar(async () =>
+    (checar(await supabase.rpc('status_integracoes', { p_academy: academia!.id })) ?? { whatsapp: null, pagamento: null }) as StatusIntegracoes,
+  [academia?.id])
+}
+
+// ============================================================================= WhatsApp
+export function CartaoWhatsApp({ st, onMudou }: { st: StatusIntegracoes['whatsapp']; onMudou: () => void }) {
+  const { academia } = useAcademia()
+  const aviso = useAviso()
+  const [qrAberto, setQrAberto] = useState(false)
+  const [testeTel, setTesteTel] = useState('')
+  const [ocupado, setOcupado] = useState('')
+  const gerenciado = st?.gerenciado
+  const conectado = gerenciado && st?.status === 'conectado'
+  const usaContaPropria = st && !st.gerenciado
+
+  async function desconectar() {
+    if (!confirmar('Desconectar o WhatsApp? As mensagens automáticas param até você conectar de novo.')) return
+    setOcupado('desc')
+    try { await integracao('wa_desconectar', { academia: academia!.id }); aviso.ok('WhatsApp desconectado'); onMudou() }
+    catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
+  }
+  async function testar() {
+    setOcupado('teste')
+    try { await integracao('wa_testar', { academia: academia!.id, telefone: testeTel }); aviso.ok('Mensagem de teste enviada! Confira no celular.') }
+    catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
+  }
+  async function atualizar() {
+    setOcupado('st')
+    try { await integracao('wa_status', { academia: academia!.id }); onMudou() } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
+  }
+
+  return (
+    <Cartao titulo={<span className="flex items-center gap-2"><MessageCircle className="size-4 text-emerald-600" /> WhatsApp</span>}
+      acao={conectado ? <Etiqueta cor="verde">Conectado</Etiqueta> : usaContaPropria ? <Etiqueta cor="azul">Conta própria</Etiqueta> : st?.status === 'conectando' ? <Etiqueta cor="amarelo">Aguardando leitura</Etiqueta> : <Etiqueta>Desconectado</Etiqueta>}>
+      <div className="space-y-4 p-5">
+        {conectado ? (
+          <>
+            <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-4">
+              <CheckCircle2 className="size-8 shrink-0 text-emerald-600" />
+              <div>
+                <p className="font-semibold text-emerald-900">Mensagens saindo do número {st?.numero ?? 'conectado'}</p>
+                <p className="text-sm text-emerald-800">Lembretes de mensalidade, boletos e avisos de matrícula vão por este WhatsApp.</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <Campo rotulo="Enviar uma mensagem de teste para" className="min-w-48 flex-1">
+                <Entrada placeholder="(19) 99999-9999" value={testeTel} onChange={(e) => setTesteTel(e.target.value)} />
+              </Campo>
+              <Botao variante="secundario" icone={<Send className="size-4" />} carregando={ocupado === 'teste'} onClick={testar}>Testar</Botao>
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-4">
+              <Botao variante="fantasma" tamanho="sm" icone={<RefreshCw className="size-3.5" />} carregando={ocupado === 'st'} onClick={atualizar}>Verificar conexão</Botao>
+              <Botao variante="fantasma" tamanho="sm" icone={<QrCode className="size-3.5" />} onClick={() => setQrAberto(true)}>Trocar de número</Botao>
+              <Botao variante="fantasma" tamanho="sm" icone={<Unplug className="size-3.5" />} carregando={ocupado === 'desc'} onClick={desconectar}>Desconectar</Botao>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-stone-600">
+              Conecte o WhatsApp da academia lendo um QR code, igual ao WhatsApp Web. Não precisa criar conta nem copiar chave nenhuma.
+            </p>
+            {usaContaPropria && (
+              <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-900">
+                Hoje a academia usa uma conta própria ({st?.provedor}) configurada em "Opções avançadas". Ao conectar por QR code, ela passa a ser usada no lugar.
+              </p>
+            )}
+            <Botao className="w-full" icone={<QrCode className="size-4" />} onClick={() => setQrAberto(true)}>Conectar WhatsApp</Botao>
+            <ul className="space-y-1 text-xs text-stone-500">
+              <li>• Use de preferência um número <b>comercial</b> da academia, não o pessoal.</li>
+              <li>• O celular pode ficar desligado depois: a conexão fica no nosso servidor.</li>
+              <li>• O sistema manda só lembretes para os próprios alunos, com intervalo entre as mensagens. Mensagens em massa para desconhecidos podem bloquear o número.</li>
+            </ul>
+          </>
+        )}
+      </div>
+      {qrAberto && <ModalQr onFechar={() => setQrAberto(false)} onConectado={() => { setQrAberto(false); onMudou(); aviso.ok('WhatsApp conectado!') }} />}
+    </Cartao>
+  )
+}
+
+/** QR code que se renova sozinho; fecha quando o celular conecta. */
+function ModalQr({ onFechar, onConectado }: { onFechar: () => void; onConectado: () => void }) {
+  const { academia } = useAcademia()
+  const [qr, setQr] = useState<string | null>(null)
+  const [erro, setErro] = useState('')
+  const [segundos, setSegundos] = useState(40)
+  const vivo = useRef(true)
+
+  async function novoQr() {
+    setErro('')
+    try {
+      const r = await integracao<{ status: string; qr?: string | null }>('wa_conectar', { academia: academia!.id })
+      if (r.status === 'conectado') return onConectado()
+      setQr(r.qr ?? null); setSegundos(40)
+    } catch (e) { setErro((e as Error).message) }
+  }
+
+  useEffect(() => {
+    vivo.current = true
+    novoQr()
+    const conferir = setInterval(async () => {
+      try {
+        const r = await integracao<{ status: string }>('wa_status', { academia: academia!.id })
+        if (vivo.current && r.status === 'conectado') onConectado()
+      } catch { /* tenta de novo no próximo ciclo */ }
+    }, 3000)
+    return () => { vivo.current = false; clearInterval(conferir) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // O QR do WhatsApp vence em ~1 minuto: troca a cada 40 s
+  useEffect(() => {
+    const t = setInterval(() => setSegundos((s) => {
+      if (s <= 1) { novoQr(); return 40 }
+      return s - 1
+    }), 1000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const imagem = qr ? (qr.startsWith('data:') ? qr : `data:image/png;base64,${qr}`) : null
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Conectar o WhatsApp da academia" largura="max-w-2xl">
+      <div className="grid gap-6 md:grid-cols-[1fr_auto]">
+        <ol className="space-y-3 text-sm text-stone-700">
+          {[
+            <>Abra o <b>WhatsApp</b> no celular da academia.</>,
+            <>Toque em <b>⋮ Mais opções</b> (Android) ou <b>Configurações</b> (iPhone).</>,
+            <>Toque em <b>Aparelhos conectados</b> e depois em <b>Conectar aparelho</b>.</>,
+            <>Aponte a câmera para o QR code ao lado.</>,
+          ].map((p, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
+              <span className="pt-0.5">{p}</span>
+            </li>
+          ))}
+          <li className="rounded-lg bg-stone-50 p-3 text-xs text-stone-500">Esta janela fecha sozinha quando o celular conectar.</li>
+        </ol>
+        <div className="flex flex-col items-center">
+          <div className="flex size-64 items-center justify-center rounded-xl border border-stone-200 bg-white p-2">
+            {erro ? <p className="p-4 text-center text-sm text-red-700">{erro}</p>
+              : imagem ? <img src={imagem} alt="QR code para conectar o WhatsApp" className="size-full" />
+              : <Carregando texto="Gerando QR code…" />}
+          </div>
+          <p className="mt-2 flex items-center gap-1 text-xs text-stone-500"><Smartphone className="size-3.5" /> Novo código em {segundos}s</p>
+          {erro && <Botao className="mt-2" tamanho="sm" variante="secundario" onClick={novoQr}>Tentar de novo</Botao>}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+// ============================================================================= Receber pagamentos
+export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagamento']; onMudou: () => void }) {
+  const { academia } = useAcademia()
+  const papel = academia?.papel
+  const aviso = useAviso()
+  const [cadastro, setCadastro] = useState(false)
+  const [destinoAberto, setDestinoAberto] = useState(false)
+  const [ocupado, setOcupado] = useState('')
+  const status: StatusPagamento = st?.gerenciado ? st.status : 'nao_iniciado'
+  const usaContaPropria = st && !st.gerenciado
+  const ehDono = papel === 'dono'
+
+  const { dados: extra, recarregar: recarregarExtra } = useCarregar(async () => {
+    if (status !== 'aprovada') return null
+    const [s, reps] = await Promise.all([
+      integracao<{ saldo: number | null }>('pg_saldo', { academia: academia!.id }).catch(() => ({ saldo: null })),
+      supabase.from('repasses').select('*').eq('academy_id', academia!.id).order('created_at', { ascending: false }).limit(5),
+    ])
+    return { saldo: s.saldo, repasses: (reps.data ?? []) as any[] }
+  }, [academia?.id, status])
+
+  async function atualizar() {
+    setOcupado('st')
+    try { await integracao('pg_status', { academia: academia!.id }); onMudou() } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
+  }
+  async function repassar() {
+    if (!confirmar('Transferir agora todo o saldo disponível para a conta da academia?')) return
+    setOcupado('rep')
+    try {
+      const r = await integracao<{ repassado?: number; pulado?: string; erro?: string }>('pg_repassar', { academia: academia!.id })
+      if (r.repassado) aviso.ok(`Transferência de ${moeda(r.repassado)} solicitada. Cai na conta em instantes (Pix) ou no próximo dia útil (TED).`)
+      else aviso.erro(r.pulado ?? r.erro ?? 'Não foi possível transferir agora')
+      recarregarExtra()
+    } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
+  }
+
+  const cor = { nao_iniciado: 'cinza', documentos_pendentes: 'amarelo', em_analise: 'azul', aprovada: 'verde', rejeitada: 'vermelho' } as const
+  return (
+    <Cartao titulo={<span className="flex items-center gap-2"><Wallet className="size-4 text-brand-600" /> Receber pagamentos (boleto e Pix)</span>}
+      acao={usaContaPropria ? <Etiqueta cor="azul">Conta própria</Etiqueta> : <Etiqueta cor={cor[status]}>{ROTULO_STATUS_PAGAMENTO[status]}</Etiqueta>}>
+      <div className="space-y-4 p-5">
+        {status === 'nao_iniciado' && (
+          <>
+            <p className="text-sm text-stone-600">
+              Ative para o sistema gerar <b>boletos e Pix</b> das mensalidades, dar <b>baixa sozinho</b> quando o aluno paga e
+              <b> transferir o dinheiro</b> para a conta da academia. Leva uns 5 minutos.
+            </p>
+            <ol className="space-y-1.5 text-xs text-stone-600">
+              <li><b>1.</b> Preencha os dados de quem recebe (CPF ou CNPJ da academia).</li>
+              <li><b>2.</b> Envie foto do documento e uma selfie, pelo celular. É exigência do Banco Central.</li>
+              <li><b>3.</b> Informe a chave Pix ou conta bancária que vai receber o dinheiro.</li>
+            </ol>
+            {usaContaPropria && <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-900">Hoje a academia usa a própria conta Asaas configurada em "Opções avançadas". Ela continua funcionando até você ativar aqui.</p>}
+            <Botao className="w-full" icone={<Landmark className="size-4" />} onClick={() => setCadastro(true)} disabled={!ehDono}>Ativar recebimentos</Botao>
+            {!ehDono && <p className="text-center text-xs text-stone-500">Só o dono da academia pode ativar.</p>}
+            <p className="text-center text-[11px] text-stone-400">Pagamentos processados por Asaas (instituição de pagamento autorizada pelo Banco Central).</p>
+          </>
+        )}
+
+        {(status === 'documentos_pendentes' || status === 'em_analise' || status === 'rejeitada') && (
+          <>
+            <p className="text-sm text-stone-600">
+              {status === 'documentos_pendentes' && <>Falta enviar os documentos. Toque em cada item abaixo, de preferência <b>pelo celular</b>, e siga as instruções.</>}
+              {status === 'em_analise' && <>Documentos enviados! O Asaas está analisando, o que costuma levar de algumas horas a 2 dias úteis. Você não precisa fazer nada agora.</>}
+              {status === 'rejeitada' && <>O cadastro foi recusado na análise. Confira os documentos marcados como recusados e envie de novo, ou fale com o suporte.</>}
+            </p>
+            <ListaDocumentos docs={st?.documentos ?? []} />
+            <Botao variante="secundario" className="w-full" icone={<RefreshCw className="size-4" />} carregando={ocupado === 'st'} onClick={atualizar}>Já enviei, atualizar situação</Botao>
+          </>
+        )}
+
+        {status === 'aprovada' && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl bg-emerald-50 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-emerald-800">Saldo a transferir</p>
+                <p className="mt-1 text-2xl font-bold text-emerald-900">{extra?.saldo == null ? '—' : moeda(extra.saldo)}</p>
+                <p className="text-xs text-emerald-800">Vai para a conta da academia todo dia às 10h.</p>
+              </div>
+              <div className="rounded-xl border border-stone-200 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Recebe em</p>
+                <p className="mt-1 text-sm font-medium text-stone-800">{descreverDestino(st?.destino) ?? <span className="text-amber-700">Não informado</span>}</p>
+                {ehDono && <button className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => setDestinoAberto(true)}>{st?.destino ? 'Alterar' : 'Informar agora'}</button>}
+              </div>
+            </div>
+            {!st?.destino && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Informe a chave Pix ou conta bancária para o dinheiro ser transferido.</p>}
+            <div className="flex flex-wrap gap-2">
+              <Botao variante="secundario" tamanho="sm" icone={<ArrowRightLeft className="size-3.5" />} carregando={ocupado === 'rep'} onClick={repassar} disabled={!st?.destino || !extra?.saldo}>Transferir agora</Botao>
+              <Botao variante="fantasma" tamanho="sm" icone={<RefreshCw className="size-3.5" />} onClick={recarregarExtra}>Atualizar saldo</Botao>
+            </div>
+            {!!extra?.repasses.length && (
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-stone-500">Últimas transferências</p>
+                <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200 text-sm">
+                  {extra.repasses.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+                      <span className="text-stone-500">{data(r.created_at)}</span>
+                      <span className="font-medium">{moeda(r.valor)}</span>
+                      <span className="ml-auto"><Etiqueta cor={r.status === 'concluido' ? 'verde' : r.status === 'falhou' || r.status === 'cancelado' ? 'vermelho' : 'amarelo'}>
+                        {{ solicitado: 'Processando', aprovado: 'Processando', concluido: 'Concluída', falhou: 'Falhou', cancelado: 'Cancelada' }[r.status as string]}</Etiqueta></span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="text-[11px] text-stone-400">Conta em nome de {st?.titular} ({st?.cpf_cnpj}){st?.sandbox ? ' · ambiente de testes' : ''}. Pagamentos processados por Asaas.</p>
+          </>
+        )}
+      </div>
+      {cadastro && <ModalCadastro onFechar={() => setCadastro(false)} onCriado={() => { setCadastro(false); onMudou() }} />}
+      {destinoAberto && <ModalDestino atual={st?.destino ?? null} onFechar={() => setDestinoAberto(false)} onSalvo={() => { setDestinoAberto(false); onMudou() }} />}
+    </Cartao>
+  )
+}
+
+function ListaDocumentos({ docs }: { docs: Documento[] }) {
+  if (!docs.length) return <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-500">A lista de documentos aparece em alguns segundos. Clique em "atualizar situação".</p>
+  return (
+    <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200">
+      {docs.map((d) => {
+        const ok = d.status === 'APPROVED' || d.status === 'AWAITING_APPROVAL'
+        return (
+          <li key={d.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+            <FileCheck2 className={`size-4 shrink-0 ${ok ? 'text-emerald-600' : 'text-stone-400'}`} />
+            <span className="flex-1">{d.titulo}</span>
+            <Etiqueta cor={d.status === 'APPROVED' ? 'verde' : d.status === 'AWAITING_APPROVAL' ? 'azul' : d.status === 'REJECTED' ? 'vermelho' : 'amarelo'}>{ROTULO_DOC[d.status] ?? d.status}</Etiqueta>
+            {d.link && !ok && (
+              <a href={d.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700">
+                Enviar <ExternalLink className="size-3" />
+              </a>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Formulário único com os dados que o Asaas pede para abrir a conta de recebimento. */
+function ModalCadastro({ onFechar, onCriado }: { onFechar: () => void; onCriado: () => void }) {
+  const { academia } = useAcademia()
+  const aviso = useAviso()
+  const [pj, setPj] = useState(true)
+  const [f, setF] = useState<Record<string, string>>({ name: academia?.nome ?? '', companyType: 'MEI' })
+  const [enviando, setEnviando] = useState(false)
+  const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }))
+
+  async function cep(v: string) {
+    set('postalCode', v)
+    const r = await buscarCep(v)
+    if (r) setF((x) => ({ ...x, address: r.logradouro || x.address, province: r.bairro || x.province }))
+  }
+  async function enviar() {
+    setEnviando(true)
+    try {
+      await integracao('pg_criar', { academia: academia!.id, dados: { ...f, incomeValue: Number(String(f.incomeValue ?? '').replace(/\./g, '').replace(',', '.')) } })
+      aviso.ok('Conta criada! Agora envie os documentos pelos links que aparecem no cartão.')
+      onCriado()
+    } catch (e) { aviso.erro(e as Error) } finally { setEnviando(false) }
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Ativar recebimentos" largura="max-w-2xl"
+      rodape={<><Botao variante="secundario" onClick={onFechar}>Cancelar</Botao><Botao carregando={enviando} onClick={enviar}>{enviando ? 'Criando conta… (até 20 s)' : 'Criar conta de recebimento'}</Botao></>}>
+      <div className="space-y-5">
+        <div className="inline-flex rounded-lg bg-stone-100 p-1 text-sm">
+          {[[true, 'Empresa (CNPJ)'], [false, 'Pessoa física (CPF)']].map(([v, r]) => (
+            <button key={String(v)} onClick={() => setPj(v as boolean)} className={`rounded-md px-3 py-1.5 ${pj === v ? 'bg-white font-medium shadow-sm' : 'text-stone-600'}`}>{r as string}</button>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Campo rotulo={pj ? 'Razão social' : 'Nome completo'} className="sm:col-span-2"><Entrada value={f.name ?? ''} onChange={(e) => set('name', e.target.value)} /></Campo>
+          <Campo rotulo={pj ? 'CNPJ' : 'CPF'}><Entrada inputMode="numeric" value={f.cpfCnpj ?? ''} onChange={(e) => set('cpfCnpj', e.target.value)} /></Campo>
+          {pj ? (
+            <Campo rotulo="Tipo de empresa">
+              <Selecao value={f.companyType} onChange={(e) => set('companyType', e.target.value)}
+                opcoes={[{ valor: 'MEI', rotulo: 'MEI' }, { valor: 'LIMITED', rotulo: 'Limitada (LTDA)' }, { valor: 'INDIVIDUAL', rotulo: 'Individual (EI / SLU)' }, { valor: 'ASSOCIATION', rotulo: 'Associação' }]} />
+            </Campo>
+          ) : (
+            <Campo rotulo="Data de nascimento"><Entrada type="date" value={f.birthDate ?? ''} onChange={(e) => set('birthDate', e.target.value)} /></Campo>
+          )}
+          <Campo rotulo="E-mail" ajuda="Não pode ser um e-mail que já tenha conta no Asaas."><Entrada type="email" value={f.email ?? ''} onChange={(e) => set('email', e.target.value)} /></Campo>
+          <Campo rotulo="Celular"><Entrada inputMode="tel" value={f.mobilePhone ?? ''} onChange={(e) => set('mobilePhone', e.target.value)} /></Campo>
+          <Campo rotulo={pj ? 'Faturamento mensal aproximado (R$)' : 'Renda mensal aproximada (R$)'}><Entrada inputMode="decimal" value={f.incomeValue ?? ''} onChange={(e) => set('incomeValue', e.target.value)} /></Campo>
+          <Campo rotulo="CEP"><Entrada inputMode="numeric" value={f.postalCode ?? ''} onChange={(e) => cep(e.target.value)} /></Campo>
+          <Campo rotulo="Endereço" className="sm:col-span-2"><Entrada value={f.address ?? ''} onChange={(e) => set('address', e.target.value)} /></Campo>
+          <Campo rotulo="Número"><Entrada value={f.addressNumber ?? ''} onChange={(e) => set('addressNumber', e.target.value)} /></Campo>
+          <Campo rotulo="Complemento"><Entrada value={f.complement ?? ''} onChange={(e) => set('complement', e.target.value)} /></Campo>
+          <Campo rotulo="Bairro" className="sm:col-span-2"><Entrada value={f.province ?? ''} onChange={(e) => set('province', e.target.value)} /></Campo>
+        </div>
+        <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-600">
+          Com estes dados abrimos a conta de recebimento da academia no Asaas, instituição de pagamento autorizada pelo Banco Central.
+          No próximo passo você envia foto do documento e uma selfie. O dinheiro das mensalidades é transferido para a conta da academia.
+        </p>
+      </div>
+    </Modal>
+  )
+}
+
+function ModalDestino({ atual, onFechar, onSalvo }: { atual: Destino | null; onFechar: () => void; onSalvo: () => void }) {
+  const { academia } = useAcademia()
+  const aviso = useAviso()
+  const [tipo, setTipo] = useState<'pix' | 'banco'>(atual?.tipo ?? 'pix')
+  const [f, setF] = useState<Record<string, string>>(atual ? (atual as any) : { chave_tipo: 'CNPJ', tipo_conta: 'CONTA_CORRENTE' })
+  const [salvando, setSalvando] = useState(false)
+  const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }))
+
+  async function salvar() {
+    setSalvando(true)
+    try { await integracao('pg_destino', { academia: academia!.id, destino: { ...f, tipo } }); aviso.ok('Conta de destino salva'); onSalvo() }
+    catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
+  }
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Para onde vai o dinheiro"
+      rodape={<><Botao variante="secundario" onClick={onFechar}>Cancelar</Botao><Botao carregando={salvando} onClick={salvar}>Salvar</Botao></>}>
+      <div className="space-y-4">
+        <div className="inline-flex rounded-lg bg-stone-100 p-1 text-sm">
+          {(['pix', 'banco'] as const).map((t) => (
+            <button key={t} onClick={() => setTipo(t)} className={`rounded-md px-3 py-1.5 ${tipo === t ? 'bg-white font-medium shadow-sm' : 'text-stone-600'}`}>{t === 'pix' ? 'Chave Pix' : 'Conta bancária'}</button>
+          ))}
+        </div>
+        {tipo === 'pix' ? (
+          <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+            <Campo rotulo="Tipo da chave">
+              <Selecao value={f.chave_tipo} onChange={(e) => set('chave_tipo', e.target.value)}
+                opcoes={[{ valor: 'CNPJ', rotulo: 'CNPJ' }, { valor: 'CPF', rotulo: 'CPF' }, { valor: 'EMAIL', rotulo: 'E-mail' }, { valor: 'PHONE', rotulo: 'Celular' }, { valor: 'EVP', rotulo: 'Aleatória' }]} />
+            </Campo>
+            <Campo rotulo="Chave Pix"><Entrada value={f.chave ?? ''} onChange={(e) => set('chave', e.target.value)} /></Campo>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Campo rotulo="Código do banco" ajuda="Ex.: 001, 237, 341, 260"><Entrada inputMode="numeric" value={f.banco_codigo ?? ''} onChange={(e) => set('banco_codigo', e.target.value)} /></Campo>
+            <Campo rotulo="Agência"><Entrada inputMode="numeric" value={f.agencia ?? ''} onChange={(e) => set('agencia', e.target.value)} /></Campo>
+            <Campo rotulo="Conta e dígito">
+              <div className="flex gap-1"><Entrada inputMode="numeric" value={f.conta ?? ''} onChange={(e) => set('conta', e.target.value)} /><Entrada className="w-14" value={f.digito ?? ''} onChange={(e) => set('digito', e.target.value)} /></div>
+            </Campo>
+            <Campo rotulo="Titular" className="sm:col-span-2"><Entrada value={f.titular ?? ''} onChange={(e) => set('titular', e.target.value)} /></Campo>
+            <Campo rotulo="CPF/CNPJ do titular"><Entrada inputMode="numeric" value={f.cpf_cnpj ?? ''} onChange={(e) => set('cpf_cnpj', e.target.value)} /></Campo>
+            <Campo rotulo="Tipo de conta" className="sm:col-span-3">
+              <Selecao value={f.tipo_conta} onChange={(e) => set('tipo_conta', e.target.value)} opcoes={[{ valor: 'CONTA_CORRENTE', rotulo: 'Conta corrente' }, { valor: 'CONTA_POUPANCA', rotulo: 'Poupança' }]} />
+            </Campo>
+          </div>
+        )}
+        <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-600">
+          Por segurança, a conta precisa ser do <b>mesmo titular</b> (mesmo CPF/CNPJ) da conta de recebimento. Só o dono da academia pode alterar este dado.
+        </p>
+      </div>
+    </Modal>
+  )
+}

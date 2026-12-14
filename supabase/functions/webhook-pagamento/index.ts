@@ -1,4 +1,7 @@
 // Webhook do Asaas: dá baixa automática quando o boleto/PIX é pago.
+// Nas academias com conta de recebimento criada pelo sistema (subconta), este
+// webhook é configurado sozinho e também recebe a aprovação da conta e o
+// resultado dos repasses.
 //
 // Configuração no painel do Asaas (Integrações → Webhooks), por academia:
 //   URL:   https://SEU-PROJETO.supabase.co/functions/v1/webhook-pagamento?academia=<academy_id>
@@ -7,6 +10,7 @@
 // Deploy com:  supabase functions deploy webhook-pagamento --no-verify-jwt
 import { adminClient, integracao, json, mesmoToken } from "../_shared/comum.ts";
 import { formaPorBillingType } from "../_shared/asaas.ts";
+import { sincronizarSubconta } from "../_shared/plataforma.ts";
 
 Deno.serve(async (req) => {
   const academia = new URL(req.url).searchParams.get("academia");
@@ -19,6 +23,24 @@ Deno.serve(async (req) => {
   }
 
   const evento = await req.json();
+
+  // Subconta gerenciada: aprovação da conta e documentos
+  if (String(evento.event ?? "").startsWith("ACCOUNT_STATUS_")) {
+    await sincronizarSubconta(db, academia).catch(() => null);
+    return json({ ok: true });
+  }
+  // Subconta gerenciada: resultado do repasse para a conta da academia
+  if (String(evento.event ?? "").startsWith("TRANSFER_") && evento.transfer?.id) {
+    const mapa: Record<string, string> = { TRANSFER_DONE: "concluido", TRANSFER_FAILED: "falhou", TRANSFER_CANCELLED: "cancelado", TRANSFER_BLOCKED: "falhou" };
+    const status = mapa[evento.event];
+    if (status) {
+      await db.from("repasses").update({
+        status, erro: evento.transfer.failReason ?? null, updated_at: new Date().toISOString(),
+      }).eq("asaas_transfer_id", evento.transfer.id).eq("academy_id", academia);
+    }
+    return json({ ok: true });
+  }
+
   const p = evento.payment;
   if (!p?.id) return json({ ok: true, ignorado: "sem pagamento" });
 

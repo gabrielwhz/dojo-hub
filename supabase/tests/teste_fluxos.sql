@@ -380,4 +380,41 @@ do $$ begin perform ranking_salvar_resultados((select comp from t16), 'kata_indi
 exception when others then raise notice '16. permissão retirada → prof.fin NÃO lança mais: %', sqlerrm; end $$;
 reset role;
 
+-- ---------- 17. Integrações gerenciadas (WhatsApp por QR e subconta Asaas)
+create temp table t17 as select (select academy_id from dojos where slug = 'centro') acad;
+grant select on t17 to authenticated;
+-- Edge function (service_role) grava a subconta e depois só o destino: os dados se mesclam
+select gravar_integracao_sistema((select acad from t17), 'pagamento', 'asaas',
+  '{"gerenciado": true, "status": "documentos_pendentes", "titular": "Academia Teste", "cpf_cnpj_mascarado": "**.345.678/****-**", "webhook_token": "tok"}', 'chave_subconta_123');
+select gravar_integracao_sistema((select acad from t17), 'pagamento', 'asaas', '{"destino": {"tipo": "pix", "chave": "fin@dojo.com", "chave_tipo": "EMAIL"}}');
+select gravar_integracao_sistema((select acad from t17), 'whatsapp', 'evolution', '{"gerenciado": true, "status": "conectado", "numero": "+5519999998888"}');
+select '17. segredo continua no cofre' t, segredo = 'chave_subconta_123' ok, config ->> 'titular' titular, config -> 'destino' ->> 'chave' destino
+  from obter_integracao((select acad from t17), 'pagamento');
+insert into repasses (academy_id, valor, destino) select acad, 150.00, '{"tipo":"pix"}' from t17;
+delete from admins_plataforma where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';  -- vira só dono
+
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '17. status para o dono' t, status_integracoes((select acad from t17)) -> 'pagamento' ->> 'status' pagamento,
+       status_integracoes((select acad from t17)) -> 'whatsapp' ->> 'numero' whatsapp,
+       status_integracoes((select acad from t17)) -> 'pagamento' ? 'webhook_token' vaza_token;
+select '17. dono vê os repasses' t, count(*) from repasses;
+select '17. dono NÃO é admin: visão geral vazia' t, count(*) from plataforma_visao_geral();
+select '17. dono NÃO lê config da plataforma' t, count(*) from plataforma_config;
+do $$ begin perform gravar_integracao_sistema((select acad from t17), 'pagamento', 'asaas', '{}'); raise exception 'deveria falhar';
+exception when insufficient_privilege then raise notice '17. usuário comum NÃO chama gravar_integracao_sistema'; end $$;
+
+set request.jwt.claim.sub = 'ffffffff-0000-0000-0000-000000000006';
+select '17. professor NÃO vê repasses' t, count(*) from repasses;
+select '17. status p/ professor (membro)' t, status_integracoes((select acad from t17)) -> 'whatsapp' ->> 'status' whatsapp;
+reset role;
+
+insert into admins_plataforma (user_id) values ('aaaaaaaa-0000-0000-0000-000000000001') on conflict do nothing;
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '17. admin: visão geral' t, nome, whatsapp_status, whatsapp_numero, pagamento_status, pagamento_gerenciado
+  from plataforma_visao_geral() where academy_id = (select acad from t17);
+update plataforma_config set split_valor = 1.50, split_wallet_id = 'wallet-plataforma';
+select '17. admin edita a taxa' t, split_valor, split_wallet_id from plataforma_config;
+reset role;
+delete from admins_plataforma where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
 select 'FIM' t, 'todos os testes passaram' resultado;
