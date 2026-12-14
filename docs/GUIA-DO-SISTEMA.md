@@ -133,7 +133,7 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
 ### Ranking
 - **Pontuação:** tipos de competição e os pontos de inscrição, ouro, prata e bronze.
 - **Competições** e **Lançar resultados:** primeiro os inscritos, depois as colocações por modalidade.
-- **Ranking geral / Professores:** calculados pelas funções `ranking_geral()` e `ranking_professores()`.
+- **Ranking (academia inteira ou por dojô):** calculado pela função `ranking_geral()`. No modo academia aparece também o placar dos dojôs.
 - **Ranking público:** link aberto que mostra só o primeiro e o segundo nome.
 
 ### Configurações

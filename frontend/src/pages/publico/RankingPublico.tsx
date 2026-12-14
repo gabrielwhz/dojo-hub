@@ -4,7 +4,7 @@ import { Trophy } from 'lucide-react'
 import { checar, supabase, urlPublicaLogo } from '../../lib/supabase'
 import { useCarregar } from '../../lib/useCarregar'
 import ListaRanking, { LinhaRanking } from '../../components/ListaRanking'
-import { FiltrosRanking } from '../ranking/RankingGeral'
+import { EscolhaVisao, FiltrosRanking, PlacarDojos } from '../ranking/RankingGeral'
 import { Carregando, Erro } from '../../components/ui'
 
 /** Página PÚBLICA (sem login): #/ranking/<slug-da-academia>. Só nomes abreviados. */
@@ -52,9 +52,13 @@ export default function RankingPublico() {
         </div>
       </header>
       <main className="mx-auto max-w-4xl px-5 py-6">
-        <FiltrosRanking f={f} setF={setF} busca={busca} setBusca={setBusca} dojos={acad.dojos} />
+        <EscolhaVisao dojos={acad.dojos} dojo={f.dojo ?? ''} setDojo={(d) => setF({ ...f, dojo: d })} />
+        <FiltrosRanking f={f} setF={(n) => setF({ ...n, dojo: f.dojo ?? '' })} busca={busca} setBusca={setBusca} />
         {carregando ? <Carregando texto="Carregando ranking…" /> : erro ? <Erro msg={erro} /> : (
-          <ListaRanking linhas={lista} vazio="Nenhum atleta pontuou com esses filtros." />
+          <>
+            {!f.dojo && !busca && <PlacarDojos linhas={dados ?? []} onEscolher={(nome) => setF({ ...f, dojo: acad.dojos.find((d: any) => d.nome === nome)?.id ?? '' })} />}
+            <ListaRanking linhas={lista} vazio="Nenhum atleta pontuou com esses filtros." />
+          </>
         )}
         <p className="mt-8 text-center text-xs text-stone-400">Pontuação acumulada por inscrições e colocações em competições oficiais.</p>
       </main>

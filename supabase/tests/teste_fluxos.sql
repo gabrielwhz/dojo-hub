@@ -155,7 +155,7 @@ select ranking_salvar_resultados((select id from ranking_competicoes where nome=
 select '9. ranking geral' t, posicao, nome, idade, categoria, graduacao_nome, pontos, competicoes, ouros, bronzes from ranking_geral((select v from ctx where k='acad_a'));
 select '9. só kata' t, pontos from ranking_geral((select v from ctx where k='acad_a'), p_modalidade => 'kata_individual');
 select '9. categoria errada' t, count(*) from ranking_geral((select v from ctx where k='acad_a'), p_categoria => 'senior_a');
-select '9. professores' t, nome, alunos, pontos from ranking_professores((select v from ctx where k='acad_a'));
+select '9. ranking do dojô 2' t, posicao, nome, pontos from ranking_geral((select v from ctx where k='acad_a'), p_dojo => (select v from ctx where k='dojo2'));
 -- desmarcar colocação remove o resultado
 select ranking_salvar_resultados((select id from ranking_competicoes where nome='Paulista'), 'kumite_individual',
   jsonb_build_array(jsonb_build_object('aluno_id', (select id from alunos), 'colocacao', '')));
@@ -318,6 +318,66 @@ do $$ begin perform atualizar_acesso_membro((select academy_id from dojos where 
 exception when others then raise notice '15. acesso do dono não muda: %', sqlerrm; end $$;
 select remover_membro((select academy_id from dojos where slug='centro'), '99999999-0000-0000-0000-000000000007');
 select '15. após remover' t, count(*) from equipe_academia((select academy_id from dojos where slug='centro')) where email = 'prof.dois@academia.com';
+reset role;
+
+-- ---------- 16. Permissão de lançar pontos no ranking (por professor e por dojô)
+insert into auth.users values ('eeeeeeee-0000-0000-0000-000000000008', 'prof.semrank@academia.com');
+insert into academy_invites (academy_id, email, papel, dojo_ids, lanca_ranking)
+select academy_id, 'prof.semrank@academia.com', 'professor', array[id], false from dojos where slug = 'centro';
+insert into ranking_competicoes (academy_id, nome, data, local, tipo_id)
+select d.academy_id, 'Copa Dojôs', current_date, 'Ginásio', (select id from ranking_tipos_competicao t where t.academy_id = d.academy_id limit 1)
+from dojos d where d.slug = 'centro';
+create temp table t16 as select
+  (select id from ranking_competicoes where nome = 'Copa Dojôs') comp,
+  (select a.id from alunos a join dojos d on d.id = a.dojo_id where d.slug = 'centro' limit 1) al_centro,
+  (select a.id from alunos a join dojos d on d.id = a.dojo_id where d.slug = 'bairro' limit 1) al_bairro,
+  (select academy_id from dojos where slug = 'centro') acad,
+  (select id from dojos where slug = 'bairro') dojo_bairro;
+grant select on t16 to authenticated;
+
+set role authenticated; set request.jwt.claim.sub = 'ffffffff-0000-0000-0000-000000000006';
+select '16. prof.fin pode lançar' t, lanca_ranking from minhas_academias();
+select '16. prof.fin lança atleta do Centro' t, ranking_salvar_resultados((select comp from t16), 'kata_individual',
+       jsonb_build_array(jsonb_build_object('aluno_id', (select al_centro from t16), 'colocacao', 'ouro'))) qtd;
+do $$ begin perform ranking_salvar_resultados((select comp from t16), 'kata_individual',
+       jsonb_build_array(jsonb_build_object('aluno_id', (select al_bairro from t16), 'colocacao', 'ouro'))); raise exception 'deveria falhar';
+exception when others then raise notice '16. prof.fin NÃO lança atleta do Bairro: %', sqlerrm; end $$;
+do $$ begin insert into ranking_resultados (academy_id, competicao_id, aluno_id, modalidade, inscrito, colocacao)
+  select acad, comp, al_bairro, 'kata_equipe', false, 'ouro' from t16; raise exception 'deveria falhar';
+exception when insufficient_privilege then raise notice '16. RLS barra gravação direta para outro dojô'; end $$;
+insert into ranking_competicoes (academy_id, nome, data, local, tipo_id)
+select acad, 'Copa do Professor', current_date, 'Dojô', (select tipo_id from ranking_competicoes where id = comp) from t16;
+select '16. prof restrito cria competição' t, count(*) from ranking_competicoes where nome = 'Copa do Professor';
+update ranking_competicoes set nome = 'Renomeada' where nome = 'Copa Dojôs';
+select '16. prof restrito NÃO edita competição geral' t, count(*) renomeadas from ranking_competicoes where nome = 'Renomeada';
+select '16. prof restrito vê o ranking da academia toda' t, count(distinct dojo_id) dojos from ranking_geral((select acad from t16));
+select '16. ranking só do Bairro' t, min(posicao) primeira_posicao, count(*) from ranking_geral((select acad from t16), p_dojo => (select dojo_bairro from t16));
+
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000008';
+select aceitar_convite((select token from meus_convites() limit 1)) is not null as aceitou;
+select '16. prof.semrank pode lançar?' t, lanca_ranking from minhas_academias();
+do $$ begin perform ranking_salvar_resultados((select comp from t16), 'inscricao',
+       jsonb_build_array(jsonb_build_object('aluno_id', (select al_centro from t16), 'inscrito', true))); raise exception 'deveria falhar';
+exception when others then raise notice '16. prof.semrank NÃO lança: %', sqlerrm; end $$;
+do $$ begin insert into ranking_competicoes (academy_id, nome, data, local, tipo_id)
+  select acad, 'Proibida', current_date, 'x', (select tipo_id from ranking_competicoes where id = comp) from t16; raise exception 'deveria falhar';
+exception when insufficient_privilege then raise notice '16. prof.semrank NÃO cria competição'; end $$;
+
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '16. equipe' t, email, lanca_ranking from equipe_academia((select acad from t16)) where papel = 'professor' order by email;
+select atualizar_acesso_membro((select acad from t16), 'eeeeeeee-0000-0000-0000-000000000008', 'professor', null, false, true);
+select atualizar_acesso_membro((select acad from t16), 'ffffffff-0000-0000-0000-000000000006', 'professor', array[(select id from dojos where slug='centro')], true, false);
+select '16. após trocar' t, email, todos_dojos, lanca_ranking from equipe_academia((select acad from t16)) where papel = 'professor' order by email;
+
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000008';
+select '16. professor geral lança no Bairro' t, ranking_salvar_resultados((select comp from t16), 'kata_individual',
+       jsonb_build_array(jsonb_build_object('aluno_id', (select al_bairro from t16), 'colocacao', 'prata'))) qtd;
+update ranking_competicoes set local = 'Ginásio Central' where nome = 'Copa Dojôs';
+select '16. professor geral edita competição' t, local from ranking_competicoes where nome = 'Copa Dojôs';
+set request.jwt.claim.sub = 'ffffffff-0000-0000-0000-000000000006';
+do $$ begin perform ranking_salvar_resultados((select comp from t16), 'kata_individual',
+       jsonb_build_array(jsonb_build_object('aluno_id', (select al_centro from t16), 'colocacao', ''))); raise exception 'deveria falhar';
+exception when others then raise notice '16. permissão retirada → prof.fin NÃO lança mais: %', sqlerrm; end $$;
 reset role;
 
 select 'FIM' t, 'todos os testes passaram' resultado;

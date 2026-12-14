@@ -252,7 +252,7 @@ function Contrato() {
 }
 
 // ---------------------------------------------------------------- Equipe
-type Acesso = { papel: string; todos: boolean; dojos: string[]; financeiro: boolean }
+type Acesso = { papel: string; todos: boolean; dojos: string[]; financeiro: boolean; ranking: boolean }
 
 /**
  * Escolha de papel, dojôs (um, vários ou todos) e acesso ao financeiro.
@@ -300,6 +300,19 @@ function SeletorAcesso({ valor, onChange }: { valor: Acesso; onChange: (a: Acess
           </span>
         </label>
       )}
+      {valor.papel === 'professor' && (
+        <label className="flex items-start gap-3 rounded-lg border border-stone-200 p-3">
+          <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={valor.ranking} onChange={(e) => onChange({ ...valor, ranking: e.target.checked })} />
+          <span className="text-sm">
+            <span className="font-medium">Pode lançar pontos no ranking</span>
+            <span className="block text-stone-500">
+              Cadastra competições e marca inscrições e medalhas <b>somente dos atletas de {nomesDojos}</b>.
+              {valor.todos ? ' Como tem todos os dojôs, também edita e exclui competições.' : ' Editar ou excluir competições fica com você (valem para todos os dojôs).'}
+              {' '}Sem essa opção, ele só vê o ranking.
+            </span>
+          </span>
+        </label>
+      )}
       {valor.papel === 'financeiro' && <p className="text-xs text-stone-500">O papel Financeiro já tem acesso ao financeiro dos dojôs escolhidos.</p>}
       {valor.papel === 'admin' && <p className="text-xs text-stone-500">Administrador pode tudo nos dojôs escolhidos, exceto excluir ou transferir a academia.</p>}
     </div>
@@ -332,6 +345,7 @@ function Equipe() {
         academy_id: academia!.id, email: convite.email.trim().toLowerCase(), papel: convite.papel,
         dojo_ids: convite.todos ? null : convite.dojos,
         acesso_financeiro: convite.papel === 'professor' && convite.financeiro,
+        lanca_ranking: convite.papel !== 'professor' || convite.ranking,
       }).select().single()) as any
       navigator.clipboard?.writeText(linkConvite(r.token)).catch(() => {})
       aviso.ok('Convite criado e link copiado. O convite também aparece para a pessoa na tela Início, ao entrar com esse e-mail.')
@@ -344,7 +358,7 @@ function Equipe() {
     try {
       checar(await supabase.rpc('atualizar_acesso_membro', {
         p_academy: academia!.id, p_user: editando.user_id, p_papel: editando.papel,
-        p_dojos: editando.todos ? null : editando.dojos, p_financeiro: editando.financeiro,
+        p_dojos: editando.todos ? null : editando.dojos, p_financeiro: editando.financeiro, p_ranking: editando.ranking,
       }))
       aviso.ok('Acesso atualizado'); setEditando(null); recarregar()
     } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
@@ -367,8 +381,8 @@ function Equipe() {
   return (
     <div className="space-y-6">
       <Cartao titulo="Equipe" acao={<Botao tamanho="sm" icone={<Plus className="size-3.5" />}
-        onClick={() => setConvite({ email: '', papel: 'professor', todos: dojos.length <= 1, dojos: [], financeiro: false })}>Convidar</Botao>}>
-        <Tabela colunas={['E-mail', 'Papel', 'Dojôs', 'Financeiro', '']}>
+        onClick={() => setConvite({ email: '', papel: 'professor', todos: dojos.length <= 1, dojos: [], financeiro: false, ranking: true })}>Convidar</Botao>}>
+        <Tabela colunas={['E-mail', 'Papel', 'Dojôs', 'Financeiro', 'Ranking', '']}>
           {dados!.membros.map((m) => {
             const ids = (m.dojos as any[]).map((d) => d.id)
             const temFin = m.papel === 'dono' || m.papel === 'admin' || m.papel === 'financeiro' || m.acesso_financeiro
@@ -378,9 +392,10 @@ function Equipe() {
                 <Td><Etiqueta cor={m.papel === 'dono' ? 'vermelho' : m.papel === 'admin' ? 'roxo' : m.papel === 'financeiro' ? 'verde' : 'azul'}>{PAPEIS[m.papel]}</Etiqueta></Td>
                 <Td><ChipsDojos todos={m.todos_dojos} ids={ids} /></Td>
                 <Td>{temFin ? <span className="text-emerald-700">✓ {m.papel === 'professor' ? (m.todos_dojos ? 'todos os dojôs' : 'dos dojôs dele') : 'sim'}</span> : <span className="text-stone-400">não</span>}</Td>
+                <Td>{m.papel === 'financeiro' ? <span className="text-stone-400">—</span> : m.papel !== 'professor' || m.lanca_ranking !== false ? <span className="text-emerald-700">✓ lança pontos</span> : <span className="text-stone-400">só vê</span>}</Td>
                 <Td className="whitespace-nowrap text-right">
                   {m.papel !== 'dono' && pode.gerir && <>
-                    <Botao tamanho="sm" variante="fantasma" onClick={() => setEditando({ user_id: m.user_id, email: m.email, papel: m.papel, todos: m.todos_dojos, dojos: ids, financeiro: m.acesso_financeiro })}>Editar acesso</Botao>
+                    <Botao tamanho="sm" variante="fantasma" onClick={() => setEditando({ user_id: m.user_id, email: m.email, papel: m.papel, todos: m.todos_dojos, dojos: ids, financeiro: m.acesso_financeiro, ranking: m.lanca_ranking !== false })}>Editar acesso</Botao>
                     <Botao tamanho="sm" variante="fantasma" onClick={() => remover(m)}><Trash2 className="size-4" /></Botao>
                   </>}
                 </Td>
@@ -398,7 +413,7 @@ function Equipe() {
               return (
                 <tr key={c.id}>
                   <Td>{c.email}</Td>
-                  <Td>{PAPEIS[c.papel]}{c.papel === 'professor' && c.acesso_financeiro && <span className="ml-1 text-xs text-emerald-700">+ financeiro</span>}</Td>
+                  <Td>{PAPEIS[c.papel]}{c.papel === 'professor' && c.acesso_financeiro && <span className="ml-1 text-xs text-emerald-700">+ financeiro</span>}{c.papel === 'professor' && c.lanca_ranking === false && <span className="ml-1 text-xs text-stone-500">· sem ranking</span>}</Td>
                   <Td><ChipsDojos todos={ids.length === 0} ids={ids} /></Td>
                   <Td className="text-stone-600">{new Date(c.expira_em).toLocaleDateString('pt-BR')}</Td>
                   <Td className="whitespace-nowrap text-right">
@@ -413,7 +428,7 @@ function Equipe() {
       )}
 
       <div className="rounded-lg bg-stone-100 p-4 text-sm text-stone-600">
-        <b>Professor:</b> vê os alunos dos dojôs dele, cuida das graduações, aceita ou recusa matrículas e lança resultados no ranking. Com <b>acesso ao financeiro</b>, também vê e recebe as cobranças desses dojôs.<br />
+        <b>Professor:</b> vê os alunos dos dojôs dele, cuida das graduações, aceita ou recusa matrículas e lança resultados no ranking. Com <b>acesso ao financeiro</b>, também vê e recebe as cobranças desses dojôs. Você escolhe se ele <b>pode lançar pontos no ranking</b> (só dos atletas dos dojôs dele).<br />
         <b>Financeiro:</b> cobranças, baixas em espécie, caixa e WhatsApp dos dojôs escolhidos.<br />
         <b>Administrador:</b> tudo, exceto excluir ou transferir a academia.
       </div>

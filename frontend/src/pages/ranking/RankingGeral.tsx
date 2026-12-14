@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, X } from 'lucide-react'
+import { Building2, MapPin, Search, X } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'
 import { useCarregar } from '../../lib/useCarregar'
 import { useAoVivo } from '../../lib/aoVivo'
@@ -10,9 +10,8 @@ import { CATEGORIAS_IDADE, COLOCACOES, MODALIDADES, SEXOS, nomeCategoria, nomeMo
 import ListaRanking, { LinhaRanking } from '../../components/ListaRanking'
 import { Botao, Carregando, Entrada, Erro, Modal, Selecao, Tabela, Td } from '../../components/ui'
 
-export function FiltrosRanking({ f, setF, busca, setBusca, professores, dojos }: {
+export function FiltrosRanking({ f, setF, busca, setBusca }: {
   f: Record<string, string>; setF: (f: Record<string, string>) => void; busca: string; setBusca: (s: string) => void
-  professores?: { id: string; nome: string }[]; dojos?: { id: string; nome: string }[]
 }) {
   const ano = new Date().getFullYear()
   const temFiltro = Object.values(f).some(Boolean) || busca
@@ -29,8 +28,6 @@ export function FiltrosRanking({ f, setF, busca, setBusca, professores, dojos }:
           opcoes={CATEGORIAS_IDADE.map((c) => ({ valor: c.id, rotulo: `${c.rotulo} (${c.faixa})` }))} />
         <Selecao className="w-56" value={f.modalidade} onChange={(e) => set('modalidade', e.target.value)} vazio="Todas as modalidades"
           opcoes={MODALIDADES.map((m) => ({ valor: m.id, rotulo: m.rotulo }))} />
-        {professores && <Selecao className="w-48" value={f.professor} onChange={(e) => set('professor', e.target.value)} vazio="Todos os professores" opcoes={professores.map((p) => ({ valor: p.id, rotulo: p.nome }))} />}
-        {dojos && dojos.length > 1 && <Selecao className="w-44" value={f.dojo} onChange={(e) => set('dojo', e.target.value)} vazio="Todos os dojôs" opcoes={dojos.map((d) => ({ valor: d.id, rotulo: d.nome }))} />}
         <Selecao className="w-48" value={f.ano} onChange={(e) => set('ano', e.target.value)} vazio="Todas as temporadas"
           opcoes={[0, 1, 2, 3, 4].map((n) => ({ valor: String(ano - n), rotulo: String(ano - n) }))} />
         {temFiltro && <Botao variante="fantasma" tamanho="sm" icone={<X className="size-3.5" />} onClick={() => { setF({}); setBusca('') }}>Limpar tudo</Botao>}
@@ -39,19 +36,81 @@ export function FiltrosRanking({ f, setF, busca, setBusca, professores, dojos }:
   )
 }
 
+/**
+ * Escolha do ranking: da academia inteira ou de um dojô.
+ * No ranking de um dojô, as posições são contadas só entre os atletas daquele dojô.
+ */
+export function EscolhaVisao({ dojos, dojo, setDojo }: { dojos: { id: string; nome: string }[]; dojo: string; setDojo: (id: string) => void }) {
+  if (dojos.length < 2) return null
+  const porDojo = !!dojo
+  const aba = (ativo: boolean) => `flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${ativo ? 'bg-white text-brand-800 shadow-sm ring-1 ring-stone-200' : 'text-stone-600 hover:text-stone-900'}`
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="inline-flex rounded-xl bg-stone-100 p-1">
+        <button className={aba(!porDojo)} onClick={() => setDojo('')}><Building2 className="size-4" /> Academia inteira</button>
+        <button className={aba(porDojo)} onClick={() => setDojo(dojo || dojos[0].id)}><MapPin className="size-4" /> Por dojô</button>
+      </div>
+      {porDojo && (
+        <div className="flex flex-wrap gap-1.5">
+          {dojos.map((d) => (
+            <button key={d.id} onClick={() => setDojo(d.id)}
+              className={`rounded-full border px-3 py-1 text-sm transition ${d.id === dojo ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-brand-300'}`}>
+              {d.nome}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Placar dos dojôs: soma dos pontos e medalhas dos atletas de cada dojô (respeita os filtros). */
+export function PlacarDojos({ linhas, onEscolher }: { linhas: LinhaRanking[]; onEscolher?: (nome: string) => void }) {
+  const placar = useMemo(() => {
+    const m = new Map<string, { nome: string; pontos: number; atletas: number; ouros: number; pratas: number; bronzes: number }>()
+    for (const l of linhas) {
+      const k = l.dojo_nome ?? '—'
+      const x = m.get(k) ?? { nome: k, pontos: 0, atletas: 0, ouros: 0, pratas: 0, bronzes: 0 }
+      x.pontos += Number(l.pontos); x.ouros += Number(l.ouros); x.pratas += Number(l.pratas); x.bronzes += Number(l.bronzes)
+      if (Number(l.pontos) > 0) x.atletas++
+      m.set(k, x)
+    }
+    return [...m.values()].sort((a, b) => b.pontos - a.pontos)
+  }, [linhas])
+  if (placar.length < 2) return null
+  return (
+    <div className="mb-5">
+      <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-stone-500">Placar dos dojôs</h3>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {placar.map((d, i) => (
+          <button key={d.nome} onClick={() => onEscolher?.(d.nome)} disabled={!onEscolher}
+            className={`flex items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition ${i === 0 && d.pontos > 0 ? 'border-amber-300 bg-amber-50' : 'border-stone-200 bg-white'} ${onEscolher ? 'hover:border-brand-300' : ''}`}>
+            <span className={`w-6 text-center text-lg font-extrabold ${i === 0 && d.pontos > 0 ? 'text-amber-600' : 'text-stone-400'}`}>{i + 1}</span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{d.nome}</div>
+              <div className="text-xs text-stone-500">{d.atletas} atleta(s) pontuando · 🥇{d.ouros} 🥈{d.pratas} 🥉{d.bronzes}</div>
+            </div>
+            <div className="text-right"><div className="text-lg font-extrabold tabular-nums text-brand-700">{d.pontos}</div><div className="text-[10px] font-bold uppercase tracking-widest text-stone-400">pts</div></div>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function RankingGeral() {
-  const { academia, dojoId } = useAcademia()
+  const { academia, dojos, dojoId } = useAcademia()
   const [f, setF] = useState<Record<string, string>>({})
   const [busca, setBusca] = useState('')
+  const [dojo, setDojo] = useState(dojoId ?? '')
   const [atleta, setAtleta] = useState<LinhaRanking | null>(null)
-
-  const { dados: professores } = useCarregar(async () =>
-    checar(await supabase.from('professores').select('id, nome').eq('academy_id', academia!.id).eq('ativo', true).order('nome')) as any[], [academia?.id])
+  // Se trocar o dojô no topo da tela, o ranking acompanha
+  useEffect(() => { setDojo(dojoId ?? '') }, [dojoId])
 
   const { dados, carregando, erro, recarregar } = useCarregar(async () => checar(await supabase.rpc('ranking_geral', {
     p_academy: academia!.id, p_sexo: f.sexo || null, p_categoria: f.categoria || null, p_modalidade: f.modalidade || null,
-    p_dojo: dojoId || null, p_professor: f.professor || null, p_ano: f.ano ? Number(f.ano) : null,
-  })) as LinhaRanking[], [academia?.id, dojoId, f.sexo, f.categoria, f.modalidade, f.professor, f.ano])
+    p_dojo: dojo || null, p_ano: f.ano ? Number(f.ano) : null,
+  })) as LinhaRanking[], [academia?.id, dojo, f.sexo, f.categoria, f.modalidade, f.ano])
   // Resultado lançado por outro professor aparece sozinho
   useAoVivo(['ranking_resultados'], recarregar, academia?.id)
 
@@ -59,13 +118,20 @@ export default function RankingGeral() {
     const b = busca.trim().toLowerCase()
     return (dados ?? []).filter((l) => !b || l.nome.toLowerCase().includes(b))
   }, [dados, busca])
+  const nomeDojo = dojos.find((d) => d.id === dojo)?.nome
 
   return (
     <>
-      <FiltrosRanking f={f} setF={setF} busca={busca} setBusca={setBusca} professores={professores ?? []} />
+      <EscolhaVisao dojos={dojos} dojo={dojo} setDojo={setDojo} />
+      <FiltrosRanking f={f} setF={setF} busca={busca} setBusca={setBusca} />
       {carregando ? <Carregando texto="Carregando ranking…" /> : erro ? <Erro msg={erro} /> : (
-        <ListaRanking linhas={lista} onClicar={setAtleta}
-          vazio={busca ? `Nenhum atleta encontrado para "${busca}"` : 'Nenhum atleta ativo com esses filtros.'} />
+        <>
+          {!dojo && !busca && <PlacarDojos linhas={dados ?? []} onEscolher={(nome) => setDojo(dojos.find((d) => d.nome === nome)?.id ?? '')} />}
+          {dojo && <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-stone-500">Ranking do {nomeDojo}</h3>}
+          {!dojo && dojos.length > 1 && <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-stone-500">Ranking da academia</h3>}
+          <ListaRanking linhas={lista} onClicar={setAtleta}
+            vazio={busca ? `Nenhum atleta encontrado para "${busca}"` : 'Nenhum atleta ativo com esses filtros.'} />
+        </>
       )}
       {atleta && <HistoricoAtleta atleta={atleta} filtroAno={f.ano} onFechar={() => setAtleta(null)} />}
     </>

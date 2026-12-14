@@ -31,6 +31,7 @@ export type Academia = {
   id: string; nome: string; slug: string; papel: Papel
   dojosRestritos: string[] | null   // null = acesso a todos os dojôs
   acessoFinanceiro: boolean         // professor com acesso ao financeiro (dos dojôs dele)
+  lancaRanking: boolean             // pode lançar pontos no ranking (dono/admin sempre; professor se o dono liberar)
 }
 export type Dojo = { id: string; nome: string; slug: string; ativo: boolean; token_matricula: string; matricula_online_ativa: boolean; cidade: string | null; uf: string | null }
 
@@ -50,6 +51,8 @@ type AcadCtx = {
     financeiro: boolean      // vê o financeiro (professor só se tiver acesso, e só dos dojôs dele)
     financeiroTotal: boolean // financeiro da academia inteira (gerar mensalidades, despesas gerais)
     whatsapp: boolean        // dono, admin ou financeiro
+    ranking: boolean         // lança pontos no ranking (professor: só atletas dos dojôs dele)
+    rankingGeral: boolean    // edita/exclui competições (vale para todos os dojôs)
   }
 }
 const Ctx = createContext<AcadCtx>(null as any)
@@ -77,11 +80,12 @@ export function ProvedorAcademia({ children }: { children: ReactNode }) {
     for (const l of linhas ?? []) {
       const a = mapa.get(l.academy_id)
       if (!a) {
-        mapa.set(l.academy_id, { id: l.academy_id, nome: l.nome, slug: l.slug, papel: l.papel, dojosRestritos: l.dojo_id ? [l.dojo_id] : null, acessoFinanceiro: Boolean(l.acesso_financeiro) })
+        mapa.set(l.academy_id, { id: l.academy_id, nome: l.nome, slug: l.slug, papel: l.papel, dojosRestritos: l.dojo_id ? [l.dojo_id] : null, acessoFinanceiro: Boolean(l.acesso_financeiro), lancaRanking: l.lanca_ranking !== false && l.papel !== 'financeiro' })
       } else {
         if (ordemPapel.indexOf(l.papel) < ordemPapel.indexOf(a.papel)) a.papel = l.papel
         a.dojosRestritos = l.dojo_id && a.dojosRestritos ? [...a.dojosRestritos, l.dojo_id] : null
         a.acessoFinanceiro = a.acessoFinanceiro || Boolean(l.acesso_financeiro)
+        a.lancaRanking = a.lancaRanking || (l.lanca_ranking !== false && l.papel !== 'financeiro')
       }
     }
     const lista = [...mapa.values()]
@@ -115,8 +119,10 @@ export function ProvedorAcademia({ children }: { children: ReactNode }) {
       financeiro: gestaoOuFin || profComFin,
       financeiroTotal: gestaoOuFin || (profComFin && !academia?.dojosRestritos),
       whatsapp: gestaoOuFin,
+      ranking: papel === 'dono' || papel === 'admin' || (papel === 'professor' && Boolean(academia?.lancaRanking)),
+      rankingGeral: papel === 'dono' || papel === 'admin' || (papel === 'professor' && Boolean(academia?.lancaRanking) && !academia?.dojosRestritos),
     }
-  }, [papel, academia?.acessoFinanceiro, academia?.dojosRestritos])
+  }, [papel, academia?.acessoFinanceiro, academia?.dojosRestritos, academia?.lancaRanking])
 
   const trocarAcademia = (id: string) => {
     localStorage.setItem('academia_atual', id)

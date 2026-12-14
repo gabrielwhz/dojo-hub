@@ -60,7 +60,7 @@ export default function Alunos() {
         </>} />
       <AjudaPagina id="alunos" passos={[
           <>Lista de alunos com idade, faixa, responsável e situação financeira. Clique em um aluno para abrir a ficha completa.</>,
-          <>Na ficha do aluno: foto e graduações (só ADM e professor), professores, matrícula, cobranças e documentos. Em <b>Exame de faixa</b>, registre a graduação de vários alunos de uma vez.</>,
+          <>Na ficha do aluno: foto e graduações (só ADM e professor), pontos no ranking, matrícula, cobranças e documentos. Em <b>Exame de faixa</b>, registre a graduação de vários alunos de uma vez.</>,
           <><b>Nova matrícula</b> abre a ficha online do dojô (para o responsável preencher e assinar no balcão) ou copia o link para enviar.</>,
         ]} />
 

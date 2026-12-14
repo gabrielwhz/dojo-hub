@@ -48,28 +48,22 @@ export default function AlunoDetalhe() {
       if (matIds.length) contratos = checar(await supabase.from('contratos').select('id, status, provedor, assinado_em, arquivo_assinado_path, created_at, matricula_id, conteudo_renderizado, signatario_nome, signatario_cpf, assinatura_imagem, selfie_imagem, hash_conteudo, evidencias').in('matricula_id', matIds).order('created_at', { ascending: false })) as any[]
     }
     const foto = await urlAssinada('fotos-alunos', aluno.foto_path)
-    const [profs, vinc, pts] = await Promise.all([
-      supabase.from('professores').select('id, nome').eq('academy_id', aluno.academy_id).eq('ativo', true).order('nome'),
-      supabase.from('aluno_professores').select('professor_id').eq('aluno_id', id),
-      supabase.from('ranking_v_pontos').select('pontos').eq('aluno_id', id),
-    ])
-    const professores = profs.data ?? []
-    const meusProfs = new Set((vinc.data ?? []).map((v: any) => v.professor_id as string))
-    const pontosRanking = (pts.data ?? []).reduce((t: number, r: any) => t + Number(r.pontos), 0)
-    return { aluno, grads: grads.data ?? [], hist: hist.data ?? [], resps: resps.data ?? [], mats: mats.data ?? [], planos: planos.data ?? [], cobrancas, docs, contratos, foto, professores, meusProfs, pontosRanking }
+    const pts = await supabase.from('ranking_v_pontos').select('pontos, colocacao, competicao_id').eq('aluno_id', id)
+    const linhasRk = (pts.data ?? []) as any[]
+    const ranking = {
+      pontos: linhasRk.reduce((t, r) => t + Number(r.pontos), 0),
+      competicoes: new Set(linhasRk.map((r) => r.competicao_id)).size,
+      ouros: linhasRk.filter((r) => r.colocacao === 'ouro').length,
+      pratas: linhasRk.filter((r) => r.colocacao === 'prata').length,
+      bronzes: linhasRk.filter((r) => r.colocacao === 'bronze').length,
+    }
+    return { aluno, grads: grads.data ?? [], hist: hist.data ?? [], resps: resps.data ?? [], mats: mats.data ?? [], planos: planos.data ?? [], cobrancas, docs, contratos, foto, ranking }
   }, [id, pode.financeiro])
 
   if (carregando && !dados) return <Carregando />
   if (erro) return <Erro msg={erro} />
-  const { aluno, grads, hist, resps, mats, planos, cobrancas, docs, contratos, foto, professores, meusProfs, pontosRanking } = dados!
+  const { aluno, grads, hist, resps, mats, planos, cobrancas, docs, contratos, foto, ranking } = dados!
 
-  async function alternarProfessor(pid: string, marcar: boolean) {
-    try {
-      if (marcar) checar(await supabase.from('aluno_professores').insert({ aluno_id: aluno.id, professor_id: pid, academy_id: aluno.academy_id }))
-      else checar(await supabase.from('aluno_professores').delete().eq('aluno_id', aluno.id).eq('professor_id', pid))
-      recarregar()
-    } catch (e) { aviso.erro(e as Error) }
-  }
   const mat = mats.find((m: any) => m.status !== 'cancelada') ?? mats[0]
   const anos = Math.floor((Date.now() - new Date(aluno.data_nascimento + 'T00:00').getTime()) / 31557600000)
   const dojo = dojos.find((d) => d.id === aluno.dojo_id)
@@ -250,23 +244,14 @@ export default function AlunoDetalhe() {
           {/* Graduação: histórico editável (faixa atual = graduação mais recente) */}
           <GraduacoesAluno aluno={aluno} faixas={grads} historico={hist} podeEditar={pode.ensinar} onMudou={recarregar} />
 
-          {/* Professores e ranking */}
-          <Cartao titulo="Professores" acao={<Link to="/ranking" className="text-xs font-medium text-brand-700 hover:underline">{pontosRanking} pts no ranking</Link>}>
-            <div className="p-5">
-              {professores.length === 0 ? (
-                <p className="text-sm text-stone-500">Nenhum professor cadastrado (Ranking → Professores).</p>
-              ) : pode.ensinar ? (
-                <div className="space-y-2">
-                  {professores.map((p: any) => (
-                    <label key={p.id} className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" className="size-4 accent-brand-600" checked={meusProfs.has(p.id)} onChange={(e) => alternarProfessor(p.id, e.target.checked)} />
-                      {p.nome}
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm">{professores.filter((p: any) => meusProfs.has(p.id)).map((p: any) => p.nome).join(', ') || '—'}</p>
-              )}
+          {/* Ranking */}
+          <Cartao titulo="Ranking" acao={<Link to="/ranking" className="text-xs font-medium text-brand-700 hover:underline">Ver ranking</Link>}>
+            <div className="grid grid-cols-2 gap-3 p-5 text-center">
+              <div className="rounded-lg bg-brand-50 p-3"><div className="text-2xl font-extrabold text-brand-700">{ranking.pontos}</div><div className="text-xs text-stone-500">pontos</div></div>
+              <div className="rounded-lg bg-stone-50 p-3"><div className="text-2xl font-bold">{ranking.competicoes}</div><div className="text-xs text-stone-500">competições</div></div>
+              <div className="col-span-2 flex justify-center gap-4 text-sm">
+                <span>🥇 <b>{ranking.ouros}</b></span><span>🥈 <b>{ranking.pratas}</b></span><span>🥉 <b>{ranking.bronzes}</b></span>
+              </div>
             </div>
           </Cartao>
 

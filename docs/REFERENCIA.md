@@ -14,10 +14,13 @@ Detalhes de permissões, matrícula, financeiro, integrações e ranking.
 | Gerar mensalidades e lançar despesas gerais | ✅ | ✅ | ⚙️ só se tiver financeiro + todos os dojôs | ✅ |
 | WhatsApp (fila e integração) | ✅ | ✅ | ❌ | ✅ |
 | Ver contratos e documentos | ✅ | ✅ | ❌ | ✅ |
-| Criar competições e lançar resultados (ranking) | ✅ | ✅ | ✅ | ❌ |
+| Criar competições e lançar resultados (ranking) | ✅ | ✅ | ⚙️ opcional (só atletas dos dojôs dele) | ❌ |
+| Editar/excluir competições | ✅ | ✅ | ⚙️ só se puder lançar e tiver todos os dojôs | ❌ |
 | Transferir ou excluir a academia | ✅ | ❌ | ❌ | ❌ |
 
 **Dojôs:** ao convidar (ou em Configurações → Equipe → *Editar acesso*), o dono escolhe **um, vários ou todos** os dojôs. No banco, cada dojô vira uma linha em `academy_members` com `dojo_id` preenchido; "todos os dojôs" é uma linha só com `dojo_id` vazio.
+
+**Ranking do professor (⚙️):** a caixa *Pode lançar pontos no ranking* (coluna `lanca_ranking`, ligada por padrão) decide se o professor cadastra competições e marca inscrições e medalhas. Ele só lança para atletas dos dojôs dele. Quem decide no banco é a função `lanca_ranking(academia, dojô)`.
 
 **Financeiro do professor (⚙️):** a caixa *Acesso ao financeiro* (coluna `acesso_financeiro`) libera para o professor as cobranças, baixas em espécie e o caixa **apenas dos dojôs que ele tem**. Quem decide isso no banco é a função `acessa_financeiro(academia, dojô)`, usada nas regras de RLS de `cobrancas` e `lancamentos`.
 
@@ -81,8 +84,7 @@ Funciona como o sistema de ranking original:
 | **Competições** | Nome, data, local e tipo. Professores e administradores cadastram. |
 | **Lançar resultados** | Escolha a competição e a modalidade. Na modalidade **Inscrição**, marque quem se inscreveu (soma os pontos de inscrição). Nas outras (Kata/Kumitê individual e equipe, Kumitê equipe com revezamento), aparecem só os inscritos, e você escolhe 1º, 2º ou 3º lugar. |
 | **Categorias de idade** | Mirim A (até 5), Mirim B (6–7), Mirim C (8–9), Infantil A (10–11), Infantil B (12–13), Infanto (14–15), Juvenil (16–17), Sênior A (18–34), Sênior B (35–44) e Sênior C (45+). São calculadas pela data de nascimento da ficha de matrícula. |
-| **Ranking geral** | Filtros por gênero, categoria, modalidade, professor, dojô e temporada. Clicar no atleta abre o histórico dele. |
-| **Ranking de professores** | Soma dos pontos dos alunos vinculados a cada professor. O vínculo é feito em Ranking → Professores → Alunos, ou na ficha do aluno. |
+| **Ranking** | Escolha **Academia inteira** (com o placar dos dojôs) ou **Por dojô** (posições contadas só dentro do dojô). Filtros por gênero, categoria, modalidade e temporada. Clicar no atleta abre o histórico dele. |
 | **Ranking público** | Opcional, ligado pelo botão na tela de Ranking. Fica em `…/#/ranking/<slug-da-academia>`, mostra só o primeiro e o segundo nome e não mostra foto nem documentos. |
 
 Os pontos são sempre recalculados a partir da tabela atual: se você mudar a pontuação de um tipo de competição, o ranking inteiro se atualiza.
@@ -120,7 +122,7 @@ await supabase.from('alunos').update({ foto_path: `${academyId}/${alunoId}.jpg` 
 | Núcleo | `academies`, `dojos`, `academy_members`, `academy_invites` | |
 | Matrícula | `alunos`, `responsaveis`, `aluno_responsaveis`, `graduacoes`, `historico_graduacoes`, `planos`, `matriculas`, `modelos_contrato`, `contratos`, `documentos` | `v_alunos` |
 | Financeiro | `cobrancas`, `lancamentos`, `integracoes`, `modelos_mensagem`, `mensagens_whatsapp` | `v_cobrancas`, `v_alunos_financeiro`, `v_resumo_financeiro`, `v_fluxo_caixa` |
-| Ranking | `professores`, `aluno_professores`, `ranking_tipos_competicao`, `ranking_competicoes`, `ranking_resultados` | `ranking_v_atletas`, `ranking_v_pontos` · funções `ranking_geral`, `ranking_professores`, `ranking_publico` |
+| Ranking | `professores`, `aluno_professores`, `ranking_tipos_competicao`, `ranking_competicoes`, `ranking_resultados` | `ranking_v_atletas`, `ranking_v_pontos` · funções `ranking_geral`, `ranking_publico`, `lanca_ranking` |
 | Storage | buckets `fotos-alunos`, `contratos`, `documentos` (privados) e `logos` (público) | |
 
 ## Testes do banco

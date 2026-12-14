@@ -5,7 +5,7 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 - **Matrícula online** por link: os pais preenchem a ficha, escolhem o plano e **assinam o contrato na hora** (assinatura na tela + selfie tirada na hora; no computador, a selfie é tirada pelo celular via QR Code). A academia só **aceita ou recusa**
 - **Financeiro**: mensalidades com boleto/PIX (Asaas), pagamento em espécie, caixa e situação automática (*no prazo / pendente / pago*)
 - **WhatsApp automático**: boleto do mês, lembretes, atraso e confirmação de pagamento
-- **Ranking** de atletas e de professores, por inscrição e colocação, com categorias de idade e ranking público opcional
+- **Ranking** de atletas da academia inteira ou por dojô (com placar dos dojôs), por inscrição e colocação, com categorias de idade e ranking público opcional
 - Front-end em **React** publicado no **GitHub Pages**. Banco, login, arquivos e rotinas no **Supabase**
 
 ---
@@ -42,7 +42,7 @@ Sistema web para **várias academias**. Cada dono cria a própria academia e, de
 No painel do Supabase: **SQL Editor → New query** → cole **todo** o conteúdo de **`supabase/INSTALAR_TUDO.sql`** → **Run**.
 Ao terminar, aparece *"Instalação concluída!"*. Rode só uma vez, num projeto novo.
 
-> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 14). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
+> Esse arquivo junta as migrations de `supabase/migrations/` (01 a 15). Ele também ativa as rotinas automáticas (pg_cron e pg_net). Se o Supabase não deixar ativar alguma delas, o script só mostra um aviso e o resto funciona normalmente.
 
 ### 2. Login (Supabase → Authentication → URL Configuration)
 - **Site URL**: `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`

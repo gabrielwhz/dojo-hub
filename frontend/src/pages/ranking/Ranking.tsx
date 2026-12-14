@@ -7,7 +7,6 @@ import { useAcademia } from '../../contexts/Sessao'
 import { urlApp } from '../../lib/urls'
 import { Abas, Botao, Cabecalho, useAviso } from '../../components/ui'
 import RankingGeral from './RankingGeral'
-import RankingProfessores from './RankingProfessores'
 import Competicoes from './Competicoes'
 import LancarResultados from './LancarResultados'
 import Pontuacao from './Pontuacao'
@@ -29,10 +28,9 @@ export default function Ranking() {
   }
 
   const abas = [
-    { id: 'geral', rotulo: 'Ranking geral' },
-    { id: 'professores', rotulo: 'Professores' },
+    { id: 'geral', rotulo: 'Ranking' },
     { id: 'competicoes', rotulo: 'Competições' },
-    ...(pode.ensinar ? [{ id: 'resultados', rotulo: 'Lançar resultados' }] : []),
+    ...(pode.ranking ? [{ id: 'resultados', rotulo: 'Lançar resultados' }] : []),
     { id: 'pontuacao', rotulo: 'Pontuação' },
   ]
 
@@ -53,13 +51,12 @@ export default function Ranking() {
       <AjudaPagina id="ranking" passos={[
           <>Em <b>Pontuação</b>, confira quantos pontos vale a inscrição e cada medalha em cada tipo de competição.</>,
           <>Em <b>Competições</b>, cadastre o campeonato (nome, data, local e tipo).</>,
-          <>Em <b>Lançar resultados</b>: primeiro marque os <b>inscritos</b>, depois escolha a modalidade e marque 1º, 2º ou 3º lugar.</>,
-          <>O <b>Ranking geral</b> e o de <b>Professores</b> são calculados sozinhos. Se quiser, ative o ranking público e divulgue o link.</>,
+          <>Em <b>Lançar resultados</b>: primeiro marque os <b>inscritos</b>, depois escolha a modalidade e clique na medalha de cada atleta. Quem pode lançar é definido em Configurações → Equipe.</>,
+          <>O ranking é calculado sozinho. Veja da <b>academia inteira</b> (com o placar dos dojôs) ou <b>por dojô</b>. Se quiser, ative o ranking público e divulgue o link.</>,
         ]} />
       <Abas ativa={aba} onChange={setAba} abas={abas} />
       {aba === 'geral' && <RankingGeral />}
-      {aba === 'professores' && <RankingProfessores />}
-      {aba === 'competicoes' && <Competicoes irParaResultados={() => setAba('resultados')} />}
+            {aba === 'competicoes' && <Competicoes irParaResultados={() => setAba('resultados')} />}
       {aba === 'resultados' && <LancarResultados />}
       {aba === 'pontuacao' && <Pontuacao />}
     </>

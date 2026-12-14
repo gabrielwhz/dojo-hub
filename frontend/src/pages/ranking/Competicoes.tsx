@@ -37,7 +37,7 @@ export default function Competicoes({ irParaResultados }: { irParaResultados: ()
 
   return (
     <>
-      {pode.ensinar && (
+      {pode.ranking && (
         <div className="mb-4 flex justify-end">
           <Botao icone={<Plus className="size-4" />} onClick={() => setEd({ nome: '', data: hojeISO(), local: '', tipo_id: tipos[0]?.id ?? '' })}>Nova competição</Botao>
         </div>
@@ -63,9 +63,9 @@ export default function Competicoes({ irParaResultados }: { irParaResultados: ()
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-xs text-stone-500">{c.ranking_resultados?.[0]?.count ?? 0} resultado(s)</span>
-                {pode.ensinar && (
+                {pode.ranking && (
                   <div className="flex gap-1">
-                    <Botao tamanho="sm" variante="fantasma" onClick={() => setEd({ ...c })}>Editar</Botao>
+                    {pode.rankingGeral && <Botao tamanho="sm" variante="fantasma" onClick={() => setEd({ ...c })}>Editar</Botao>}
                     <Botao tamanho="sm" variante="secundario" onClick={() => { localStorage.setItem('ranking_comp', c.id); irParaResultados() }}>Lançar resultados</Botao>
                   </div>
                 )}
