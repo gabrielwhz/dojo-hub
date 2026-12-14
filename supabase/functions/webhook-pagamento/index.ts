@@ -10,7 +10,7 @@
 // Deploy com:  supabase functions deploy webhook-pagamento --no-verify-jwt
 import { adminClient, integracao, json, mesmoToken } from "../_shared/comum.ts";
 import { formaPorBillingType } from "../_shared/asaas.ts";
-import { sincronizarSubconta } from "../_shared/plataforma.ts";
+import { repassarAcademia, sincronizarSubconta } from "../_shared/plataforma.ts";
 
 Deno.serve(async (req) => {
   const academia = new URL(req.url).searchParams.get("academia");
@@ -38,6 +38,15 @@ Deno.serve(async (req) => {
         status, erro: evento.transfer.failReason ?? null, updated_at: new Date().toISOString(),
       }).eq("asaas_transfer_id", evento.transfer.id).eq("academy_id", academia);
     }
+    // Se entraram outros pagamentos enquanto esta transferência andava, manda o que sobrou
+    if (evento.event === "TRANSFER_DONE" && integ.config.gerenciado) {
+      const { data: cfg } = await db.from("plataforma_config").select("repasse_automatico, repasse_modo, repasse_minimo").maybeSingle();
+      if (!cfg || (cfg.repasse_automatico && cfg.repasse_modo === "a_cada_pagamento")) {
+        const tarefa = repassarAcademia(db, academia, "automatico", Number(cfg?.repasse_minimo ?? 10)).catch(() => null);
+        const er = (globalThis as any).EdgeRuntime;
+        if (er?.waitUntil) er.waitUntil(tarefa); else await tarefa;
+      }
+    }
     return json({ ok: true });
   }
 
@@ -59,6 +68,17 @@ Deno.serve(async (req) => {
         p_gateway_status: p.status,
       });
       if (error) return json({ erro: error.message }, 500);
+
+      // Conta de recebimento criada pelo sistema: manda o dinheiro para a academia na hora
+      if (evento.event === "PAYMENT_RECEIVED" && integ.config.gerenciado) {
+        const { data: cfg } = await db.from("plataforma_config").select("repasse_automatico, repasse_modo, repasse_minimo").maybeSingle();
+        if (!cfg || (cfg.repasse_automatico && cfg.repasse_modo === "a_cada_pagamento")) {
+          const tarefa = repassarAcademia(db, academia, "automatico", Number(cfg?.repasse_minimo ?? 10)).catch(() => null);
+          // Responde logo ao Asaas e termina a transferência em segundo plano
+          const er = (globalThis as any).EdgeRuntime;
+          if (er?.waitUntil) er.waitUntil(tarefa); else await tarefa;
+        }
+      }
       break;
     }
     case "PAYMENT_DELETED":

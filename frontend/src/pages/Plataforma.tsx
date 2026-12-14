@@ -11,7 +11,7 @@ import { useCarregar } from '../lib/useCarregar'
 import { useNotificacoes } from '../lib/notificacoes'
 import { integracao, ROTULO_STATUS_PAGAMENTO } from '../lib/integracoes'
 import { data, reais } from '../lib/formato'
-import { Botao, Campo, Carregando, Cartao, Entrada, Erro, Etiqueta, Tabela, Td, useAviso } from '../components/ui'
+import { Botao, Campo, Carregando, Cartao, Entrada, Erro, Etiqueta, Selecao, Tabela, Td, useAviso } from '../components/ui'
 
 type Diag = { itens: { item: string; ok: boolean; detalhe: string }[]; urls: Record<string, string> }
 
@@ -81,7 +81,8 @@ function Configuracao() {
   const [salvando, setSalvando] = useState(false)
   const { carregando } = useCarregar(async () => {
     const r = checar(await supabase.from('plataforma_config').select('*').maybeSingle())
-    setF(r ?? {}); return r
+    const x: any = r ?? {}
+    setF({ ...x, modo: !x.repasse_automatico && x.id ? 'desligado' : x.repasse_modo ?? 'a_cada_pagamento' }); return r
   }, [])
   async function salvar() {
     setSalvando(true)
@@ -89,7 +90,8 @@ function Configuracao() {
       checar(await supabase.from('plataforma_config').update({
         split_valor: Number(String(f.split_valor ?? 0).replace(',', '.')) || 0,
         split_wallet_id: (f.split_wallet_id ?? '').trim() || null,
-        repasse_automatico: !!f.repasse_automatico,
+        repasse_automatico: f.modo !== 'desligado',
+        repasse_modo: f.modo === 'diario' ? 'diario' : 'a_cada_pagamento',
         repasse_minimo: Number(String(f.repasse_minimo ?? 10).replace(',', '.')) || 0,
         updated_at: new Date().toISOString(),
       }).eq('id', true))
@@ -107,13 +109,16 @@ function Configuracao() {
           <Campo rotulo="Seu walletId no Asaas" ajuda="Asaas → Integrações → Chave de API → walletId.">
             <Entrada value={f.split_wallet_id ?? ''} onChange={(e) => setF({ ...f, split_wallet_id: e.target.value })} />
           </Campo>
-          <Campo rotulo="Repasse mínimo (R$)" ajuda="Saldo menor que isso espera o próximo dia.">
+          <Campo rotulo="Repasse mínimo (R$)" ajuda="Saldo menor que isso espera juntar mais.">
             <Entrada inputMode="decimal" value={f.repasse_minimo ?? ''} onChange={(e) => setF({ ...f, repasse_minimo: e.target.value })} />
           </Campo>
-          <label className="flex items-center gap-2 self-center text-sm">
-            <input type="checkbox" className="size-4 accent-brand-600" checked={!!f.repasse_automatico} onChange={(e) => setF({ ...f, repasse_automatico: e.target.checked })} />
-            Repassar o saldo das academias todo dia às 10h
-          </label>
+          <Campo rotulo="Quando mandar o dinheiro para as academias">
+            <Selecao value={f.modo} onChange={(e) => setF({ ...f, modo: e.target.value })} opcoes={[
+              { valor: 'a_cada_pagamento', rotulo: 'Na hora, a cada pagamento' },
+              { valor: 'diario', rotulo: 'Uma vez por dia (10h)' },
+              { valor: 'desligado', rotulo: 'Desligado (só manual)' },
+            ]} />
+          </Campo>
         </div>
         <Botao className="w-full" carregando={salvando} onClick={salvar}>Salvar</Botao>
       </div>

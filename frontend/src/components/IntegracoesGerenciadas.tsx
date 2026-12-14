@@ -248,7 +248,7 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
               <div className="rounded-xl bg-emerald-50 p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-emerald-800">Saldo a transferir</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-900">{extra?.saldo == null ? '—' : moeda(extra.saldo)}</p>
-                <p className="text-xs text-emerald-800">Vai para a conta da academia todo dia às 10h.</p>
+                <p className="text-xs text-emerald-800">Vai sozinho para a conta da academia assim que o pagamento cai.</p>
               </div>
               <div className="rounded-xl border border-stone-200 p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Recebe em</p>

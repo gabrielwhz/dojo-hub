@@ -1,5 +1,7 @@
 // Todo dia (pg_cron, 10:00 BRT): transfere o saldo de cada academia com subconta
 // aprovada para a chave Pix / conta bancária cadastrada por ela.
+// No modo "a cada pagamento" o repasse já acontece na hora (webhook-pagamento);
+// esta rotina continua como rede de segurança para saldos que ficaram para trás.
 // Deploy:  supabase functions deploy repassar-saldos
 import { adminClient, json, mesmoToken } from "../_shared/comum.ts";
 import { repassarAcademia } from "../_shared/plataforma.ts";
