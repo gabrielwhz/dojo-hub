@@ -227,4 +227,48 @@ do $$ begin perform count(*) from selfie_sessoes; raise exception 'deveria falha
 exception when insufficient_privilege then raise notice '12. visitante não lê a tabela de selfies'; end $$;
 reset role;
 
+-- ---------- 13. Notificações e convites
+reset role;
+insert into academy_invites (academy_id, email, papel) select id, 'novo@professor.com', 'professor' from academies where nome like '%Bushido%';
+insert into auth.users values ('eeeeeeee-0000-0000-0000-000000000005', 'novo@professor.com');
+set role authenticated; set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000005';
+select '13. sem academia' t, count(*) from minhas_academias();
+select '13. avisos visíveis' t, count(*) from avisos_sistema;
+select '13. meus convites' t, academia_nome, papel from meus_convites();
+insert into avisos_lidos (aviso_id, user_id) select id, auth.uid() from avisos_sistema;
+select '13. lidos' t, count(*) from avisos_lidos;
+do $$ begin insert into avisos_sistema (titulo, mensagem) values ('Teste', 'x'); raise exception 'deveria falhar';
+exception when insufficient_privilege then raise notice '13. usuário comum não publica aviso'; end $$;
+select aceitar_convite((select token from meus_convites() limit 1)) is not null as aceitou;
+select '13. após aceitar' t, (select count(*) from meus_convites()) convites, (select count(*) from minhas_academias()) academias;
+reset role;
+insert into admins_plataforma (user_id) values ('aaaaaaaa-0000-0000-0000-000000000001');
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+insert into avisos_sistema (titulo, mensagem, tipo) values ('Nova versão no ar', 'Agora com graduações editáveis.', 'novidade');
+select '13. admin publicou' t, count(*) from avisos_sistema;
+reset role;
+
+-- ---------- 14. Graduações
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+create temp table if not exists al14 as select id from alunos where nome = 'Pedro Souza';
+select '14. faixa inicial (aceite)' t, g.nome, h.data_exame, h.observacao from historico_graduacoes h join graduacoes g on g.id = h.graduacao_id where h.aluno_id = (select id from al14);
+select '14. exame em lote' t, registrar_exame_faixa((select academy_id from alunos where id=(select id from al14)), current_date - 30, 'Sensei Carlos', 'Exame de dezembro',
+   jsonb_build_array(jsonb_build_object('aluno_id', (select id from al14), 'graduacao_id', (select id from graduacoes where ordem=2 and academy_id=(select academy_id from alunos where id=(select id from al14)))))) qtd;
+select '14. faixa atual' t, g.nome from alunos a join graduacoes g on g.id = a.graduacao_id where a.id = (select id from al14);
+-- muda a data do exame para ANTES da faixa inicial → a faixa atual volta a ser a inicial (mais recente)
+update historico_graduacoes set data_exame = current_date - 400 where aluno_id = (select id from al14) and examinador = 'Sensei Carlos';
+select '14. após mudar data' t, g.nome from alunos a join graduacoes g on g.id = a.graduacao_id where a.id = (select id from al14);
+-- edita a faixa do registro inicial para Laranja (ordem 4)
+update historico_graduacoes set graduacao_id = (select id from graduacoes where ordem=4 and academy_id=historico_graduacoes.academy_id)
+ where aluno_id = (select id from al14) and observacao like 'Faixa inicial%';
+select '14. após editar faixa' t, g.nome from alunos a join graduacoes g on g.id = a.graduacao_id where a.id = (select id from al14);
+-- remove o registro mais recente → volta para a amarela
+delete from historico_graduacoes where aluno_id = (select id from al14) and observacao like 'Faixa inicial%';
+select '14. após remover' t, g.nome from alunos a join graduacoes g on g.id = a.graduacao_id where a.id = (select id from al14);
+delete from historico_graduacoes where aluno_id = (select id from al14);
+select '14. sem histórico' t, graduacao_id is null sem_faixa from alunos where id = (select id from al14);
+do $$ begin perform registrar_exame_faixa((select academy_id from alunos limit 1), current_date + 5, null, null, '[]'); raise exception 'x';
+exception when others then raise notice '14. data no futuro bloqueada: %', sqlerrm; end $$;
+reset role;
+
 select 'FIM' t, 'todos os testes passaram' resultado;

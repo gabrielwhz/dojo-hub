@@ -2,8 +2,9 @@ import { ReactNode, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Users, ClipboardList, Wallet, MessageCircle, Trophy, Settings, MapPin,
-  LogOut, Menu, X, ChevronsUpDown, Plus,
+  LogOut, Menu, X, ChevronsUpDown, Plus, Bell,
 } from 'lucide-react'
+import { useNotificacoes } from '../lib/notificacoes'
 import { useAcademia, useAuth } from '../contexts/Sessao'
 import { PAPEIS } from '../lib/formato'
 
@@ -13,6 +14,7 @@ export default function Layout() {
   const { academia, academias, trocarAcademia, dojos, dojoId, setDojoId, pode } = useAcademia()
   const { sessao, sair } = useAuth()
   const [menuAberto, setMenuAberto] = useState(false)
+  const { naoLidas } = useNotificacoes()
   const nav = useNavigate()
 
   const itens: Item[] = [
@@ -38,11 +40,11 @@ export default function Layout() {
         <label className="relative block">
           <select
             value={academia?.id ?? ''}
-            onChange={(e) => (e.target.value === '__nova' ? nav('/nova-academia') : trocarAcademia(e.target.value))}
+            onChange={(e) => (e.target.value === '__inicio' ? nav('/inicio') : trocarAcademia(e.target.value))}
             className="w-full appearance-none rounded-lg bg-brand-900 py-2.5 pl-3 pr-8 text-sm font-medium text-white outline-none ring-1 ring-brand-800 focus:ring-brand-400"
           >
             {academias.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-            <option value="__nova">+ Criar outra academia</option>
+            <option value="__inicio">Início · criar outra academia…</option>
           </select>
           <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-3 size-4 text-brand-300" />
         </label>
@@ -90,6 +92,11 @@ export default function Layout() {
             <Plus className="size-4" /> Cadastre seu primeiro dojô
           </button>
         )}
+        {/* Sino de notificações */}
+        <button onClick={() => nav('/notificacoes')} title="Notificações" className="relative ml-auto rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-800">
+          <Bell className="size-5" />
+          {naoLidas > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{naoLidas > 9 ? '9+' : naoLidas}</span>}
+        </button>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8"><Outlet /></main>

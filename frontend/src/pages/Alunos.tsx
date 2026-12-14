@@ -1,7 +1,8 @@
 import AjudaPagina from '../components/Ajuda'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Copy, ExternalLink, Plus, Search } from 'lucide-react'
+import { Award, Copy, ExternalLink, Plus, Search } from 'lucide-react'
+import ModalExameFaixa from '../components/ExameFaixa'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAoVivo } from '../lib/aoVivo'
@@ -18,13 +19,14 @@ export default function Alunos() {
   const [status, setStatus] = useState('ativo')
   const [grad, setGrad] = useState('')
   const [novo, setNovo] = useState(false)
+  const [exame, setExame] = useState(false)
   const [dojoNovo, setDojoNovo] = useState('')
 
   const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     let q = supabase.from('v_alunos').select('*').eq('academy_id', academia!.id).order('nome')
     if (dojoId) q = q.eq('dojo_id', dojoId)
     const alunos = checar(await q) as any[]
-    const graduacoes = checar(await supabase.from('graduacoes').select('id, nome, cor_hex, ordem').eq('academy_id', academia!.id).order('ordem')) as any[]
+    const graduacoes = checar(await supabase.from('graduacoes').select('id, nome, cor_hex, ordem, kyu_dan, ativo').eq('academy_id', academia!.id).order('ordem')) as any[]
     let fin: Record<string, string> = {}
     if (pode.financeiro) {
       const f = checar(await supabase.from('v_alunos_financeiro').select('aluno_id, situacao_geral').eq('academy_id', academia!.id)) as any[]
@@ -52,10 +54,13 @@ export default function Alunos() {
   return (
     <>
       <Cabecalho titulo="Alunos" subtitulo={dados ? `${lista.length} de ${dados.alunos.length} aluno(s)` : undefined}
-        acoes={pode.gerir && <Botao icone={<Plus className="size-4" />} onClick={() => { setDojoNovo(dojoId ?? dojos[0]?.id ?? ''); setNovo(true) }}>Nova matrícula</Botao>} />
+        acoes={<>
+          {pode.ensinar && <Botao variante="secundario" icone={<Award className="size-4" />} onClick={() => setExame(true)}>Exame de faixa</Botao>}
+          {pode.gerir && <Botao icone={<Plus className="size-4" />} onClick={() => { setDojoNovo(dojoId ?? dojos[0]?.id ?? ''); setNovo(true) }}>Nova matrícula</Botao>}
+        </>} />
       <AjudaPagina id="alunos" passos={[
           <>Lista de alunos com idade, faixa, responsável e situação financeira. Clique em um aluno para abrir a ficha completa.</>,
-          <>Na ficha do aluno: foto e faixa (só ADM e professor), professores, matrícula, cobranças e documentos.</>,
+          <>Na ficha do aluno: foto e graduações (só ADM e professor), professores, matrícula, cobranças e documentos. Em <b>Exame de faixa</b>, registre a graduação de vários alunos de uma vez.</>,
           <><b>Nova matrícula</b> abre a ficha online do dojô (para o responsável preencher e assinar no balcão) ou copia o link para enviar.</>,
         ]} />
 
@@ -102,6 +107,11 @@ export default function Alunos() {
           </Tabela>
         )}
       </Cartao>
+
+      {exame && dados && (
+        <ModalExameFaixa faixas={dados.graduacoes} alunos={dados.alunos.filter((a) => a.status === 'ativo')}
+          onFechar={() => setExame(false)} onSalvo={() => { setExame(false); recarregar() }} />
+      )}
 
       <Modal aberto={novo} onFechar={() => setNovo(false)} titulo="Nova matrícula"
         rodape={<Botao variante="secundario" onClick={() => setNovo(false)}>Fechar</Botao>}>

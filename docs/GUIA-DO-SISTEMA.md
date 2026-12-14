@@ -67,9 +67,21 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
 
 ## 4. Cada tela do sistema: para que serve e o que acontece por trás
 
-### Entrar / Criar conta / Criar academia
-- **Tela:** login por e-mail e senha.
-- **Por trás:** o Supabase Auth cria o usuário. A função `criar_academia()` cria a academia e coloca você como `dono`.
+### Entrar / Início / Criar academia
+- **Tela:** login por e-mail e senha. Quem ainda não tem academia cai na tela **Início**, que mostra:
+  - o botão **Criar minha academia**;
+  - os **convites** recebidos, com Aceitar e Recusar;
+  - os **avisos do sistema**.
+- **Por trás:** o Supabase Auth cria o usuário. A função `criar_academia()` cria a academia e coloca você como `dono`. A função `meus_convites()` lista os convites feitos para o seu e-mail.
+
+### Notificações (sino 🔔 no topo)
+- **Avisos do sistema** (tabela `avisos_sistema`): novidades, manutenções e dicas para **todos** os usuários. Só os **administradores da plataforma** publicam, pela própria tela de notificações (botão **Publicar aviso**).
+- Para se tornar administrador da plataforma, rode uma vez no SQL Editor:
+  ```sql
+  insert into public.admins_plataforma (user_id)
+  select id from auth.users where email = 'SEU_EMAIL@exemplo.com';
+  ```
+- O número vermelho no sino mostra os avisos não lidos mais os convites. Ao abrir a tela, os avisos são marcados como lidos (tabela `avisos_lidos`).
 
 ### Painel
 - **Tela:** números do dia (alunos ativos, fichas para aprovar, inadimplência, aniversariantes).
@@ -90,7 +102,10 @@ As funções `tem_papel(...)` e `acessa_dojo(...)` (arquivo `…01_nucleo.sql`) 
 
 ### Alunos
 - **Tela:** lista com idade, faixa, responsável e situação financeira. Clique para abrir a ficha.
-- **Ficha do aluno:** foto, faixa (com histórico), professores, matrícula, cobranças, contratos e documentos.
+- **Ficha do aluno:** foto, graduações, professores, matrícula, cobranças, contratos e documentos.
+- **Graduações:** o **histórico** é quem manda. A faixa atual é sempre a da graduação com a **data mais recente**.
+  - **Registrar**, **editar** (faixa, data, examinador, observação) e **remover** uma graduação: o banco ajusta a faixa atual sozinho (gatilho `trg_historico_graduacoes_faixa`).
+  - **Exame de faixa** (tela Alunos): registra a graduação de vários alunos de uma vez, com a próxima faixa já sugerida (função `registrar_exame_faixa`).
 - **Por trás:** a view `v_alunos` junta aluno, dojô, faixa e responsável, e calcula a **idade** pela data de nascimento (a idade não é guardada, porque mudaria todo ano).
 
 ### Matrículas

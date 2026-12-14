@@ -7,6 +7,7 @@ import { useAcademia } from '../contexts/Sessao'
 import { FORMAS, data, mascaraCpf, mascaraTelefone, reais } from '../lib/formato'
 import { TabelaCobrancas, ModalCobrancaAvulsa } from '../components/Cobrancas'
 import { imprimirContrato } from '../lib/contrato'
+import GraduacoesAluno, { Faixinha } from '../components/Graduacoes'
 import {
   AreaTexto, Avatar, Botao, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao,
   StatusMatricula, useAviso,
@@ -34,7 +35,7 @@ export default function AlunoDetalhe() {
     const aluno = checar(await supabase.from('alunos').select('*').eq('id', id).single()) as any
     const [grads, hist, resps, mats, planos] = await Promise.all([
       supabase.from('graduacoes').select('*').eq('academy_id', aluno.academy_id).order('ordem'),
-      supabase.from('historico_graduacoes').select('*, graduacoes(nome, cor_hex)').eq('aluno_id', id).order('data_exame', { ascending: false }),
+      supabase.from('historico_graduacoes').select('*, graduacoes(nome, cor_hex, kyu_dan, ordem)').eq('aluno_id', id).order('data_exame', { ascending: false }),
       supabase.from('aluno_responsaveis').select('*, responsaveis(*)').eq('aluno_id', id),
       supabase.from('matriculas').select('*, planos(nome)').eq('aluno_id', id).order('created_at', { ascending: false }),
       supabase.from('planos').select('id, nome, valor_mensal').eq('academy_id', aluno.academy_id).eq('ativo', true),
@@ -83,13 +84,6 @@ export default function AlunoDetalhe() {
       checar(await supabase.from('alunos').update({ foto_path: caminho }).eq('id', aluno.id))
       aviso.ok('Foto atualizada'); recarregar()
     } catch (e) { aviso.erro(e as Error) } finally { setEnviando(false) }
-  }
-
-  async function mudarGraduacao(gid: string) {
-    try {
-      checar(await supabase.from('alunos').update({ graduacao_id: gid || null }).eq('id', aluno.id))
-      aviso.ok('Graduação atualizada e registrada no histórico'); recarregar()
-    } catch (e) { aviso.erro(e as Error) }
   }
 
   async function salvarAluno() {
@@ -171,8 +165,8 @@ export default function AlunoDetalhe() {
             </div>
             <p className="mt-1 text-stone-500">{anos} anos · nascido(a) em {data(aluno.data_nascimento)} · {dojo?.nome}</p>
             {gradAtual && (
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-stone-200 py-1 pl-1 pr-3 text-sm">
-                <span className="h-4 w-8 rounded-full ring-1 ring-black/10" style={{ background: gradAtual.cor_hex }} />
+              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-stone-200 py-1 pl-1.5 pr-3 text-sm">
+                <Faixinha cor={gradAtual.cor_hex} />
                 {gradAtual.nome} {gradAtual.kyu_dan && <span className="text-stone-400">· {gradAtual.kyu_dan}</span>}
               </div>
             )}
@@ -253,26 +247,8 @@ export default function AlunoDetalhe() {
         </div>
 
         <div className="space-y-6">
-          {/* Graduação (campo do ADM) */}
-          <Cartao titulo="Graduação">
-            <div className="p-5">
-              {pode.ensinar ? (
-                <Selecao value={aluno.graduacao_id ?? ''} onChange={(e) => mudarGraduacao(e.target.value)} vazio="Sem graduação"
-                  opcoes={grads.map((g: any) => ({ valor: g.id, rotulo: `${g.nome}${g.kyu_dan ? ` (${g.kyu_dan})` : ''}` }))} />
-              ) : <p className="text-sm">{gradAtual?.nome ?? '—'}</p>}
-              <h4 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-stone-500">Histórico</h4>
-              <ol className="space-y-2">
-                {hist.length === 0 && <li className="text-sm text-stone-500">Sem registros.</li>}
-                {hist.map((h: any) => (
-                  <li key={h.id} className="flex items-center gap-2 text-sm">
-                    <span className="h-2.5 w-5 rounded-sm ring-1 ring-black/10" style={{ background: h.graduacoes?.cor_hex }} />
-                    <span className="flex-1">{h.graduacoes?.nome}</span>
-                    <span className="text-xs text-stone-500">{data(h.data_exame)}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </Cartao>
+          {/* Graduação: histórico editável (faixa atual = graduação mais recente) */}
+          <GraduacoesAluno aluno={aluno} faixas={grads} historico={hist} podeEditar={pode.ensinar} onMudou={recarregar} />
 
           {/* Professores e ranking */}
           <Cartao titulo="Professores" acao={<Link to="/ranking" className="text-xs font-medium text-brand-700 hover:underline">{pontosRanking} pts no ranking</Link>}>

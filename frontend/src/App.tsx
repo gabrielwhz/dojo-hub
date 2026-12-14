@@ -15,6 +15,8 @@ import Ranking from './pages/ranking/Ranking'
 import RankingPublico from './pages/publico/RankingPublico'
 import SelfieCelular from './pages/publico/SelfieCelular'
 import NovaSenha from './pages/NovaSenha'
+import Inicio from './pages/Inicio'
+import Notificacoes from './pages/Notificacoes'
 import Configuracoes from './pages/config/Configuracoes'
 import FichaMatricula from './pages/publico/FichaMatricula'
 import AceitarConvite from './pages/publico/AceitarConvite'
@@ -27,7 +29,8 @@ function Protegido() {
   const loc = useLocation()
   if (!pronto || (sessao && carregando)) return <Carregando />
   if (!sessao) return <Navigate to={`/entrar?voltar=${encodeURIComponent(loc.pathname)}`} replace />
-  if (academias.length === 0) return <Navigate to="/nova-academia" replace />
+  // Sem academia: vai para a tela Início (notificações + criar academia)
+  if (academias.length === 0) return <Navigate to="/inicio" replace />
   return <Layout />
 }
 
@@ -62,6 +65,7 @@ export default function App() {
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/convite/:token" element={<SoLogado><AceitarConvite /></SoLogado>} />
       <Route path="/nova-academia" element={<SoLogado><CriarAcademia /></SoLogado>} />
+      <Route path="/inicio" element={<SoLogado><Inicio /></SoLogado>} />
 
       {/* Painel da academia */}
       <Route element={<Protegido />}>
@@ -74,6 +78,7 @@ export default function App() {
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/ranking" element={<Ranking />} />
         <Route path="/configuracoes" element={<Configuracoes />} />
+        <Route path="/notificacoes" element={<Notificacoes />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

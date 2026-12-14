@@ -1,12 +1,11 @@
 import { FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { checar, supabase } from '../lib/supabase'
-import { useAcademia, useAuth } from '../contexts/Sessao'
+import { useAcademia } from '../contexts/Sessao'
 import { Botao, Campo, Entrada, Erro } from '../components/ui'
 
 export default function CriarAcademia() {
   const { recarregar, trocarAcademia, academias } = useAcademia()
-  const { sair } = useAuth()
   const nav = useNavigate()
   const [nome, setNome] = useState('')
   const [primeiroDojo, setPrimeiroDojo] = useState('')
@@ -56,9 +55,7 @@ export default function CriarAcademia() {
         </div>
         <Botao type="submit" carregando={carregando} className="w-full">Criar academia</Botao>
         <div className="text-center text-sm">
-          {academias.length > 0
-            ? <button type="button" onClick={() => nav('/')} className="text-stone-500 hover:underline">Voltar ao painel</button>
-            : <button type="button" onClick={sair} className="text-stone-500 hover:underline">Sair</button>}
+          <button type="button" onClick={() => nav(academias.length > 0 ? '/' : '/inicio')} className="text-stone-500 hover:underline">← Voltar</button>
         </div>
       </form>
     </div>
