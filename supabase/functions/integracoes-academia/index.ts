@@ -46,7 +46,10 @@ Deno.serve(async (req) => {
     const { data: membro } = await db.from("academy_members").select("papel")
       .eq("academy_id", academia).eq("user_id", auth.user.id);
     const papeis = (membro ?? []).map((m: any) => m.papel);
-    if (!papeis.some((p: string) => p === "dono" || p === "admin")) return json({ erro: "Só o dono ou um administrador da academia pode mexer nas integrações." }, 403);
+    // Papel "financeiro" só consulta (situação e saldo, na aba Boleto e Pix do Financeiro)
+    const soLeitura = acao === "pg_status" || acao === "pg_saldo";
+    if (!papeis.some((p: string) => p === "dono" || p === "admin" || (soLeitura && p === "financeiro")))
+      return json({ erro: "Só o dono ou um administrador da academia pode mexer nas integrações." }, 403);
     const ehDono = papeis.includes("dono");
 
     switch (acao) {

@@ -8,6 +8,7 @@ import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { FORMAS, data, hojeISO, mesAno, primeiroDiaMes, reais, somaMes } from '../lib/formato'
 import { ModalCobrancaAvulsa, TabelaCobrancas } from '../components/Cobrancas'
+import RecebimentosOnline from '../components/RecebimentosOnline'
 import {
   Abas, Botao, Cabecalho, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Indicador, Modal, Selecao, Tabela, Td, useAviso,
 } from '../components/ui'
@@ -19,7 +20,9 @@ const nomeMes = (iso: string) => {
 
 export default function Financeiro() {
   const [params] = useSearchParams()
-  const [aba, setAba] = useState('cobrancas')
+  const { academia } = useAcademia()
+  const verRecebimentos = ['dono', 'admin', 'financeiro'].includes(academia?.papel ?? '')
+  const [aba, setAba] = useState(params.get('aba') === 'recebimentos' ? 'recebimentos' : 'cobrancas')
   const [mes, setMes] = useState(primeiroDiaMes())
   return (
     <>
@@ -36,8 +39,13 @@ export default function Financeiro() {
           <>Pagou em dinheiro? Clique em <b>Receber</b>. O valor entra no caixa e o boleto é cancelado no banco.</>,
           <>Na aba <b>Caixa</b>, lance também as despesas (aluguel, material…) para ver o saldo do mês.</>,
         ]} />
-      <Abas ativa={aba} onChange={setAba} abas={[{ id: 'cobrancas', rotulo: 'Cobranças' }, { id: 'caixa', rotulo: 'Caixa' }, { id: 'resumo', rotulo: 'Resumo anual' }]} />
+      <Abas ativa={aba} onChange={setAba} abas={[
+        { id: 'cobrancas', rotulo: 'Cobranças' },
+        ...(verRecebimentos ? [{ id: 'recebimentos', rotulo: 'Boleto e Pix' }] : []),
+        { id: 'caixa', rotulo: 'Caixa' }, { id: 'resumo', rotulo: 'Resumo anual' },
+      ]} />
       {aba === 'cobrancas' && <AbaCobrancas mes={mes} situacaoInicial={params.get('situacao') ?? ''} />}
+      {aba === 'recebimentos' && verRecebimentos && <RecebimentosOnline mes={mes} />}
       {aba === 'caixa' && <AbaCaixa mes={mes} />}
       {aba === 'resumo' && <AbaResumo />}
     </>

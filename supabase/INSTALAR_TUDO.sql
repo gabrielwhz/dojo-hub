@@ -6,7 +6,7 @@
 --  (RLS), matrículas e ficha online, contratos, financeiro, fila de WhatsApp,
 --  storage (fotos/contratos/documentos), ranking e as rotinas automáticas.
 --
---  Conteúdo = supabase/migrations/01…19, na ordem.
+--  Conteúdo = supabase/migrations/01…20, na ordem.
 -- #############################################################################
 
 
@@ -4320,5 +4320,23 @@ from public.alunos a
 left join public.v_cobrancas vc on vc.aluno_id = a.id
 group by a.id;
 grant select on public.v_alunos_financeiro to authenticated;
+
+-- =============================================================================
+-- 20 · Aba "Boleto e Pix" no Financeiro
+-- Quem tem papel financeiro também passa a ver as transferências (repasses)
+-- da academia, e a tabela entra no tempo real para a tela se atualizar sozinha.
+-- =============================================================================
+drop policy if exists repasses_select on public.repasses;
+create policy repasses_select on public.repasses for select
+  using (public.tem_papel(academy_id, public.papeis_financeiro()) or public.eh_admin_plataforma());
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'repasses') then
+    alter publication supabase_realtime add table public.repasses;
+  end if;
+end $$;
 
 select 'Instalação concluída! Agora abra o sistema e crie sua conta.' as resultado;
