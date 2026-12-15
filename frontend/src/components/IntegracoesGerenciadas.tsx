@@ -6,13 +6,13 @@
 // As chaves ficam no servidor (edge function "integracoes-academia").
 // =============================================================================
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRightLeft, CheckCircle2, ExternalLink, FileCheck2, Landmark, MessageCircle, QrCode, RefreshCw, Send, Smartphone, Unplug, Wallet } from 'lucide-react'
+import { ArrowRightLeft, CheckCircle2, ExternalLink, Landmark, MessageCircle, QrCode, RefreshCw, Send, Smartphone, Unplug, Wallet } from 'lucide-react'
 import { supabase, checar } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAcademia } from '../contexts/Sessao'
 import { buscarCep, data, reais as moeda } from '../lib/formato'
 import {
-  descreverDestino, Destino, Documento, integracao, ROTULO_DOC, ROTULO_STATUS_PAGAMENTO, StatusIntegracoes, StatusPagamento,
+  descreverDestino, Destino, Documento, integracao, ROTULO_STATUS_PAGAMENTO, StatusIntegracoes, StatusPagamento,
 } from '../lib/integracoes'
 import { Botao, Campo, Carregando, Cartao, confirmar, Entrada, Etiqueta, Modal, Selecao, useAviso } from './ui'
 
@@ -215,7 +215,7 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
     } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
   }
 
-  const cor = { nao_iniciado: 'cinza', documentos_pendentes: 'amarelo', em_analise: 'azul', aprovada: 'verde', rejeitada: 'vermelho' } as const
+  const cor = { nao_iniciado: 'cinza', documentos_pendentes: 'azul', em_analise: 'azul', aprovada: 'verde', rejeitada: 'vermelho' } as const
   return (
     <Cartao titulo={<span className="flex items-center gap-2"><Wallet className="size-4 text-brand-600" /> Receber pagamentos (boleto e Pix)</span>}
       acao={usaContaPropria ? <Etiqueta cor="azul">Conta própria</Etiqueta> : <Etiqueta cor={cor[status]}>{ROTULO_STATUS_PAGAMENTO[status]}</Etiqueta>}>
@@ -228,7 +228,7 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
             </p>
             <ol className="space-y-1.5 text-xs text-stone-600">
               <li><b>1.</b> Preencha os dados de quem recebe (CPF ou CNPJ da academia).</li>
-              <li><b>2.</b> Envie foto do documento e uma selfie, pelo celular. É exigência do Banco Central.</li>
+              <li><b>2.</b> Confirme a identidade do responsável (foto do documento e selfie, pelo celular), se o Asaas pedir.</li>
               <li><b>3.</b> Informe a chave Pix ou conta bancária que vai receber o dinheiro.</li>
             </ol>
             {usaContaPropria && <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-900">Hoje a academia usa a própria conta Asaas configurada em "Opções avançadas". Ela continua funcionando até você ativar aqui.</p>}
@@ -239,15 +239,7 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
         )}
 
         {(status === 'documentos_pendentes' || status === 'em_analise' || status === 'rejeitada') && (
-          <>
-            <p className="text-sm text-stone-600">
-              {status === 'documentos_pendentes' && <>Falta enviar os documentos. Toque em cada item abaixo, de preferência <b>pelo celular</b>, e siga as instruções.</>}
-              {status === 'em_analise' && <>Documentos enviados! O Asaas está analisando, o que costuma levar de algumas horas a 2 dias úteis. Você não precisa fazer nada agora.</>}
-              {status === 'rejeitada' && <>O cadastro foi recusado na análise. Confira os documentos marcados como recusados e envie de novo, ou fale com o suporte.</>}
-            </p>
-            <ListaDocumentos docs={st?.documentos ?? []} />
-            <Botao variante="secundario" className="w-full" icone={<RefreshCw className="size-4" />} carregando={ocupado === 'st'} onClick={atualizar}>Já enviei, atualizar situação</Botao>
-          </>
+          <EmAnalise st={st!} onAprovada={() => { aviso.ok('Conta aprovada! A academia já pode receber por boleto e Pix.'); onMudou() }} />
         )}
 
         {status === 'aprovada' && (
@@ -300,26 +292,73 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
   )
 }
 
-function ListaDocumentos({ docs }: { docs: Documento[] }) {
-  if (!docs.length) return <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-500">A lista de documentos aparece em alguns segundos. Clique em "atualizar situação".</p>
+/**
+ * Conta de recebimento esperando aprovação. A tela se atualiza sozinha.
+ * Só pede algo à academia quando o Asaas exige a confirmação de identidade
+ * (foto do documento + selfie), que é obrigatória na conta de verdade.
+ */
+function EmAnalise({ st, onAprovada }: { st: NonNullable<StatusIntegracoes['pagamento']>; onAprovada: () => void }) {
+  const { academia } = useAcademia()
+  const [docs, setDocs] = useState<Documento[]>(st.documentos ?? [])
+  const [status, setStatus] = useState<StatusPagamento>(st.status)
+  const [ultima, setUltima] = useState(Date.now())
+  const [agora, setAgora] = useState(Date.now())
+
+  useEffect(() => {
+    let vivo = true
+    async function verificar() {
+      if (document.hidden) return
+      try {
+        const r = await integracao<{ status: StatusPagamento; documentos?: Documento[] }>('pg_status', { academia: academia!.id })
+        if (!vivo) return
+        setUltima(Date.now()); setStatus(r.status); setDocs(r.documentos ?? [])
+        if (r.status === 'aprovada') onAprovada()
+      } catch { /* tenta de novo na próxima rodada */ }
+    }
+    verificar()
+    const t = setInterval(verificar, 20000)
+    const relogio = setInterval(() => setAgora(Date.now()), 5000)
+    return () => { vivo = false; clearInterval(t); clearInterval(relogio) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [academia?.id])
+
+  // Identidade pendente: o Asaas pede foto do documento e selfie (só na conta de verdade)
+  const pendente = docs.find((d) => (d.status === 'NOT_SENT' || d.status === 'PENDING' || d.status === 'REJECTED') && d.link)
+  const segundos = Math.max(0, Math.round((agora - ultima) / 1000))
+
+  if (status === 'rejeitada' && !pendente) {
+    return <p className="rounded-xl bg-red-50 p-4 text-sm text-red-900">O cadastro foi recusado na análise do Asaas. Fale com o suporte do sistema para entender o motivo.</p>
+  }
+  if (pendente && !st.sandbox) {
+    return (
+      <div className="space-y-3">
+        <div className="rounded-xl bg-amber-50 p-4">
+          <p className="font-semibold text-amber-900">{status === 'rejeitada' ? 'Precisamos de uma nova foto' : 'Falta só 1 passo: confirmar a identidade'}</p>
+          <p className="mt-1 text-sm text-amber-900">
+            {status === 'rejeitada' ? 'A foto enviada não foi aceita. Envie de novo, com boa luz e o documento inteiro aparecendo.'
+              : 'O Banco Central exige uma foto do documento e uma selfie do responsável. Leva uns 2 minutos, pelo celular.'}
+          </p>
+        </div>
+        <a href={pendente.link!} target="_blank" rel="noreferrer"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700">
+          Confirmar identidade <ExternalLink className="size-4" />
+        </a>
+        <p className="text-center text-xs text-stone-500">Depois de enviar, volte aqui: esta tela se atualiza sozinha.</p>
+      </div>
+    )
+  }
   return (
-    <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200">
-      {docs.map((d) => {
-        const ok = d.status === 'APPROVED' || d.status === 'AWAITING_APPROVAL'
-        return (
-          <li key={d.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-            <FileCheck2 className={`size-4 shrink-0 ${ok ? 'text-emerald-600' : 'text-stone-400'}`} />
-            <span className="flex-1">{d.titulo}</span>
-            <Etiqueta cor={d.status === 'APPROVED' ? 'verde' : d.status === 'AWAITING_APPROVAL' ? 'azul' : d.status === 'REJECTED' ? 'vermelho' : 'amarelo'}>{ROTULO_DOC[d.status] ?? d.status}</Etiqueta>
-            {d.link && !ok && (
-              <a href={d.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700">
-                Enviar <ExternalLink className="size-3" />
-              </a>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <div className="flex items-start gap-3 rounded-xl bg-sky-50 p-4">
+      <RefreshCw className="mt-0.5 size-5 shrink-0 animate-spin text-sky-700 [animation-duration:3s]" />
+      <div>
+        <p className="font-semibold text-sky-900">Conta em análise</p>
+        <p className="mt-0.5 text-sm text-sky-900">
+          {st.sandbox ? 'Aguarde de 5 a 10 minutos.' : 'O Asaas está conferindo os dados. Costuma levar de algumas horas a 2 dias úteis.'}
+          {' '}Você não precisa fazer nada: esta tela se atualiza sozinha.
+        </p>
+        <p className="mt-1 text-xs text-sky-700">Última verificação: {segundos < 10 ? 'agora' : `há ${segundos} s`}</p>
+      </div>
+    </div>
   )
 }
 
@@ -341,7 +380,7 @@ function ModalCadastro({ onFechar, onCriado }: { onFechar: () => void; onCriado:
     setEnviando(true)
     try {
       await integracao('pg_criar', { academia: academia!.id, dados: { ...f, incomeValue: Number(String(f.incomeValue ?? '').replace(/\./g, '').replace(',', '.')) } })
-      aviso.ok('Conta criada! Agora envie os documentos pelos links que aparecem no cartão.')
+      aviso.ok('Conta de recebimento criada! Agora é só aguardar a análise.')
       onCriado()
     } catch (e) { aviso.erro(e as Error) } finally { setEnviando(false) }
   }
@@ -377,7 +416,7 @@ function ModalCadastro({ onFechar, onCriado }: { onFechar: () => void; onCriado:
         </div>
         <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-600">
           Com estes dados abrimos a conta de recebimento da academia no Asaas, instituição de pagamento autorizada pelo Banco Central.
-          No próximo passo você envia foto do documento e uma selfie. O dinheiro das mensalidades é transferido para a conta da academia.
+          Depois disso, o Asaas confere os dados; se pedir, você confirma a identidade com uma foto do documento e uma selfie. O dinheiro das mensalidades é transferido para a conta da academia.
         </p>
       </div>
     </Modal>

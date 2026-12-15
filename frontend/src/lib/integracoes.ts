@@ -33,7 +33,7 @@ export async function integracao<T = any>(acao: string, dados: Record<string, un
 
 export const ROTULO_STATUS_PAGAMENTO: Record<StatusPagamento, string> = {
   nao_iniciado: 'Não ativado',
-  documentos_pendentes: 'Falta enviar documentos',
+  documentos_pendentes: 'Em análise',
   em_analise: 'Em análise',
   aprovada: 'Pronto para receber',
   rejeitada: 'Recusado',

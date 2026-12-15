@@ -107,10 +107,13 @@ export async function sincronizarSubconta(db: SupabaseClient, academyId: string)
   const { data } = await db.rpc("obter_integracao", { p_academy: academyId, p_tipo: "pagamento" });
   const integ = data?.[0];
   if (!integ?.segredo || !integ.config?.gerenciado) return null;
-  const [st, docs] = await Promise.all([
-    asaasSubconta(integ.segredo, "GET", "/myAccount/status").catch(() => null),
-    asaasSubconta(integ.segredo, "GET", "/myAccount/documents").catch(() => null),
-  ]);
+  let st = await asaasSubconta(integ.segredo, "GET", "/myAccount/status").catch(() => null);
+  // Ambiente de testes: aprova a subconta na hora (não existe análise de verdade no Sandbox)
+  if (asaasSandbox() && st?.general !== "APPROVED") {
+    await asaasSubconta(integ.segredo, "POST", "/sandbox/myAccount/approve", {}).catch(() => null);
+    st = await asaasSubconta(integ.segredo, "GET", "/myAccount/status").catch(() => st);
+  }
+  const docs = st?.general === "APPROVED" ? null : await asaasSubconta(integ.segredo, "GET", "/myAccount/documents").catch(() => null);
   const documentos = ((docs?.data ?? []) as any[]).map((d) => ({
     id: d.id, tipo: d.type, titulo: d.title ?? d.description ?? d.type, status: d.status,
     link: d.onboardingUrl ?? null,
