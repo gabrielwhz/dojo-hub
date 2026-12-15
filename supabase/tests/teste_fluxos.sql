@@ -417,4 +417,57 @@ select '17. admin edita a taxa' t, split_valor, split_wallet_id from plataforma_
 reset role;
 delete from admins_plataforma where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 
+-- ---------- 18. Excluir aluno e excluir academia (nome + senha)
+update auth.users set encrypted_password = extensions.crypt('senha-forte-123', extensions.gen_salt('bf'))
+ where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+create temp table t18 as
+select (select academy_id from dojos where slug = 'centro') acad,
+       c.aluno_id, al.nome aluno_nome, c.id cobranca_id
+from cobrancas c join alunos al on al.id = c.aluno_id
+where c.status = 'paga' and c.academy_id = (select academy_id from dojos where slug = 'centro')
+  and exists (select 1 from lancamentos l where l.cobranca_id = c.id)
+limit 1;
+update cobrancas set gateway_id = 'pay_teste_aberto' where id = (
+  select id from cobrancas where aluno_id = (select aluno_id from t18) and status = 'aberta' limit 1);
+grant select on t18 to authenticated;
+select '18. aluno escolhido' t, aluno_nome, (select count(*) from lancamentos where cobranca_id = (select cobranca_id from t18)) lancamentos from t18;
+
+set role authenticated; set request.jwt.claim.sub = 'ffffffff-0000-0000-0000-000000000006';
+select '18. professor NÃO exclui aluno' t, excluir_aluno((select aluno_id from t18), (select aluno_nome from t18), 'senha-forte-123') ->> 'erro' erro;
+
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '18. senha errada' t, excluir_aluno((select aluno_id from t18), (select aluno_nome from t18), 'errada') ->> 'erro' erro;
+select '18. nome errado' t, excluir_aluno((select aluno_id from t18), 'Outro Nome', 'senha-forte-123') ->> 'erro' erro;
+select '18. nome com espaços/maiúsculas + senha certa' t,
+       excluir_aluno((select aluno_id from t18), '  ' || upper((select aluno_nome from t18)) || ' ', 'senha-forte-123') resultado;
+reset role;
+select '18. aluno apagado' t, count(*) = 0 ok from alunos where id = (select aluno_id from t18);
+select '18. caixa mantido' t, count(*) lancamentos, min(descricao) descricao from lancamentos where descricao like '%aluno excluído%';
+select '18. fila de limpeza' t, tipo, dados ? 'gateway_ids' tem_boletos, jsonb_array_length(coalesce(dados -> 'gateway_ids', '[]')) qtd_boletos
+  from limpezas_pendentes order by tipo;
+select '18. log' t, tipo, nome from exclusoes_log;
+
+-- Muitas senhas erradas bloqueiam
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select excluir_academia((select acad from t18), 'x', 'errada') from generate_series(1, 5);
+select '18. bloqueio após 5 erros' t, excluir_academia((select acad from t18), 'x', 'senha-forte-123') ->> 'erro' erro;
+reset role;
+delete from tentativas_senha;
+
+-- Admin (não dono) não exclui academia; o dono exclui
+insert into academy_members (academy_id, user_id, papel) select acad, 'eeeeeeee-0000-0000-0000-000000000008', 'admin' from t18 on conflict do nothing;
+set role authenticated; set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000008';
+select '18. admin NÃO exclui academia' t, excluir_academia((select acad from t18), (select nome from academies where id = (select acad from t18)), 'qualquer') ->> 'erro' erro;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '18. dono: nome errado' t, excluir_academia((select acad from t18), 'Academia Errada', 'senha-forte-123') ->> 'erro' erro;
+select '18. dono exclui a academia' t, excluir_academia((select acad from t18), (select nome from academies where id = (select acad from t18)), 'senha-forte-123') resultado;
+reset role;
+select '18. academia apagada' t, (select count(*) from academies where id = (select acad from t18)) academias,
+       (select count(*) from alunos where academy_id = (select acad from t18)) alunos,
+       (select count(*) from dojos where academy_id = (select acad from t18)) dojos,
+       (select count(*) from integracoes where academy_id = (select acad from t18)) integracoes;
+select '18. fila da academia' t, tipo, dados ->> 'apagar_segredo' apagar_segredo from limpezas_pendentes where academy_id = (select acad from t18) order by tipo, created_at;
+select '18. chave da subconta ainda no cofre (até a fila cancelar os boletos)' t,
+       ler_segredo((select segredo_id from limpezas_pendentes where tipo = 'cancelar_gateway' and dados ? 'apagar_segredo')) is not null ok;
+
 select 'FIM' t, 'todos os testes passaram' resultado;

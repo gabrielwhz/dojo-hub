@@ -1,5 +1,6 @@
+import { ModalExcluirDeVez, ZonaDePerigo } from '../components/ExcluirDeVez'
 import { useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Camera, FileText, Paperclip, Plus, Upload } from 'lucide-react'
 import { checar, supabase, urlAssinada } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
@@ -28,6 +29,8 @@ export default function AlunoDetalhe() {
   const [editResp, setEditResp] = useState<any | null>(null)
   const [editMat, setEditMat] = useState<any | null>(null)
   const [tipoDoc, setTipoDoc] = useState('contrato_pagamento')
+  const [excluindo, setExcluindo] = useState(false)
+  const navegar = useNavigate()
   const [avulsa, setAvulsa] = useState(false)
   const [enviando, setEnviando] = useState(false)
 
@@ -313,6 +316,28 @@ export default function AlunoDetalhe() {
           </div>
         )}
       </Modal>
+
+      {pode.gerir && (
+        <ZonaDePerigo titulo="Excluir aluno de vez"
+          texto="Apaga o aluno, a matrícula, o contrato, as cobranças, as graduações, os pontos do ranking, a foto e os documentos."
+          botao="Excluir aluno" onClick={() => setExcluindo(true)} />
+      )}
+      <ModalExcluirDeVez aberto={excluindo} onFechar={() => setExcluindo(false)} titulo="Excluir aluno de vez"
+        nome={aluno.nome} rotuloNome="o nome do aluno"
+        avisos={[
+          <>Some do sistema: matrícula, contrato assinado, cobranças, histórico de graduações, pontos no ranking, foto e documentos.</>,
+          <>Boletos e Pix <b>em aberto</b> são cancelados no banco, para ninguém pagar por engano.</>,
+          <>O dinheiro que <b>já entrou no caixa continua lá</b>, marcado como "aluno excluído", para o seu financeiro não mudar.</>,
+          <>Se a ideia é só parar de cobrar, prefira <b>cancelar a matrícula</b>: o histórico fica guardado.</>,
+        ]}
+        onConfirmar={async (nome, senha) => {
+          const { data, error } = await supabase.rpc('excluir_aluno', { p_aluno: aluno.id, p_nome: nome, p_senha: senha })
+          if (error) return error.message
+          if (!(data as any)?.ok) return (data as any)?.erro ?? 'Não foi possível excluir.'
+          aviso.ok(`${aluno.nome} foi excluído(a).`)
+          navegar('/alunos')
+          return null
+        }} />
 
       <Modal aberto={!!editResp} onFechar={() => setEditResp(null)} titulo="Editar responsável"
         rodape={<><Botao variante="secundario" onClick={() => setEditResp(null)}>Cancelar</Botao><Botao onClick={salvarResp}>Salvar</Botao></>}>

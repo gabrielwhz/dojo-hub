@@ -1,13 +1,15 @@
+import { ModalExcluirDeVez, ZonaDePerigo } from '../../components/ExcluirDeVez'
 import { CartaoPagamentos, CartaoWhatsApp, useStatusIntegracoes } from '../../components/IntegracoesGerenciadas'
 import AjudaPagina from '../../components/Ajuda'
 import { useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Upload } from 'lucide-react'
 import { checar, supabase, urlPublicaLogo } from '../../lib/supabase'
 import { useCarregar } from '../../lib/useCarregar'
 import { useAcademia } from '../../contexts/Sessao'
 import { PAPEIS, reais } from '../../lib/formato'
 import { urlApp } from '../../lib/urls'
+import { integracao } from '../../lib/integracoes'
 import { SUPABASE_URL } from '../../config'
 import {
   Abas, AreaTexto, Botao, Cabecalho, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao, Tabela, Td, useAviso,
@@ -42,6 +44,21 @@ export default function Configuracoes() {
 function Academia() {
   const { academia, recarregar: recarregarCtx } = useAcademia()
   const aviso = useAviso()
+  const navegar = useNavigate()
+  const [excluindo, setExcluindo] = useState(false)
+  const [saldoPreso, setSaldoPreso] = useState<number | null>(null)
+  async function abrirExclusao() {
+    // Dinheiro ainda na conta de recebimento: precisa transferir antes de excluir
+    setSaldoPreso(null)
+    try {
+      const st = (await supabase.rpc('status_integracoes', { p_academy: academia!.id })).data as any
+      if (st?.pagamento?.gerenciado && st.pagamento.status === 'aprovada') {
+        const r = await integracao<{ saldo: number | null }>('pg_saldo', { academia: academia!.id })
+        if ((r.saldo ?? 0) > 0) setSaldoPreso(r.saldo)
+      }
+    } catch { /* sem integração: segue */ }
+    setExcluindo(true)
+  }
   const logoRef = useRef<HTMLInputElement>(null)
   const { dados, setDados, carregando, erro, recarregar } = useCarregar(async () =>
     checar(await supabase.from('academies').select('*').eq('id', academia!.id).single()) as any, [academia?.id])
@@ -71,6 +88,7 @@ function Academia() {
   }
 
   return (
+    <>
     <div className="grid gap-6 lg:grid-cols-3">
       <Cartao titulo="Dados da academia" className="lg:col-span-2">
         <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -95,6 +113,30 @@ function Academia() {
         </div>
       </Cartao>
     </div>
+
+    {academia?.papel === 'dono' && (
+      <ZonaDePerigo titulo="Excluir esta academia"
+        texto="Apaga a academia inteira: dojôs, equipe, alunos, matrículas, financeiro, ranking e integrações."
+        botao="Excluir academia" onClick={abrirExclusao} />
+    )}
+    <ModalExcluirDeVez aberto={excluindo} onFechar={() => setExcluindo(false)} titulo="Excluir academia de vez"
+      nome={a.nome} rotuloNome="o nome da academia"
+      avisos={[
+        <>Apaga <b>tudo</b>: dojôs, equipe, alunos, matrículas, contratos, cobranças, caixa, ranking, fotos e documentos.</>,
+        <>Os professores e administradores perdem o acesso na hora.</>,
+        <>Boletos e Pix em aberto são cancelados no banco, e o WhatsApp é desconectado.</>,
+      ]}
+      bloqueio={saldoPreso ? <>Ainda há <b>{reais(saldoPreso)}</b> na conta de recebimento desta academia. Antes de excluir, transfira esse dinheiro em <b>Configurações → Integrações → Transferir agora</b>.</> : undefined}
+      onConfirmar={async (nome, senha) => {
+        const { data, error } = await supabase.rpc('excluir_academia', { p_academy: a.id, p_nome: nome, p_senha: senha })
+        if (error) return error.message
+        if (!(data as any)?.ok) return (data as any)?.erro ?? 'Não foi possível excluir.'
+        aviso.ok(`A academia ${a.nome} foi excluída.`)
+        await recarregarCtx()
+        navegar('/inicio')
+        return null
+      }} />
+    </>
   )
 }
 

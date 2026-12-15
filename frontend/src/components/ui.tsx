@@ -32,7 +32,7 @@ export function Botao({ variante = 'primario', tamanho = 'md', carregando, icone
 }
 
 // ---------------------------------------------------------------- Formulário
-export function Campo({ rotulo, erro, ajuda, children, className }: { rotulo?: string; erro?: string; ajuda?: string; children: ReactNode; className?: string }) {
+export function Campo({ rotulo, erro, ajuda, children, className }: { rotulo?: ReactNode; erro?: string; ajuda?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <label className={cx('block', className)}>
       {rotulo && <span className="mb-1 block text-sm font-medium text-stone-700">{rotulo}</span>}
