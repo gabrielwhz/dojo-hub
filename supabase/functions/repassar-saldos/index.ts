@@ -3,12 +3,12 @@
 // No modo "a cada pagamento" o repasse já acontece na hora (webhook-pagamento);
 // esta rotina continua como rede de segurança para saldos que ficaram para trás.
 // Deploy:  supabase functions deploy repassar-saldos
-import { adminClient, json, mesmoToken } from "../_shared/comum.ts";
+import { adminClient, json, mesmoToken, ehChaveDeServico } from "../_shared/comum.ts";
 import { repassarAcademia } from "../_shared/plataforma.ts";
 
 Deno.serve(async (req) => {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
-  if (!mesmoToken(token, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return json({ erro: "não autorizado" }, 401);
+  if (!(await ehChaveDeServico(req))) return json({ erro: "não autorizado" }, 401);
 
   const db = adminClient();
   const { data: cfg } = await db.from("plataforma_config").select("repasse_automatico, repasse_minimo").maybeSingle();

@@ -2,7 +2,7 @@
 // excluída: apaga os arquivos, cancela no Asaas os boletos/Pix em aberto e
 // desconecta o WhatsApp. Chamada na hora da exclusão e todo dia às 03:30 (BRT).
 // Deploy:  supabase functions deploy processar-limpezas
-import { adminClient, json, mesmoToken } from "../_shared/comum.ts";
+import { adminClient, json, mesmoToken, ehChaveDeServico } from "../_shared/comum.ts";
 import { Asaas } from "../_shared/asaas.ts";
 import { evolution } from "../_shared/plataforma.ts";
 
@@ -10,7 +10,7 @@ type Item = { bucket: string; caminhos?: string[]; prefixo?: string };
 
 Deno.serve(async (req) => {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
-  if (!mesmoToken(token, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return json({ erro: "não autorizado" }, 401);
+  if (!(await ehChaveDeServico(req))) return json({ erro: "não autorizado" }, 401);
 
   const db = adminClient();
   const { data: fila } = await db.from("limpezas_pendentes").select("*").lt("tentativas", 10).order("created_at").limit(50);

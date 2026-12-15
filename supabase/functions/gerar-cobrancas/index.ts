@@ -4,13 +4,13 @@
 //
 // Ao gravar boleto_url/pix, o trigger do banco coloca na fila a mensagem
 // "cobranca_gerada" para o WhatsApp do responsável.
-import { adminClient, integracao, json, mesmoToken } from "../_shared/comum.ts";
+import { adminClient, integracao, json, mesmoToken, ehChaveDeServico } from "../_shared/comum.ts";
 import { Asaas } from "../_shared/asaas.ts";
 import { splitPlataforma } from "../_shared/plataforma.ts";
 
 Deno.serve(async (req) => {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
-  if (!mesmoToken(token, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return json({ erro: "não autorizado" }, 401);
+  if (!(await ehChaveDeServico(req))) return json({ erro: "não autorizado" }, 401);
 
   const db = adminClient();
   const corpo = await req.json().catch(() => ({}));

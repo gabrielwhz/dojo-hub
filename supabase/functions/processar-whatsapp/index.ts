@@ -1,11 +1,11 @@
 // Envia a fila de mensagens de WhatsApp (tabela mensagens_whatsapp).
 // Chamada a cada 5 minutos pelo pg_cron. Falhas são re-tentadas 3x (15 min de intervalo).
-import { adminClient, integracao, json, mesmoToken } from "../_shared/comum.ts";
+import { adminClient, integracao, json, mesmoToken, ehChaveDeServico } from "../_shared/comum.ts";
 import { enviarWhatsApp } from "../_shared/whatsapp.ts";
 
 Deno.serve(async (req) => {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
-  if (!mesmoToken(token, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return json({ erro: "não autorizado" }, 401);
+  if (!(await ehChaveDeServico(req))) return json({ erro: "não autorizado" }, 401);
 
   const db = adminClient();
   const { data: lote, error } = await db.rpc("pegar_mensagens_pendentes", { p_limite: 50 });
