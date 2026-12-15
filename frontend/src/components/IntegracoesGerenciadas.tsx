@@ -196,6 +196,14 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
     setOcupado('st')
     try { await integracao('pg_status', { academia: academia!.id }); onMudou() } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
   }
+  async function emitirAgora() {
+    setOcupado('emit')
+    try {
+      const r = await integracao<{ emitidas?: number; erros?: string[] }>('pg_emitir_agora', { academia: academia!.id })
+      if (r.erros?.length) aviso.erro(`Algumas cobranças deram erro: ${r.erros.slice(0, 2).join(' · ')}`)
+      else aviso.ok(`${r.emitidas ?? 0} boleto(s)/Pix gerado(s). Veja em Financeiro.`)
+    } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
+  }
   async function repassar() {
     if (!confirmar('Transferir agora todo o saldo disponível para a conta da academia?')) return
     setOcupado('rep')
@@ -260,7 +268,13 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
             <div className="flex flex-wrap gap-2">
               <Botao variante="secundario" tamanho="sm" icone={<ArrowRightLeft className="size-3.5" />} carregando={ocupado === 'rep'} onClick={repassar} disabled={!st?.destino || !extra?.saldo}>Transferir agora</Botao>
               <Botao variante="fantasma" tamanho="sm" icone={<RefreshCw className="size-3.5" />} onClick={recarregarExtra}>Atualizar saldo</Botao>
+              <Botao variante="fantasma" tamanho="sm" icone={<Send className="size-3.5" />} carregando={ocupado === 'emit'} onClick={emitirAgora}>Gerar boletos e Pix agora</Botao>
             </div>
+            {st?.sandbox && (
+              <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+                <b>Ambiente de testes:</b> nenhum dinheiro é real. Para testar a baixa automática, vá em Financeiro, abra o menu (⋯) de uma cobrança com boleto/Pix e use <b>Simular pagamento (teste)</b>.
+              </p>
+            )}
             {!!extra?.repasses.length && (
               <div>
                 <p className="mb-1.5 text-xs font-medium text-stone-500">Últimas transferências</p>

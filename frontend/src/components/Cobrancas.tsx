@@ -1,18 +1,34 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banknote, Copy, ExternalLink, MoreHorizontal, Undo2, XCircle } from 'lucide-react'
+import { Banknote, Copy, ExternalLink, FlaskConical, MoreHorizontal, Undo2, XCircle } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
 import { FORMAS, data, hojeISO, mesAno, reais } from '../lib/formato'
 import { Botao, Campo, confirmar, Entrada, Modal, Selecao, SituacaoCobranca, Tabela, Td, useAviso, AreaTexto } from './ui'
 import { useAcademia } from '../contexts/Sessao'
+import { integracao } from '../lib/integracoes'
+import { useCarregar } from '../lib/useCarregar'
 
 export type Cobranca = Record<string, any>
 
 /** Tabela de cobranças com as ações de baixa em espécie, cancelamento e estorno. */
 export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { cobrancas: Cobranca[]; onMudou: () => void; mostrarAluno?: boolean }) {
-  const { pode } = useAcademia()
+  const { pode, academia } = useAcademia()
   const aviso = useAviso()
   const [pagando, setPagando] = useState<Cobranca | null>(null)
+  // Ambiente de testes do Asaas: libera o botão "Simular pagamento"
+  const { dados: sandbox } = useCarregar(async () => {
+    const r = await supabase.rpc('status_integracoes', { p_academy: academia!.id })
+    const pg = (r.data as any)?.pagamento
+    return !!(pg?.gerenciado && pg?.sandbox)
+  }, [academia?.id])
+
+  async function simularPagamento(c: Cobranca) {
+    try {
+      await integracao('sandbox_pagar', { academia: academia!.id, cobranca: c.id })
+      aviso.ok('Pagamento de teste enviado. A baixa automática aparece em alguns segundos.')
+      setTimeout(onMudou, 4000)
+    } catch (e) { aviso.erro(e as Error) }
+  }
   const [menu, setMenu] = useState<string | null>(null)
 
   async function cancelar(c: Cobranca) {
@@ -72,6 +88,7 @@ export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { c
                     )}
                     {c.linha_digitavel && <button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-stone-50" onClick={() => { navigator.clipboard.writeText(c.linha_digitavel); aviso.ok('Linha digitável copiada'); setMenu(null) }}><Copy className="size-4" /> Copiar linha digitável</button>}
                     {c.pix_copia_cola && <button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-stone-50" onClick={() => { navigator.clipboard.writeText(c.pix_copia_cola); aviso.ok('PIX copia e cola copiado'); setMenu(null) }}><Copy className="size-4" /> Copiar PIX</button>}
+                    {sandbox && c.status === 'aberta' && c.gateway_id && pode.gerir && <button className="flex w-full items-center gap-2 px-3 py-2 text-amber-800 hover:bg-amber-50" onClick={() => { setMenu(null); simularPagamento(c) }}><FlaskConical className="size-4" /> Simular pagamento (teste)</button>}
                     {c.status === 'aberta' && <button className="flex w-full items-center gap-2 px-3 py-2 text-red-700 hover:bg-red-50" onClick={() => { setMenu(null); cancelar(c) }}><XCircle className="size-4" /> Cancelar cobrança</button>}
                     {c.status === 'paga' && c.baixa_origem === 'manual' && pode.gerir && <button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-stone-50" onClick={() => { setMenu(null); estornar(c) }}><Undo2 className="size-4" /> Estornar pagamento</button>}
                     {c.observacao && <div className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500">{c.observacao}</div>}

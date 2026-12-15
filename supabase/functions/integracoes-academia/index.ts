@@ -10,6 +10,8 @@
 //   { acao: "pg_destino",    academia, destino }   → para onde vai o dinheiro (só o dono)
 //   { acao: "pg_saldo",      academia }            → saldo disponível na subconta
 //   { acao: "pg_repassar",   academia }            → transfere o saldo agora
+//   { acao: "pg_emitir_agora", academia }        → gera agora os boletos/Pix pendentes (sem esperar as 6h15)
+//   { acao: "sandbox_pagar", academia, cobranca }  → SÓ NO AMBIENTE DE TESTES: simula o pagamento
 //   { acao: "diagnostico" }                         → (admin da plataforma) confere as configurações
 //
 // Deploy:  supabase functions deploy integracoes-academia
@@ -164,6 +166,26 @@ Deno.serve(async (req) => {
       }
       case "pg_repassar":
         return json(await repassarAcademia(db, academia, "manual", 1));
+      case "pg_emitir_agora": {
+        // Roda a mesma rotina das 6h15 (ela é segura para rodar várias vezes)
+        const r = await fetch(`${urlFuncoes()}/gerar-cobrancas`, {
+          method: "POST", headers: { Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" }, body: "{}",
+        });
+        const resultado = await r.json().catch(() => ({}));
+        if (!r.ok) return json({ erro: resultado?.erro ?? `Falha ao gerar as cobranças (${r.status}). A função gerar-cobrancas foi publicada?` }, 500);
+        return json(resultado);
+      }
+      case "sandbox_pagar": {
+        if (!asaasSandbox()) return json({ erro: "Simular pagamento só funciona no ambiente de testes (ASAAS_AMBIENTE=sandbox)." }, 400);
+        const { data: cob } = await db.from("cobrancas").select("id, academy_id, gateway_id, status").eq("id", corpo.cobranca).maybeSingle();
+        if (!cob || cob.academy_id !== academia) return json({ erro: "Cobrança não encontrada." }, 404);
+        if (!cob.gateway_id) return json({ erro: "Esta cobrança ainda não tem boleto/Pix gerado. Use \"Gerar boletos e Pix agora\" primeiro." }, 400);
+        if (cob.status !== "aberta") return json({ erro: "Esta cobrança não está em aberto." }, 400);
+        const { data: integ } = await db.rpc("obter_integracao", { p_academy: academia, p_tipo: "pagamento" });
+        if (!integ?.[0]?.segredo) return json({ erro: "Academia sem conta de recebimento." }, 400);
+        await asaasSubconta(integ[0].segredo, "POST", `/sandbox/payment/${cob.gateway_id}/confirm`);
+        return json({ ok: true });
+      }
 
       default:
         return json({ erro: `Ação desconhecida: ${acao}` }, 400);
