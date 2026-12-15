@@ -68,6 +68,20 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
     (!situacao || c.situacao === situacao) && (!forma || c.forma_cobranca === forma) &&
     (!busca || `${c.aluno_nome} ${c.responsavel_nome}`.toLowerCase().includes(busca.toLowerCase()))), [dados, situacao, forma, busca])
 
+  // Boletos/Pix que ainda não saíram (gerando ou com erro)
+  const { dados: temGateway } = useCarregar(async () => checar(await supabase.rpc('academia_tem_gateway', { p_academy: academia!.id })) as boolean, [academia?.id])
+  const semBoleto = (dados ?? []).filter((c) => c.status === 'aberta' && (c.forma_cobranca === 'boleto' || c.forma_cobranca === 'pix') && !c.gateway_id)
+  const comErro = semBoleto.filter((c) => c.gateway_erro).length
+  const [emitindo, setEmitindo] = useState(false)
+  async function emitirAgora() {
+    setEmitindo(true)
+    try {
+      checar(await supabase.rpc('emitir_cobrancas_agora', { p_academy: academia!.id }))
+      aviso.ok('Gerando os boletos e Pix… eles aparecem aqui em alguns segundos e são enviados pelo WhatsApp.')
+      setTimeout(recarregar, 4000); setTimeout(recarregar, 10000)
+    } catch (e) { aviso.erro(e as Error) } finally { setEmitindo(false) }
+  }
+
   const soma = (s: string) => (dados ?? []).filter((c) => c.situacao === s).reduce((t, c) => t + Number(s === 'pago' ? c.valor_pago : c.valor - c.desconto), 0)
 
   async function gerar() {
@@ -75,7 +89,7 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
     setGerando(true)
     try {
       const n = checar(await supabase.rpc('gerar_mensalidades', { p_academy: academia!.id, p_competencia: mes })) as number
-      aviso.ok(n ? `${n} mensalidade(s) gerada(s). Os boletos serão emitidos na rotina diária.` : 'Nenhuma mensalidade nova — todas já existiam.')
+      aviso.ok(n ? `${n} mensalidade(s) gerada(s).${temGateway ? ' Os boletos e Pix estão sendo gerados e enviados aos responsáveis.' : ''}` : 'Nenhuma mensalidade nova — todas já existiam.')
       recarregar()
     } catch (e) { aviso.erro(e as Error) } finally { setGerando(false) }
   }
@@ -87,6 +101,16 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
           <Indicador rotulo="Pago" valor={reais(soma('pago'))} cor="verde" />
           <Indicador rotulo="No prazo" valor={reais(soma('no_prazo'))} cor="azul" />
           <Indicador rotulo="Pendente (vencido)" valor={reais(soma('pendente'))} cor="vermelho" />
+        </div>
+      )}
+      {temGateway && semBoleto.length > 0 && (
+        <div className={`mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4 text-sm ${comErro ? 'border-red-200 bg-red-50 text-red-900' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>
+          <span className="flex-1">
+            {comErro
+              ? <><b>{comErro} cobrança(s)</b> não conseguiram gerar boleto/Pix. O motivo aparece na coluna Pagamento.</>
+              : <><b>{semBoleto.length} cobrança(s)</b> aguardando o boleto/Pix. Isso costuma levar poucos segundos.</>}
+          </span>
+          {pode.financeiro && <Botao tamanho="sm" variante="secundario" icone={<RefreshCw className="size-3.5" />} carregando={emitindo} onClick={emitirAgora}>{comErro ? 'Tentar de novo' : 'Gerar agora'}</Botao>}
         </div>
       )}
       <Cartao>

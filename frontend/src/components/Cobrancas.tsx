@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banknote, Copy, ExternalLink, FlaskConical, Undo2, XCircle } from 'lucide-react'
+import { Banknote, Copy, ExternalLink, FlaskConical, Loader2, RefreshCw, Send, Undo2, XCircle } from 'lucide-react'
 import { MenuAcoes } from './MenuAcoes'
 import { checar, supabase } from '../lib/supabase'
 import { FORMAS, data, hojeISO, mesAno, reais } from '../lib/formato'
@@ -16,12 +16,28 @@ export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { c
   const { pode, academia } = useAcademia()
   const aviso = useAviso()
   const [pagando, setPagando] = useState<Cobranca | null>(null)
-  // Ambiente de testes do Asaas: libera o botão "Simular pagamento"
-  const { dados: sandbox } = useCarregar(async () => {
+  // Academia recebe por boleto/Pix? (e se é o ambiente de testes, que libera "Simular pagamento")
+  const { dados: gw } = useCarregar(async () => {
     const r = await supabase.rpc('status_integracoes', { p_academy: academia!.id })
     const pg = (r.data as any)?.pagamento
-    return !!(pg?.gerenciado && pg?.sandbox)
+    const tem = !!pg && (pg.gerenciado ? pg.status === 'aprovada' : true)
+    return { tem, sandbox: !!(pg?.gerenciado && pg?.sandbox) }
   }, [academia?.id])
+  const sandbox = gw?.sandbox
+
+  async function reenviar(c: Cobranca) {
+    try {
+      const r = checar(await supabase.rpc('reenviar_cobranca_whatsapp', { p_cobranca: c.id })) as any
+      aviso.ok(r?.whatsapp_conectado ? `Enviado para ${c.responsavel_nome} pelo WhatsApp.` : 'Mensagem na fila: ela sai assim que o WhatsApp da academia for conectado.')
+    } catch (e) { aviso.erro(e as Error) }
+  }
+  async function tentarDeNovo() {
+    try {
+      checar(await supabase.rpc('emitir_cobrancas_agora', { p_academy: academia!.id }))
+      aviso.ok('Tentando gerar de novo…')
+      setTimeout(onMudou, 4000)
+    } catch (e) { aviso.erro(e as Error) }
+  }
 
   async function simularPagamento(c: Cobranca) {
     try {
@@ -70,7 +86,12 @@ export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { c
             </Td>
             <Td><SituacaoCobranca s={c.situacao} /></Td>
             <Td className="text-xs text-stone-600">
-              {c.status === 'paga' ? <>{data(c.pago_em)} · {FORMAS[c.forma_pagamento]}<br />{reais(c.valor_pago)}{c.baixa_origem === 'gateway' && ' · automático'}</> : '—'}
+              {c.status === 'paga' ? <>{data(c.pago_em)} · {FORMAS[c.forma_pagamento]}<br />{reais(c.valor_pago)}{c.baixa_origem === 'gateway' && ' · automático'}</>
+                : c.status === 'aberta' && (c.forma_cobranca === 'boleto' || c.forma_cobranca === 'pix') && !c.gateway_id && gw?.tem
+                  ? (c.gateway_erro
+                      ? <span className="font-medium text-red-700" title={c.gateway_erro}>Erro ao gerar {c.forma_cobranca === 'pix' ? 'Pix' : 'boleto'}<br /><span className="font-normal">{c.gateway_erro}</span></span>
+                      : <span className="inline-flex items-center gap-1 text-sky-700"><Loader2 className="size-3 animate-spin" /> Gerando {c.forma_cobranca === 'pix' ? 'Pix' : 'boleto'}…</span>)
+                  : c.status === 'aberta' && c.gateway_id ? <span className="text-emerald-700">{c.forma_cobranca === 'pix' ? 'Pix' : 'Boleto'} pronto</span> : '—'}
             </Td>
             <Td className="text-right">
               <div className="inline-flex items-center gap-1">
@@ -82,6 +103,8 @@ export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { c
                   !!(c.fatura_url || c.boleto_url) && { rotulo: 'Copiar link', icone: <Copy className="size-4" />, onClick: () => { navigator.clipboard.writeText(c.fatura_url || c.boleto_url); aviso.ok('Link copiado') } },
                   !!c.linha_digitavel && { rotulo: 'Copiar linha digitável', icone: <Copy className="size-4" />, onClick: () => { navigator.clipboard.writeText(c.linha_digitavel); aviso.ok('Linha digitável copiada') } },
                   !!c.pix_copia_cola && { rotulo: 'Copiar Pix copia e cola', icone: <Copy className="size-4" />, onClick: () => { navigator.clipboard.writeText(c.pix_copia_cola); aviso.ok('Pix copia e cola copiado') } },
+                  c.status === 'aberta' && !!(c.boleto_url || c.fatura_url || c.pix_copia_cola) && pode.financeiro && { rotulo: 'Reenviar pelo WhatsApp', icone: <Send className="size-4" />, onClick: () => reenviar(c) },
+                  c.status === 'aberta' && !!c.gateway_erro && pode.financeiro && { rotulo: 'Tentar gerar de novo', icone: <RefreshCw className="size-4" />, onClick: tentarDeNovo },
                   !!(sandbox && c.status === 'aberta' && c.gateway_id && pode.gerir) && { rotulo: 'Simular pagamento (teste)', icone: <FlaskConical className="size-4" />, destaque: true, onClick: () => simularPagamento(c) },
                   c.status === 'paga' && c.baixa_origem === 'manual' && pode.gerir && { rotulo: 'Estornar pagamento', icone: <Undo2 className="size-4" />, onClick: () => estornar(c) },
                   c.status === 'aberta' && { tipo: 'separador' },

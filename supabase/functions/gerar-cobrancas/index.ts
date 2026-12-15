@@ -13,6 +13,8 @@ Deno.serve(async (req) => {
   if (!mesmoToken(token, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return json({ erro: "não autorizado" }, 401);
 
   const db = adminClient();
+  const corpo = await req.json().catch(() => ({}));
+  const soAcademia: string | null = corpo?.academia ?? null;   // botão "Gerar agora" do Financeiro
   const resultado = { emitidas: 0, canceladas: 0, erros: [] as string[] };
 
   // ---------- 1. Emitir boletos pendentes
@@ -25,11 +27,13 @@ Deno.serve(async (req) => {
     .in("forma_cobranca", ["boleto", "pix"])
     .is("gateway_id", null)
     .limit(500);
+  // (filtra a academia, quando veio do botão)
   if (error) return json({ erro: error.message }, 500);
+  const fila = ((pendentes ?? []) as any[]).filter((c) => !soAcademia || c.academy_id === soAcademia);
 
   const hoje = new Date().toISOString().slice(0, 10);
   const split = await splitPlataforma(db).catch(() => null); // sua taxa por cobrança (só nas subcontas)
-  for (const c of (pendentes ?? []) as any[]) {
+  for (const c of fila) {
     try {
       const integ = await integracao(db, c.academy_id, "pagamento");
       if (!integ || integ.provedor !== "asaas" || !integ.segredo) continue; // academia sem gateway: só controle manual
@@ -63,10 +67,14 @@ Deno.serve(async (req) => {
         fatura_url: emitida.faturaUrl,
         linha_digitavel: emitida.linhaDigitavel,
         pix_copia_cola: emitida.pixCopiaCola,
+        gateway_erro: null,
       }).eq("id", c.id);
       resultado.emitidas++;
     } catch (e) {
-      resultado.erros.push(`emitir ${c.id}: ${(e as Error).message}`);
+      const msg = (e as Error).message;
+      resultado.erros.push(`emitir ${c.id}: ${msg}`);
+      // Fica gravado na cobrança para aparecer no Financeiro
+      await db.from("cobrancas").update({ gateway_erro: traduzirErro(msg) }).eq("id", c.id);
     }
   }
 
@@ -93,3 +101,11 @@ Deno.serve(async (req) => {
 
   return json(resultado);
 });
+
+/** Deixa o erro do banco compreensível para quem usa o Financeiro. */
+function traduzirErro(msg: string) {
+  if (/Split de pagamento est[aá] desabilitad/i.test(msg)) return "A plataforma precisa habilitar o split no Asaas. Avise o suporte do sistema.";
+  if (/cpfCnpj|CPF|CNPJ/i.test(msg) && /inv[aá]lid/i.test(msg)) return "CPF do responsável inválido. Corrija o cadastro do responsável e tente de novo.";
+  if (/value|valor/i.test(msg) && /m[ií]nimo/i.test(msg)) return "Valor abaixo do mínimo aceito pelo banco.";
+  return msg.replace(/^Asaas (POST|GET|DELETE) \/[a-z/]+: \d+ /i, "").slice(0, 300);
+}

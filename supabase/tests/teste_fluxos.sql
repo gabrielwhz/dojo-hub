@@ -417,6 +417,30 @@ select '17. admin edita a taxa' t, split_valor, split_wallet_id from plataforma_
 reset role;
 delete from admins_plataforma where user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 
+-- ---------- 19. Boletos automáticos, erro na cobrança e reenvio pelo WhatsApp
+create temp table t19 as select (select v from ctx where k='acad_a') acad;
+grant select on t19 to authenticated;
+select '19. view traz gateway_erro' t, count(*) >= 0 ok from v_cobrancas where gateway_erro is null;
+select '19. academia sem gateway' t, academia_tem_gateway((select acad from t19)) tem;
+select gravar_integracao_sistema((select acad from t19), 'pagamento', 'asaas', '{"gerenciado": true, "status": "aprovada"}', 'chave_teste');
+select '19. academia com gateway aprovado' t, academia_tem_gateway((select acad from t19)) tem;
+-- Inserir cobrança dispara a emissão (aqui só avisa, porque o teste não tem pg_net/Vault)
+insert into cobrancas (academy_id, dojo_id, aluno_id, responsavel_id, tipo, descricao, valor, vencimento, forma_cobranca)
+select c.academy_id, c.dojo_id, c.aluno_id, c.responsavel_id, 'outro', 'Teste automático', 30, current_date + 3, 'pix'
+from cobrancas c where c.academy_id = (select acad from t19) limit 1;
+update cobrancas set gateway_erro = 'erro antigo' where descricao = 'Teste automático';
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '19. gerar agora (limpa erros)' t, emitir_cobrancas_agora((select acad from t19)) >= 1 ok;
+select '19. erro limpo' t, gateway_erro is null ok from cobrancas where descricao = 'Teste automático';
+do $$ begin perform reenviar_cobranca_whatsapp((select id from cobrancas where descricao = 'Teste automático')); raise exception 'deveria falhar';
+exception when others then raise notice '19. sem boleto ainda não reenvia: %', sqlerrm; end $$;
+reset role;
+update cobrancas set boleto_url = 'https://exemplo/boleto', gateway_id = 'pay_auto' where descricao = 'Teste automático';
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '19. reenviar pelo WhatsApp' t, reenviar_cobranca_whatsapp((select id from cobrancas where descricao = 'Teste automático')) resultado;
+reset role;
+
+
 -- ---------- 18. Excluir aluno e excluir academia (nome + senha)
 update auth.users set encrypted_password = extensions.crypt('senha-forte-123', extensions.gen_salt('bf'))
  where id = 'aaaaaaaa-0000-0000-0000-000000000001';
