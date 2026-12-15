@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banknote, Copy, ExternalLink, FlaskConical, MoreHorizontal, Undo2, XCircle } from 'lucide-react'
+import { Banknote, Copy, ExternalLink, FlaskConical, Undo2, XCircle } from 'lucide-react'
+import { MenuAcoes } from './MenuAcoes'
 import { checar, supabase } from '../lib/supabase'
 import { FORMAS, data, hojeISO, mesAno, reais } from '../lib/formato'
 import { Botao, Campo, confirmar, Entrada, Modal, Selecao, SituacaoCobranca, Tabela, Td, useAviso, AreaTexto } from './ui'
@@ -29,7 +30,6 @@ export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { c
       setTimeout(onMudou, 4000)
     } catch (e) { aviso.erro(e as Error) }
   }
-  const [menu, setMenu] = useState<string | null>(null)
 
   async function cancelar(c: Cobranca) {
     const motivo = window.prompt('Motivo do cancelamento:')
@@ -73,27 +73,22 @@ export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { c
               {c.status === 'paga' ? <>{data(c.pago_em)} · {FORMAS[c.forma_pagamento]}<br />{reais(c.valor_pago)}{c.baixa_origem === 'gateway' && ' · automático'}</> : '—'}
             </Td>
             <Td className="text-right">
-              <div className="relative inline-flex items-center gap-1">
+              <div className="inline-flex items-center gap-1">
                 {c.status === 'aberta' && pode.financeiro && (
                   <Botao tamanho="sm" variante="secundario" icone={<Banknote className="size-3.5" />} onClick={() => setPagando(c)}>Receber</Botao>
                 )}
-                <Botao tamanho="sm" variante="fantasma" onClick={() => setMenu(menu === c.id ? null : c.id)}><MoreHorizontal className="size-4" /></Botao>
-                {menu === c.id && (
-                  <div className="absolute right-0 top-8 z-20 w-52 rounded-lg border border-stone-200 bg-white py-1 text-left text-sm shadow-lg" onMouseLeave={() => setMenu(null)}>
-                    {(c.fatura_url || c.boleto_url) && (
-                      <>
-                        <a href={c.fatura_url || c.boleto_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 hover:bg-stone-50"><ExternalLink className="size-4" /> Abrir boleto/PIX</a>
-                        <button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-stone-50" onClick={() => { navigator.clipboard.writeText(c.fatura_url || c.boleto_url); aviso.ok('Link copiado'); setMenu(null) }}><Copy className="size-4" /> Copiar link</button>
-                      </>
-                    )}
-                    {c.linha_digitavel && <button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-stone-50" onClick={() => { navigator.clipboard.writeText(c.linha_digitavel); aviso.ok('Linha digitável copiada'); setMenu(null) }}><Copy className="size-4" /> Copiar linha digitável</button>}
-                    {c.pix_copia_cola && <button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-stone-50" onClick={() => { navigator.clipboard.writeText(c.pix_copia_cola); aviso.ok('PIX copia e cola copiado'); setMenu(null) }}><Copy className="size-4" /> Copiar PIX</button>}
-                    {sandbox && c.status === 'aberta' && c.gateway_id && pode.gerir && <button className="flex w-full items-center gap-2 px-3 py-2 text-amber-800 hover:bg-amber-50" onClick={() => { setMenu(null); simularPagamento(c) }}><FlaskConical className="size-4" /> Simular pagamento (teste)</button>}
-                    {c.status === 'aberta' && <button className="flex w-full items-center gap-2 px-3 py-2 text-red-700 hover:bg-red-50" onClick={() => { setMenu(null); cancelar(c) }}><XCircle className="size-4" /> Cancelar cobrança</button>}
-                    {c.status === 'paga' && c.baixa_origem === 'manual' && pode.gerir && <button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-stone-50" onClick={() => { setMenu(null); estornar(c) }}><Undo2 className="size-4" /> Estornar pagamento</button>}
-                    {c.observacao && <div className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500">{c.observacao}</div>}
-                  </div>
-                )}
+                <MenuAcoes rotulo={`Ações da cobrança`} itens={[
+                  !!(c.fatura_url || c.boleto_url) && { tipo: 'link', rotulo: 'Abrir boleto/Pix', icone: <ExternalLink className="size-4" />, href: c.fatura_url || c.boleto_url },
+                  !!(c.fatura_url || c.boleto_url) && { rotulo: 'Copiar link', icone: <Copy className="size-4" />, onClick: () => { navigator.clipboard.writeText(c.fatura_url || c.boleto_url); aviso.ok('Link copiado') } },
+                  !!c.linha_digitavel && { rotulo: 'Copiar linha digitável', icone: <Copy className="size-4" />, onClick: () => { navigator.clipboard.writeText(c.linha_digitavel); aviso.ok('Linha digitável copiada') } },
+                  !!c.pix_copia_cola && { rotulo: 'Copiar Pix copia e cola', icone: <Copy className="size-4" />, onClick: () => { navigator.clipboard.writeText(c.pix_copia_cola); aviso.ok('Pix copia e cola copiado') } },
+                  !!(sandbox && c.status === 'aberta' && c.gateway_id && pode.gerir) && { rotulo: 'Simular pagamento (teste)', icone: <FlaskConical className="size-4" />, destaque: true, onClick: () => simularPagamento(c) },
+                  c.status === 'paga' && c.baixa_origem === 'manual' && pode.gerir && { rotulo: 'Estornar pagamento', icone: <Undo2 className="size-4" />, onClick: () => estornar(c) },
+                  c.status === 'aberta' && { tipo: 'separador' },
+                  c.status === 'aberta' && { rotulo: 'Cancelar cobrança', icone: <XCircle className="size-4" />, perigo: true, onClick: () => cancelar(c) },
+                  !!c.observacao && { tipo: 'separador' },
+                  !!c.observacao && { tipo: 'nota', texto: c.observacao },
+                ]} />
               </div>
             </Td>
           </tr>
