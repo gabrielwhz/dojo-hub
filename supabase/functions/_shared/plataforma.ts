@@ -80,6 +80,15 @@ export const asaasPlataforma = (method: string, path: string, body?: unknown) =>
 export const asaasSubconta = (apiKey: string, method: string, path: string, body?: unknown) => asaasReq(apiKey, method, path, body);
 
 /** Eventos que cada subconta manda para o nosso webhook-pagamento. */
+// Permissões da chave de API de cada subconta (Asaas, "permissões granulares").
+// Tudo o que o sistema usa: clientes, cobranças, Pix, saldo, saque/repasse,
+// dados e documentos da conta e webhooks. Sem TRANSFER o repasse não funciona.
+const RW = "READ_WRITE";
+export const PERMISSOES_SUBCONTA = [
+  "CUSTOMER", "CUSTOMER_NOTIFICATION", "PAYMENT", "PIX_QR_CODE", "PIX_ADDRESS_KEY", "PIX_TRANSACTION",
+  "TRANSFER", "FINANCIAL_TRANSACTION", "ACCOUNT_INFO", "ACCOUNT_DOCUMENT", "WEBHOOK",
+].map((name) => ({ name, scope: RW }));
+
 export const EVENTOS_SUBCONTA = [
   "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED", "PAYMENT_DELETED", "PAYMENT_REFUNDED",
   "TRANSFER_DONE", "TRANSFER_FAILED", "TRANSFER_CANCELLED", "TRANSFER_BLOCKED",
