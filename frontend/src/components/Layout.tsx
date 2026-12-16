@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Award, Users, ClipboardList, Wallet, MessageCircle, Trophy, Settings, MapPin,
+  LayoutDashboard, Award, Medal, Users, ClipboardList, Wallet, MessageCircle, Trophy, Settings, MapPin,
   LogOut, Menu, X, ChevronsUpDown, Plus, Bell, ShieldCheck } from 'lucide-react'
 import { useNotificacoes } from '../lib/notificacoes'
 import { useAcademia, useAuth } from '../contexts/Sessao'
@@ -23,6 +23,7 @@ export default function Layout() {
     { para: '/financeiro', rotulo: 'Financeiro', icone: <Wallet className="size-4" />, mostrar: pode.financeiro },
     { para: '/whatsapp', rotulo: 'WhatsApp', icone: <MessageCircle className="size-4" />, mostrar: pode.whatsapp },
     { para: '/ranking', rotulo: 'Ranking', icone: <Trophy className="size-4" />, mostrar: true },
+    { para: '/campeonatos', rotulo: 'Campeonatos', icone: <Medal className="size-4" />, mostrar: true },
     { para: '/exames', rotulo: 'Exames de faixa', icone: <Award className="size-4" />, mostrar: pode.ensinar },
     { para: '/dojos', rotulo: 'Dojôs', icone: <MapPin className="size-4" />, mostrar: true },
     { para: '/configuracoes', rotulo: 'Configurações', icone: <Settings className="size-4" />, mostrar: pode.gerir },

@@ -21,7 +21,7 @@ insert into ctx select 'aluno', id from alunos;
 
 -- 1. dono cria exame (vira mestre) e chama o professor da equipe
 set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
-insert into exames (academy_id, nome) select v, 'Exame Dezembro' from ctx where k='acad';
+insert into exames (academy_id, nome) select v, 'Exame Dezembro' from ctx where k='acad' returning nome as "1. criado (com retorno)";
 insert into ctx select 'ex', id from exames;
 select '1. mestre' t, papel, nome from exame_membros;
 select '1. equipe disponível' t, nome, papel_academia, no_exame from exame_equipe_disponivel((select v from ctx where k='ex')) order by nome;

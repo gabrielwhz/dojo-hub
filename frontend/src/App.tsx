@@ -1,3 +1,5 @@
+import Campeonatos from './pages/campeonatos/Campeonatos'
+import CampeonatoPagina from './pages/campeonatos/Campeonato'
 import Exames from './pages/exames/Exames'
 import ExamePagina from './pages/exames/Exame'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -81,6 +83,9 @@ export default function App() {
         <Route path="/financeiro" element={<Financeiro />} />
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/ranking" element={<Ranking />} />
+        <Route path="/campeonatos" element={<Campeonatos />} />
+        <Route path="/campeonatos/:id" element={<CampeonatoPagina />} />
+        <Route path="/campeonatos/:id/:aba" element={<CampeonatoPagina />} />
         <Route path="/exames" element={<Exames />} />
         <Route path="/exames/:id" element={<ExamePagina />} />
         <Route path="/exames/:id/:aba" element={<ExamePagina />} />
