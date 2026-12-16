@@ -1,3 +1,5 @@
+import Exames from './pages/exames/Exames'
+import ExamePagina from './pages/exames/Exame'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAcademia, useAuth } from './contexts/Sessao'
 import { Carregando } from './components/ui'
@@ -79,6 +81,10 @@ export default function App() {
         <Route path="/financeiro" element={<Financeiro />} />
         <Route path="/whatsapp" element={<WhatsApp />} />
         <Route path="/ranking" element={<Ranking />} />
+        <Route path="/exames" element={<Exames />} />
+        <Route path="/exames/:id" element={<ExamePagina />} />
+        <Route path="/exames/:id/:aba" element={<ExamePagina />} />
+        <Route path="/exames/:id/:aba/:sub" element={<ExamePagina />} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/notificacoes" element={<Notificacoes />} />
       </Route>
