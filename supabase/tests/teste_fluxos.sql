@@ -478,6 +478,37 @@ select '18. bloqueio após 5 erros' t, excluir_academia((select acad from t18), 
 reset role;
 delete from tentativas_senha;
 
+-- ---------- 21. Remover a integração de pagamentos (nome da academia + senha)
+insert into integracoes (academy_id, tipo, provedor, config, segredo_id)
+select acad, 'pagamento', 'asaas', '{"gerenciado": true, "sandbox": true, "status": "aprovada"}'::jsonb,
+       vault.create_secret('chave-subconta-teste', 'teste-remover-' || acad)
+  from t18
+on conflict (academy_id, tipo) do update set config = excluded.config, segredo_id = excluded.segredo_id;
+update cobrancas set gateway_id = 'pay_rem_1', boleto_url = 'https://b' where id = (
+  select id from cobrancas where academy_id = (select acad from t18) and status = 'aberta' and gateway_id is null limit 1);
+update responsaveis set gateway_cliente_id = 'cus_1' where academy_id = (select acad from t18);
+insert into repasses (academy_id, valor, destino, status, erro) select acad, 10, '{}'::jsonb, 'falhou', 'sem permissão' from t18;
+
+set role authenticated; set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000008';
+select '21. outro usuário NÃO remove' t, remover_integracao_pagamento((select acad from t18), 'x', 'senha-forte-123') ->> 'erro' erro;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000001';
+select '21. nome errado' t, remover_integracao_pagamento((select acad from t18), 'Academia Errada', 'senha-forte-123') ->> 'erro' erro;
+select '21. dono remove' t, remover_integracao_pagamento((select acad from t18), (select nome from academies where id = (select acad from t18)), 'senha-forte-123') resultado;
+select '21. sem integração' t, remover_integracao_pagamento((select acad from t18), (select nome from academies where id = (select acad from t18)), 'senha-forte-123') ->> 'erro' erro;
+reset role;
+select '21. integração apagada' t, count(*) = 0 ok from integracoes where academy_id = (select acad from t18) and tipo = 'pagamento';
+select '21. cobranças abertas sem boleto' t, count(*) = 0 ok from cobrancas where academy_id = (select acad from t18) and status = 'aberta' and gateway_id is not null;
+select '21. clientes esquecidos' t, count(*) = 0 ok from responsaveis where academy_id = (select acad from t18) and gateway_cliente_id is not null;
+select '21. repasses com erro cancelados' t, count(*) = 0 ok from repasses where academy_id = (select acad from t18) and status = 'falhou';
+select '21. fila cancela no Asaas' t, dados -> 'gateway_ids' boletos, dados ->> 'apagar_segredo' apagar from limpezas_pendentes
+ where academy_id = (select acad from t18) and tipo = 'cancelar_gateway' order by created_at desc limit 1;
+delete from limpezas_pendentes where academy_id = (select acad from t18);
+delete from tentativas_senha;
+-- recria para o teste de excluir a academia logo abaixo
+insert into integracoes (academy_id, tipo, provedor, config, segredo_id)
+select acad, 'pagamento', 'asaas', '{"gerenciado": true, "sandbox": true}'::jsonb,
+       vault.create_secret('chave-subconta-2', 'teste-remover-2-' || acad) from t18;
+
 -- Admin (não dono) não exclui academia; o dono exclui
 insert into academy_members (academy_id, user_id, papel) select acad, 'eeeeeeee-0000-0000-0000-000000000008', 'admin' from t18 on conflict do nothing;
 set role authenticated; set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000008';

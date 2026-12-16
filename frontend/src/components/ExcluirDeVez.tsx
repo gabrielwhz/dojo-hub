@@ -8,7 +8,7 @@ import { Botao, Campo, Entrada, Modal } from './ui'
 
 const normalizar = (s?: string | null) => (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 
-export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, avisos, bloqueio, onConfirmar }: {
+export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, avisos, bloqueio, onConfirmar, textoBotao = 'Excluir de vez' }: {
   aberto: boolean
   onFechar: () => void
   titulo: string
@@ -17,6 +17,7 @@ export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, 
   avisos: ReactNode[]              // o que vai ser apagado / o que fica
   bloqueio?: ReactNode             // se houver, mostra e não deixa excluir
   onConfirmar: (nome: string, senha: string) => Promise<string | null>   // devolve a mensagem de erro, ou null se deu certo
+  textoBotao?: string
 }) {
   const [digitado, setDigitado] = useState('')
   const [senha, setSenha] = useState('')
@@ -39,7 +40,7 @@ export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, 
       rodape={<>
         <Botao variante="secundario" onClick={fechar}>Cancelar</Botao>
         <Botao variante="perigo" icone={<Trash2 className="size-4" />} carregando={excluindo}
-          disabled={!!bloqueio || !nomeConfere || !senha} onClick={excluir}>Excluir de vez</Botao>
+          disabled={!!bloqueio || !nomeConfere || !senha} onClick={excluir}>{textoBotao}</Botao>
       </>}>
       <div className="space-y-4">
         <div className="flex gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-900">

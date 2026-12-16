@@ -11,6 +11,7 @@ import { supabase, checar } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAcademia } from '../contexts/Sessao'
 import { buscarCep, data, reais as moeda } from '../lib/formato'
+import { ModalExcluirDeVez } from './ExcluirDeVez'
 import {
   descreverDestino, Destino, Documento, integracao, ROTULO_STATUS_PAGAMENTO, StatusIntegracoes, StatusPagamento,
 } from '../lib/integracoes'
@@ -178,6 +179,7 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
   const aviso = useAviso()
   const [cadastro, setCadastro] = useState(false)
   const [destinoAberto, setDestinoAberto] = useState(false)
+  const [removerAberto, setRemoverAberto] = useState(false)
   const [ocupado, setOcupado] = useState('')
   const status: StatusPagamento = st?.gerenciado ? st.status : 'nao_iniciado'
   const usaContaPropria = st && !st.gerenciado
@@ -206,6 +208,20 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
       recarregarExtra()
     } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
   }
+
+  async function remover(nome: string, senha: string): Promise<string | null> {
+    const { data: r, error } = await supabase.rpc('remover_integracao_pagamento', { p_academy: academia!.id, p_nome: nome, p_senha: senha })
+    if (error) return error.message
+    if (!r?.ok) return r?.erro ?? 'Não foi possível remover.'
+    aviso.ok(r.cobrancas_para_gerar
+      ? `Integração removida. ${r.cobrancas_para_gerar} cobrança(s) em aberto vão ganhar boleto/Pix novo quando você ativar de novo.`
+      : 'Integração removida. Você já pode ativar os recebimentos de novo.')
+    onMudou()
+    return null
+  }
+  // Com dinheiro de verdade parado na conta, não deixa remover (o sistema perderia o acesso ao saldo)
+  const saldoReal = !st?.sandbox && (extra?.saldo ?? 0) > 0
+  const podeRemover = ehDono && !!st?.gerenciado && status !== 'nao_iniciado'
 
   const cor = { nao_iniciado: 'cinza', documentos_pendentes: 'azul', em_analise: 'azul', aprovada: 'verde', rejeitada: 'vermelho' } as const
   return (
@@ -276,7 +292,24 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
             <p className="text-[11px] text-stone-400">Conta em nome de {st?.titular} ({st?.cpf_cnpj}){st?.sandbox ? ' · ambiente de testes' : ''}. Pagamentos processados por Asaas.</p>
           </>
         )}
+        {podeRemover && (
+          <div className="border-t border-stone-100 pt-3 text-right">
+            <button className="text-xs font-medium text-red-600 hover:underline" onClick={() => setRemoverAberto(true)}>Remover integração</button>
+          </div>
+        )}
       </div>
+      {removerAberto && (
+        <ModalExcluirDeVez aberto onFechar={() => setRemoverAberto(false)} titulo="Remover integração de boleto e Pix"
+          nome={academia?.nome} rotuloNome="o nome da academia" textoBotao="Remover integração"
+          avisos={[
+            'A conta de recebimento deixa de ser usada pelo sistema.',
+            'Boletos e Pix em aberto são cancelados. As cobranças continuam no Financeiro e ganham boleto/Pix novo quando você ativar de novo.',
+            'O histórico de pagamentos recebidos é mantido.',
+            st?.sandbox ? 'Ambiente de testes: o saldo de teste da conta antiga é descartado.' : 'Depois disso, para ativar de novo, é preciso preencher os dados de quem recebe outra vez.',
+          ]}
+          bloqueio={saldoReal ? <>Ainda há <b>{moeda(extra!.saldo!)}</b> na conta de recebimento. Transfira o saldo para a conta da academia antes de remover a integração.</> : undefined}
+          onConfirmar={remover} />
+      )}
       {cadastro && <ModalCadastro onFechar={() => setCadastro(false)} onCriado={() => { setCadastro(false); onMudou() }} />}
       {destinoAberto && <ModalDestino atual={st?.destino ?? null} onFechar={() => setDestinoAberto(false)} onSalvo={() => { setDestinoAberto(false); onMudou() }} />}
     </Cartao>
