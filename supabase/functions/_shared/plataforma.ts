@@ -83,11 +83,39 @@ export const asaasSubconta = (apiKey: string, method: string, path: string, body
 // Permissões da chave de API de cada subconta (Asaas, "permissões granulares").
 // Tudo o que o sistema usa: clientes, cobranças, Pix, saldo, saque/repasse,
 // dados e documentos da conta e webhooks. Sem TRANSFER o repasse não funciona.
-const RW = "READ_WRITE";
-export const PERMISSOES_SUBCONTA = [
-  "CUSTOMER", "CUSTOMER_NOTIFICATION", "PAYMENT", "PIX_QR_CODE", "PIX_ADDRESS_KEY", "PIX_TRANSACTION",
-  "TRANSFER", "FINANCIAL_TRANSACTION", "ACCOUNT_INFO", "ACCOUNT_DOCUMENT", "WEBHOOK",
-].map((name) => ({ name, scope: RW }));
+// Algumas permissões só aceitam leitura (ex.: FINANCIAL_TRANSACTION). Se o Asaas
+// recusar o escopo de alguma, criarSubcontaComPermissoes() ajusta e tenta de novo.
+export const PERMISSOES_SUBCONTA: { name: string; scope: "READ" | "READ_WRITE" }[] = [
+  ["CUSTOMER", "READ_WRITE"], ["CUSTOMER_NOTIFICATION", "READ_WRITE"], ["PAYMENT", "READ_WRITE"],
+  ["PIX_QR_CODE", "READ_WRITE"], ["PIX_ADDRESS_KEY", "READ_WRITE"], ["PIX_TRANSACTION", "READ_WRITE"],
+  ["TRANSFER", "READ_WRITE"], ["FINANCIAL_TRANSACTION", "READ"], ["ACCOUNT_INFO", "READ_WRITE"],
+  ["ACCOUNT_DOCUMENT", "READ_WRITE"], ["WEBHOOK", "READ_WRITE"],
+].map(([name, scope]) => ({ name, scope: scope as "READ" | "READ_WRITE" }));
+
+/** Cria a subconta mandando as permissões da chave. Se o Asaas reclamar do escopo
+ *  de alguma permissão, troca o escopo (ou tira a permissão) e tenta de novo.
+ *  TRANSFER nunca é retirada: sem ela o repasse não funciona. */
+export async function criarSubcontaComPermissoes(corpo: Record<string, unknown>) {
+  const perms = PERMISSOES_SUBCONTA.map((p) => ({ ...p }));
+  for (let tentativa = 0; tentativa < 8; tentativa++) {
+    try {
+      return await asaasPlataforma("POST", "/accounts", { ...corpo, accessTokenConfig: { name: "Sistema da academia", permissions: perms } });
+    } catch (e) {
+      const msg = String((e as Error).message ?? e);
+      const p = perms.find((x) => new RegExp(`\\b${x.name}\\b`).test(msg));
+      if (!p || !/permiss/i.test(msg)) throw e;
+      if (/escopo|scope/i.test(msg)) {
+        const outro = p.scope === "READ_WRITE" ? "READ" : "READ_WRITE";
+        if ((p as any).trocado) { if (p.name === "TRANSFER") throw e; perms.splice(perms.indexOf(p), 1); continue; }
+        p.scope = outro; (p as any).trocado = true;
+      } else {
+        if (p.name === "TRANSFER") throw e;
+        perms.splice(perms.indexOf(p), 1);
+      }
+    }
+  }
+  throw new Error("Asaas: não foi possível criar a conta com as permissões necessárias. Fale com o suporte.");
+}
 
 export const EVENTOS_SUBCONTA = [
   "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED", "PAYMENT_DELETED", "PAYMENT_REFUNDED",

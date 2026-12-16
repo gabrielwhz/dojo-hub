@@ -18,7 +18,7 @@
 import { adminClient, cors, json, userClient } from "../_shared/comum.ts";
 import { enviarWhatsApp } from "../_shared/whatsapp.ts";
 import {
-  asaasPlataforma, asaasSandbox, asaasSubconta, Destino, env, EVENTOS_SUBCONTA, PERMISSOES_SUBCONTA, evolution, garantirInstancia,
+  asaasPlataforma, asaasSandbox, asaasSubconta, Destino, env, EVENTOS_SUBCONTA, criarSubcontaComPermissoes, evolution, garantirInstancia,
   nomeInstancia, numeroDoJid, repassarAcademia, sincronizarSubconta, urlFuncoes,
 } from "../_shared/plataforma.ts";
 
@@ -105,15 +105,13 @@ Deno.serve(async (req) => {
         if (faltando.length) return json({ erro: `Preencha: ${faltando.join(", ")}` }, 400);
 
         const webhookToken = env("ASAAS_WEBHOOK_TOKEN");
-        const conta = await asaasPlataforma("POST", "/accounts", {
+        const conta = await criarSubcontaComPermissoes({
           name: d.name, email: d.email, cpfCnpj: doc,
           birthDate: pj ? undefined : d.birthDate, companyType: pj ? d.companyType : undefined,
           mobilePhone: so(d.mobilePhone), incomeValue: Number(d.incomeValue),
           postalCode: so(d.postalCode), address: d.address, addressNumber: d.addressNumber,
           complement: d.complement || undefined, province: d.province,
-          // Permissões da chave da subconta. Sem isso o Asaas cria a chave SEM saque
-          // (TRANSFER), e o repasse para o Pix do dono falha.
-          accessTokenConfig: { name: "Sistema da academia", permissions: PERMISSOES_SUBCONTA },
+          // (as permissões da chave, com TRANSFER para o repasse, vão em criarSubcontaComPermissoes)
           webhooks: [{
             name: "Sistema da academia", url: `${urlFuncoes()}/webhook-pagamento?academia=${academia}`,
             email: d.email, enabled: true, interrupted: false, apiVersion: 3, sendType: "SEQUENTIALLY",
