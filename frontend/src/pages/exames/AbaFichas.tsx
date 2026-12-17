@@ -43,7 +43,7 @@ export default function AbaFichas({ c }: { c: CtxExame }) {
 }
 
 const Topo = ({ texto = 'As fichas aparecem aqui quando a bateria começar.' }: { texto?: string }) => (
-  <div><h2 className="text-xl font-bold text-stone-900">Fichas</h2><p className="text-sm text-stone-500">{texto}</p></div>
+  <div><h2 className="text-xl font-semibold text-stone-900">Fichas</h2><p className="text-sm text-stone-500">{texto}</p></div>
 )
 
 function BlocoMesa({ c, m, b, agora }: { c: CtxExame; m: Mesa; b: Bateria; agora: number }) {
@@ -123,12 +123,12 @@ function BlocoMesa({ c, m, b, agora }: { c: CtxExame; m: Mesa; b: Bateria; agora
   return (
     <section className="space-y-3">
       {janela}
-      <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+      <div className="rounded-lg border border-stone-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           <small className="flex-1 text-xs text-stone-500">{b.nome} · Avaliador {m.numero}</small>
           <Cron b={b} agora={agora} /><ChipStatus s={b.status} />
         </div>
-        <h3 className="mt-1 text-2xl font-bold text-stone-900">{COMP[b.fase]} <span className="text-base font-medium text-stone-400">— Grupo {g?.numero ?? ''}</span></h3>
+        <h3 className="mt-1 text-2xl font-semibold text-stone-900">{COMP[b.fase]} <span className="text-base font-medium text-stone-400">— Grupo {g?.numero ?? ''}</span></h3>
         {pausada && <div className="mt-2"><AvisoCaixa><Pause className="mr-1 inline size-4" />Bateria pausada pelo professor mestre. As notas ficam bloqueadas até ele retomar.</AvisoCaixa></div>}
         <div className="mt-3 flex flex-wrap items-center gap-3"><Rodadas b={b} pequeno /><CronFases b={b} agora={agora} /></div>
         <p className="mt-2 text-xs text-stone-500"><b>{feitas}/{pres.length}</b> notas de {COMP[b.fase]} lançadas neste grupo.</p>
@@ -140,9 +140,9 @@ function BlocoMesa({ c, m, b, agora }: { c: CtxExame; m: Mesa; b: Bateria; agora
           const lib = libera(a)
           const est = estado[a.id] ?? ''
           return (
-            <article key={a.id} className={`rounded-xl border bg-white p-4 shadow-sm ${a.faltou ? 'border-red-200 opacity-70' : 'border-stone-200'}`}>
+            <article key={a.id} className={`rounded-lg border bg-white p-4 ${a.faltou ? 'border-red-200 opacity-70' : 'border-stone-200'}`}>
               <div className="flex items-start gap-3">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-bold text-stone-600">{i + 1}</span>
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <b className="text-stone-900">{a.nome}</b> {a.pcd && <ChipPcd obs={a.pcd_obs} />}
                   <MetaAtleta X={X} a={a} />
@@ -174,7 +174,7 @@ function BlocoMesa({ c, m, b, agora }: { c: CtxExame; m: Mesa; b: Bateria; agora
         {!atl.length && <p className="text-sm text-stone-500">Nenhum atleta neste grupo.</p>}
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-4 text-center shadow-sm">
+      <div className="rounded-lg border border-stone-200 bg-white p-4 text-center">
         {!pres.length ? <p className="text-sm text-stone-500">Nenhum atleta deste grupo faz {COMP[b.fase]} agora: não precisa confirmar.</p>
           : conf ? (
             <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-emerald-800">

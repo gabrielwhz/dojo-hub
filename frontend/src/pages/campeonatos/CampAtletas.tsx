@@ -125,9 +125,9 @@ export default function CampAtletas({ c }: { c: CtxCamp }) {
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,26rem)_1fr] lg:items-start">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,26rem)_1fr] lg:items-start">
       {janela}
-      <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm lg:sticky lg:top-4">
+      <section className="space-y-4 rounded-lg border border-stone-200 bg-white p-5 lg:sticky lg:top-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold text-stone-800">{edit ? 'Editar atleta' : 'Cadastrar atleta'}</h2>
           {!edit && !trava && !semCats && <Botao variante="secundario" tamanho="sm" icone={<UserPlus className="size-3.5" />} onClick={() => setAlunos(true)}>Aluno da academia</Botao>}
@@ -183,11 +183,11 @@ export default function CampAtletas({ c }: { c: CtxCamp }) {
           {dono && <Botao variante="secundario" tamanho="sm" icone={<Download className="size-3.5" />} onClick={pdf}>Tabela de atletas (PDF)</Botao>}
         </div>
         <div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-stone-400" /><Entrada className="pl-9" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, equipe ou categoria" /></div>
-        {!D.atletas.length ? <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center text-sm text-stone-500">{dono ? 'Nenhum atleta inscrito ainda. Cadastre pelo formulário ou chame professores na aba Equipe.' : 'Você ainda não cadastrou atletas. Use o formulário para inscrever o primeiro.'}</p>
+        {!D.atletas.length ? <p className="rounded-lg border border-dashed border-stone-300 bg-white p-6 text-center text-sm text-stone-500">{dono ? 'Nenhum atleta inscrito ainda. Cadastre pelo formulário ou chame professores na aba Equipe.' : 'Você ainda não cadastrou atletas. Use o formulário para inscrever o primeiro.'}</p>
           : !lista.length ? <p className="text-sm text-stone-500">Nenhum atleta encontrado para “{busca}”.</p> : (
-            <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
               <table className="w-full text-sm">
-                <thead><tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500"><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Idade</th><th className="px-3 py-2">Faixa</th><th className="px-3 py-2">Equipe</th><th className="px-3 py-2">Categorias</th>{dono && <th className="px-3 py-2">Cadastrado por</th>}<th /></tr></thead>
+                <thead><tr className="border-b border-stone-200 text-left text-xs text-stone-500"><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Idade</th><th className="px-3 py-2">Faixa</th><th className="px-3 py-2">Equipe</th><th className="px-3 py-2">Categorias</th>{dono && <th className="px-3 py-2">Cadastrado por</th>}<th /></tr></thead>
                 <tbody className="divide-y divide-stone-100">
                   {lista.map((a) => (
                     <tr key={a.id}>
@@ -234,7 +234,7 @@ function ModalAluno({ c, onEscolher, onFechar }: { c: CtxCamp; onEscolher: (p: P
             {lista.map((a) => (
               <li key={a.id}><button className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-stone-50"
                 onClick={() => onEscolher({ aluno_id: a.id, nome: a.nome, idade: a.idade != null ? String(a.idade) : '', sexo: a.sexo === 'F' ? 'F' : 'M', graduacao: (a.graduacao_nome || '').replace(/^faixa\s+/i, '') })}>
-                <span className="min-w-0 flex-1"><b className="text-sm">{a.nome}</b><span className="block text-xs text-stone-500">{[a.idade != null ? `${a.idade} anos` : '', a.graduacao_nome, a.dojo_nome].filter(Boolean).join(' · ')}</span></span>
+                <span className="min-w-0 flex-1"><b className="text-sm">{a.nome}</b><span className="block text-xs text-stone-500">{[a.idade != null ? `${a.idade} anos` : '', a.graduacao_nome, a.dojo_nome].filter(Boolean).join(', ')}</span></span>
               </button></li>
             ))}
           </ul>

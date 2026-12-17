@@ -138,7 +138,7 @@ function ModalPagamento({ cobranca, onFechar, onPago }: { cobranca: Cobranca | n
         p_cobranca: cobranca!.id, p_forma: forma, p_valor: valor ? Number(valor.replace(',', '.')) : sugerido,
         p_data: dataPg, p_observacao: obs || null,
       }))
-      aviso.ok('Pagamento registrado ✅ O responsável será avisado no WhatsApp.')
+      aviso.ok('Pagamento registrado. O responsável será avisado no WhatsApp.')
       setValor(''); setObs('')
       onPago()
     } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }

@@ -23,7 +23,7 @@ export default function GraficoTempos({ X }: { X: DadosExame }) {
   const Num = ({ r, v }: { r: string; v: string }) => <div className="rounded-lg bg-stone-50 px-3 py-2"><small className="block text-xs text-stone-500">{r}</small><b className="tabular-nums text-stone-900">{v}</b></div>
 
   return (
-    <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+    <section className="rounded-lg border border-stone-200 bg-white p-5">
       <h3 className="mb-3 font-semibold text-stone-800">Tempo das baterias</h3>
       {feitas.length > 0 && <div className="mb-3 grid gap-2 sm:grid-cols-3"><Num r="Total" v={fmtSeg(total)} /><Num r="Média por bateria" v={fmtSeg(media)} /><Num r="Mais longa" v={longa!.b.nome} /></div>}
       {porFase.length > 0 && <div className="mb-3 grid gap-2 sm:grid-cols-3">{porFase.map((x) => <Num key={x.f} r={`Média de ${COMP[x.f]}`} v={fmtSeg(x.media)} />)}</div>}

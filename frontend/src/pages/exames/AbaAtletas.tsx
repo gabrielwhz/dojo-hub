@@ -105,12 +105,12 @@ export default function AbaAtletas({ c }: { c: CtxExame }) {
     <div className="space-y-5">
       {janela}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-xl font-bold text-stone-900">Atletas</h2>
+        <div><h2 className="text-xl font-semibold text-stone-900">Atletas</h2>
           <p className="text-sm text-stone-500">{X.mestre ? 'Todos os atletas do exame.' : 'Cadastre seus alunos. Todos os professores veem a lista.'}</p></div>
         <Botao icone={<UserPlus className="size-4" />} onClick={() => setImportarAlunos(true)}>Adicionar alunos da academia</Botao>
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div className="rounded-lg border border-stone-200 bg-white p-5">
         <h3 className="mb-3 font-semibold text-stone-800">{edit ? 'Editar atleta' : 'Cadastrar atleta de fora'}</h3>
         {!edit && <p className="-mt-2 mb-3 text-xs text-stone-500">Para alunos da academia, use <b>Adicionar alunos da academia</b>: nome, idade e faixa já vêm preenchidos e, se ele for aprovado, a faixa nova vai para a ficha dele.</p>}
         <div className="space-y-4">
@@ -137,7 +137,7 @@ export default function AbaAtletas({ c }: { c: CtxExame }) {
         </div>
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div className="rounded-lg border border-stone-200 bg-white p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h3 className="flex-1 font-semibold text-stone-800">{meus ? 'Meus atletas' : 'Atletas'} ({base.length})</h3>
           <div className="inline-flex rounded-lg border border-stone-200 p-0.5 text-xs">

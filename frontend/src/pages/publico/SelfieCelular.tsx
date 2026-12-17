@@ -44,7 +44,7 @@ export default function SelfieCelular() {
       <Tela academia={academia}>
         <div className="mt-10 text-center">
           <CheckCircle2 className="mx-auto size-16 text-emerald-600" />
-          <p className="mt-4 text-xl font-bold">Selfie enviada!</p>
+          <p className="mt-4 text-xl font-semibold">Selfie enviada!</p>
           <p className="mt-2 text-stone-600">Pode voltar para o <b>computador</b>: a foto já apareceu lá. Termine clicando em <b>Assinar e enviar matrícula</b>.</p>
         </div>
       </Tela>
@@ -58,7 +58,7 @@ export default function SelfieCelular() {
 
       {foto ? (
         <div className="space-y-4 text-center">
-          <img src={foto} alt="Sua selfie" className="mx-auto aspect-[3/4] w-full max-w-xs rounded-2xl object-cover ring-2 ring-brand-300" />
+          <img src={foto} alt="Sua selfie" className="mx-auto aspect-[3/4] w-full max-w-xs rounded-lg object-cover ring-2 ring-brand-300" />
           {erro && <Erro msg={erro} />}
           <div className="flex gap-2">
             <Botao variante="secundario" icone={<RotateCcw className="size-4" />} onClick={() => setFoto(null)}>Tirar outra</Botao>
@@ -80,10 +80,10 @@ export default function SelfieCelular() {
 /** Moldura da página no celular (fica fora do componente para a câmera não reiniciar a cada atualização). */
 function Tela({ academia, children }: { academia?: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-brand-50">
+    <div className="flex min-h-screen flex-col bg-stone-50">
       <header className="bg-brand-900 px-5 py-4 text-white">
         <p className="text-xs text-brand-200">Selfie para assinatura do contrato</p>
-        <p className="font-bold">{academia ?? 'Matrícula'}</p>
+        <p className="font-semibold">{academia ?? 'Matrícula'}</p>
       </header>
       <main className="mx-auto w-full max-w-md flex-1 p-5">{children}</main>
     </div>

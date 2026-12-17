@@ -56,7 +56,7 @@ export function CronFases({ b, agora }: { b: Bateria; agora: number }) {
       {b.notas.map((f) => (
         <span key={f} className={cx('rounded-md border px-2 py-0.5 text-center text-xs tabular-nums',
           b.fase === f && !b.finalizada_em ? 'border-brand-300 bg-brand-50 text-brand-800' : 'border-stone-200 text-stone-600')}>
-          <small className="block text-[10px] uppercase tracking-wide text-stone-500">{COMP[f]}</small>
+          <small className="block text-[10px] text-stone-500">{COMP[f]}</small>
           <b>{fmtSeg(tempoFase(b, f, agora))}</b>
         </span>
       ))}
@@ -77,7 +77,7 @@ export function Rodadas({ b, pequeno }: { b: Bateria; pequeno?: boolean }) {
           <div className={cx('rounded-lg border text-center', pequeno ? 'px-2 py-1' : 'px-3 py-1.5',
             fin || k < i ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : k === i && ativa ? 'border-brand-400 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600')}>
-            <small className={cx('block text-[10px] uppercase tracking-wide', k === i && ativa ? 'text-white/80' : 'text-stone-500')}>Rodada {k + 1}</small>
+            <small className={cx('block text-[10px]', k === i && ativa ? 'text-white/80' : 'text-stone-500')}>Rodada {k + 1}</small>
             <b className="text-sm">{COMP[c]}</b>
           </div>
         </div>
@@ -158,7 +158,7 @@ export function usePergunta(): [ReactNode, (p: Pergunta) => Promise<boolean>] {
       </>}>
       <div className="space-y-4 text-sm text-stone-700">
         {p?.perigo && p.senha
-          ? <div className="flex gap-3 rounded-xl bg-red-50 p-4 text-red-900"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-600" /><div>{p.texto}</div></div>
+          ? <div className="flex gap-3 rounded-lg bg-red-50 p-4 text-red-900"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-600" /><div>{p.texto}</div></div>
           : <div>{p?.texto}</div>}
         {p?.senha && (
           <Campo rotulo="Para confirmar, digite a senha da sua conta">
@@ -210,7 +210,7 @@ export function Chips<T extends string>({ itens, marcados, onChange, todos }: {
 
 export function Caixa({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <fieldset className="rounded-xl border border-stone-200 p-4">
+    <fieldset className="rounded-lg border border-stone-200 p-4">
       <legend className="px-1 text-sm font-semibold text-stone-700">{titulo}</legend>
       <div className="space-y-2">{children}</div>
     </fieldset>
@@ -224,7 +224,7 @@ export const AvisoCaixa = ({ cor = 'amarelo', children }: { cor?: 'amarelo' | 'v
 )
 
 export const Vazio = ({ titulo, children }: { titulo: string; children?: ReactNode }) => (
-  <div className="rounded-xl border border-dashed border-stone-300 bg-white px-6 py-10 text-center">
+  <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-10 text-center">
     <h3 className="font-semibold text-stone-800">{titulo}</h3>
     {children && <div className="mx-auto mt-1 max-w-lg text-sm text-stone-500">{children}</div>}
   </div>

@@ -38,18 +38,18 @@ export default function CentralNotificacoes() {
     setOcupado(token)
     try {
       const id = await aceitarConvite(token)
-      aviso.ok('Convite aceito! Bem-vindo à equipe. 🥋')
+      aviso.ok('Convite aceito! Bem-vindo à equipe.')
       trocarAcademia(id)
       await recarregar()
       nav('/')
     } catch (e) { aviso.erro(e as Error) } finally { setOcupado(null) }
   }
   async function recusar(token: string) {
-    if (!confirmar('Recusar este convite?')) return
+    if (!await confirmar('Recusar este convite?')) return
     try { await recusarConvite(token); aviso.ok('Convite recusado') } catch (e) { aviso.erro(e as Error) }
   }
   async function remover(a: Aviso) {
-    if (!confirmar(`Remover o aviso "${a.titulo}" para todos os usuários?`)) return
+    if (!await confirmar(`Remover o aviso "${a.titulo}" para todos os usuários?`)) return
     try { checar(await supabase.from('avisos_sistema').delete().eq('id', a.id)); avisarMudancaNotificacoes() } catch (e) { aviso.erro(e as Error) }
   }
   async function alternar(a: Aviso) {

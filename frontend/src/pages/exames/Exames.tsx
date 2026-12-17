@@ -37,9 +37,9 @@ export default function Exames() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {dados!.exames.map((e) => (
-            <Link key={e.id} to={`/exames/${e.id}`} className="group rounded-xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow">
+            <Link key={e.id} to={`/exames/${e.id}`} className="group rounded-lg border border-stone-200 bg-white p-5 transition hover:border-brand-300 hover:shadow">
               <div className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Award className="size-5" /></span>
+                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><Award className="size-5" /></span>
                 <div className="min-w-0">
                   <h3 className="truncate font-semibold text-stone-900 group-hover:text-brand-800">{e.nome}</h3>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-stone-500"><CalendarDays className="size-3.5" />{e.data ? fmtDataLonga(e.data) : 'Data a definir'}</p>

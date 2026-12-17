@@ -36,7 +36,7 @@ export function CartaoWhatsApp({ st, onMudou }: { st: StatusIntegracoes['whatsap
   const usaContaPropria = st && !st.gerenciado
 
   async function desconectar() {
-    if (!confirmar('Desconectar o WhatsApp? As mensagens automáticas param até você conectar de novo.')) return
+    if (!await confirmar('Desconectar o WhatsApp? As mensagens automáticas param até você conectar de novo.')) return
     setOcupado('desc')
     try { await integracao('wa_desconectar', { academia: academia!.id }); aviso.ok('WhatsApp desconectado'); onMudou() }
     catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
@@ -57,7 +57,7 @@ export function CartaoWhatsApp({ st, onMudou }: { st: StatusIntegracoes['whatsap
       <div className="space-y-4 p-5">
         {conectado ? (
           <>
-            <div className="flex items-center gap-3 rounded-xl bg-emerald-50 p-4">
+            <div className="flex items-center gap-3 rounded-lg bg-emerald-50 p-4">
               <CheckCircle2 className="size-8 shrink-0 text-emerald-600" />
               <div>
                 <p className="font-semibold text-emerald-900">Mensagens saindo do número {st?.numero ?? 'conectado'}</p>
@@ -143,7 +143,7 @@ function ModalQr({ onFechar, onConectado }: { onFechar: () => void; onConectado:
   const imagem = qr ? (qr.startsWith('data:') ? qr : `data:image/png;base64,${qr}`) : null
   return (
     <Modal aberto onFechar={onFechar} titulo="Conectar o WhatsApp da academia" largura="max-w-2xl">
-      <div className="grid gap-6 md:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto]">
         <ol className="space-y-3 text-sm text-stone-700">
           {[
             <>Abra o <b>WhatsApp</b> no celular da academia.</>,
@@ -152,14 +152,14 @@ function ModalQr({ onFechar, onConectado }: { onFechar: () => void; onConectado:
             <>Aponte a câmera para o QR code ao lado.</>,
           ].map((p, i) => (
             <li key={i} className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">{i + 1}</span>
               <span className="pt-0.5">{p}</span>
             </li>
           ))}
           <li className="rounded-lg bg-stone-50 p-3 text-xs text-stone-500">Esta janela fecha sozinha quando o celular conectar.</li>
         </ol>
         <div className="flex flex-col items-center">
-          <div className="flex size-64 items-center justify-center rounded-xl border border-stone-200 bg-white p-2">
+          <div className="flex size-64 items-center justify-center rounded-lg border border-stone-200 bg-white p-2">
             {erro ? <p className="p-4 text-center text-sm text-red-700">{erro}</p>
               : imagem ? <img src={imagem} alt="QR code para conectar o WhatsApp" className="size-full" />
               : <Carregando texto="Gerando QR code…" />}
@@ -199,7 +199,7 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
     try { await integracao('pg_status', { academia: academia!.id }); onMudou() } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
   }
   async function repassar() {
-    if (!confirmar('Transferir agora todo o saldo disponível para a conta da academia?')) return
+    if (!await confirmar('Transferir agora todo o saldo disponível para a conta da academia?')) return
     setOcupado('rep')
     try {
       const r = await integracao<{ repassado?: number; pulado?: string; erro?: string }>('pg_repassar', { academia: academia!.id })
@@ -253,13 +253,13 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
         {status === 'aprovada' && (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl bg-emerald-50 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-emerald-800">Saldo a transferir</p>
-                <p className="mt-1 text-2xl font-bold text-emerald-900">{extra?.saldo == null ? '—' : moeda(extra.saldo)}</p>
+              <div className="rounded-lg bg-emerald-50 p-4">
+                <p className="text-xs font-medium text-emerald-800">Saldo a transferir</p>
+                <p className="mt-1 text-2xl font-semibold text-emerald-900">{extra?.saldo == null ? '—' : moeda(extra.saldo)}</p>
                 <p className="text-xs text-emerald-800">Vai sozinho para a conta da academia assim que o pagamento cai.</p>
               </div>
-              <div className="rounded-xl border border-stone-200 p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Recebe em</p>
+              <div className="rounded-lg border border-stone-200 p-4">
+                <p className="text-xs font-medium text-stone-500">Recebe em</p>
                 <p className="mt-1 text-sm font-medium text-stone-800">{descreverDestino(st?.destino) ?? <span className="text-amber-700">Não informado</span>}</p>
                 {ehDono && <button className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => setDestinoAberto(true)}>{st?.destino ? 'Alterar' : 'Informar agora'}</button>}
               </div>
@@ -351,12 +351,12 @@ function EmAnalise({ st, onAprovada }: { st: NonNullable<StatusIntegracoes['paga
   const segundos = Math.max(0, Math.round((agora - ultima) / 1000))
 
   if (status === 'rejeitada' && !pendente) {
-    return <p className="rounded-xl bg-red-50 p-4 text-sm text-red-900">O cadastro foi recusado na análise do Asaas. Fale com o suporte do sistema para entender o motivo.</p>
+    return <p className="rounded-lg bg-red-50 p-4 text-sm text-red-900">O cadastro foi recusado na análise do Asaas. Fale com o suporte do sistema para entender o motivo.</p>
   }
   if (pendente && !st.sandbox) {
     return (
       <div className="space-y-3">
-        <div className="rounded-xl bg-amber-50 p-4">
+        <div className="rounded-lg bg-amber-50 p-4">
           <p className="font-semibold text-amber-900">{status === 'rejeitada' ? 'Precisamos de uma nova foto' : 'Falta só 1 passo: confirmar a identidade'}</p>
           <p className="mt-1 text-sm text-amber-900">
             {status === 'rejeitada' ? 'A foto enviada não foi aceita. Envie de novo, com boa luz e o documento inteiro aparecendo.'
@@ -372,7 +372,7 @@ function EmAnalise({ st, onAprovada }: { st: NonNullable<StatusIntegracoes['paga
     )
   }
   return (
-    <div className="flex items-start gap-3 rounded-xl bg-sky-50 p-4">
+    <div className="flex items-start gap-3 rounded-lg bg-sky-50 p-4">
       <RefreshCw className="mt-0.5 size-5 shrink-0 animate-spin text-sky-700 [animation-duration:3s]" />
       <div>
         <p className="font-semibold text-sky-900">Conta em análise</p>
@@ -415,7 +415,7 @@ function ModalCadastro({ onFechar, onCriado }: { onFechar: () => void; onCriado:
       <div className="space-y-5">
         <div className="inline-flex rounded-lg bg-stone-100 p-1 text-sm">
           {[[true, 'Empresa (CNPJ)'], [false, 'Pessoa física (CPF)']].map(([v, r]) => (
-            <button key={String(v)} onClick={() => setPj(v as boolean)} className={`rounded-md px-3 py-1.5 ${pj === v ? 'bg-white font-medium shadow-sm' : 'text-stone-600'}`}>{r as string}</button>
+            <button key={String(v)} onClick={() => setPj(v as boolean)} className={`rounded-md px-3 py-1.5 ${pj === v ? 'bg-white font-medium' : 'text-stone-600'}`}>{r as string}</button>
           ))}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -466,7 +466,7 @@ function ModalDestino({ atual, onFechar, onSalvo }: { atual: Destino | null; onF
       <div className="space-y-4">
         <div className="inline-flex rounded-lg bg-stone-100 p-1 text-sm">
           {(['pix', 'banco'] as const).map((t) => (
-            <button key={t} onClick={() => setTipo(t)} className={`rounded-md px-3 py-1.5 ${tipo === t ? 'bg-white font-medium shadow-sm' : 'text-stone-600'}`}>{t === 'pix' ? 'Chave Pix' : 'Conta bancária'}</button>
+            <button key={t} onClick={() => setTipo(t)} className={`rounded-md px-3 py-1.5 ${tipo === t ? 'bg-white font-medium' : 'text-stone-600'}`}>{t === 'pix' ? 'Chave Pix' : 'Conta bancária'}</button>
           ))}
         </div>
         {tipo === 'pix' ? (

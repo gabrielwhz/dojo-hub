@@ -65,8 +65,8 @@ export default function ExamePagina() {
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Link to="/exames" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-800" aria-label="Voltar para os exames"><ArrowLeft className="size-5" /></Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold tracking-tight text-stone-900">{X.ex.nome}</h1>
-          <p className="text-sm text-stone-500">{[X.ex.data ? fmtDataLonga(X.ex.data) : '', X.ex.local, X.mestre ? 'Professor mestre' : 'Professor'].filter(Boolean).join(' · ')}</p>
+          <h1 className="truncate text-2xl font-semibold tracking-tight text-stone-900">{X.ex.nome}</h1>
+          <p className="text-sm text-stone-500">{[X.ex.data ? fmtDataLonga(X.ex.data) : '', X.ex.local, X.mestre ? 'Professor mestre' : 'Professor'].filter(Boolean).join(', ')}</p>
         </div>
         <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${aoVivo ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}
           title={aoVivo ? 'Conectado: as mudanças aparecem na hora' : 'Reconectando…'}>

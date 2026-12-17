@@ -44,7 +44,7 @@ export default function ModalExameFaixa({ alunos, faixas, onFechar, onSalvo }: {
         p_academy: academia!.id, p_data: dataExame, p_examinador: examinador || null, p_observacao: observacao || null,
         p_itens: Object.entries(marcados).map(([aluno_id, graduacao_id]) => ({ aluno_id, graduacao_id })),
       })) as number
-      aviso.ok(`${n} graduação(ões) registrada(s)! 🥋`)
+      aviso.ok(`${n} graduação(ões) registrada(s)!`)
       onSalvo()
     } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
   }

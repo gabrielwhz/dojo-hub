@@ -43,7 +43,7 @@ export function AvisoNovaVersao() {
   }, [])
   if (!novaVersao) return null
   return (
-    <div className="fixed bottom-4 left-1/2 z-[65] flex -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-200 bg-white px-4 py-3 text-sm shadow-lg">
+    <div className="fixed bottom-4 left-1/2 z-[65] flex -translate-x-1/2 items-center gap-3 rounded-lg border border-brand-200 bg-white px-4 py-3 text-sm shadow-lg">
       <span>Há uma <b>nova versão</b> do sistema disponível.</span>
       <button onClick={() => window.location.reload()} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 font-medium text-white hover:bg-brand-700">
         <RefreshCw className="size-3.5" /> Atualizar

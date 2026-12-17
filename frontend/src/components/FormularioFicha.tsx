@@ -83,7 +83,7 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
     }
   }
 
-  const secao = 'rounded-xl border border-stone-200 bg-white p-5 sm:p-6'
+  const secao = 'rounded-lg border border-stone-200 bg-white p-5 sm:p-6'
   return (
     <form onSubmit={enviar} className="space-y-5">
       <section className={secao}>
@@ -114,7 +114,7 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
           )}
         </div>
 
-        <h3 className="mb-3 mt-6 text-sm font-semibold uppercase tracking-wide text-stone-500">Endereço</h3>
+        <h3 className="mb-3 mt-6 text-sm font-semibold text-stone-500">Endereço</h3>
         {erros.endereco && <p className="mb-2 text-xs text-red-600">{erros.endereco}</p>}
         <div className="grid gap-4 sm:grid-cols-6">
           <Campo rotulo="CEP *" className="sm:col-span-2" ajuda="Preenche o endereço automaticamente">
@@ -165,7 +165,7 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
       {erroGeral && <Erro msg={erroGeral} />}
 
       {comTermos && (
-        <label className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-600">
+        <label className="flex items-start gap-3 rounded-lg border border-stone-200 bg-white p-4 text-sm text-stone-600">
           <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-brand-600" />
           <span>Declaro que as informações são verdadeiras e autorizo a academia a usar estes dados para a matrícula, o envio do contrato para assinatura e avisos de cobrança por WhatsApp e e-mail, conforme a LGPD.</span>
         </label>

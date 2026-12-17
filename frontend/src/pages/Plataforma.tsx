@@ -28,16 +28,16 @@ export default function Plataforma() {
     )
   }
   return (
-    <div className="min-h-screen bg-[#F4F6F5]">
+    <div className="min-h-screen bg-stone-50">
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-3">
           <Botao variante="fantasma" tamanho="sm" icone={<ArrowLeft className="size-4" />} onClick={() => nav(-1)}>Voltar</Botao>
-          <span className="text-lg font-bold">Plataforma</span>
-          <span className="text-sm text-stone-500">· administração do sistema</span>
+          <span className="text-lg font-semibold">Plataforma</span>
+          <span className="text-sm text-stone-500">Administração do sistema</span>
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-6 px-5 py-8">
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Diagnostico />
           <Configuracao />
         </div>

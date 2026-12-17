@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react'
+import { SimboloMarca } from '../components/Marca'
 import { useNavigate } from 'react-router-dom'
 import { checar, supabase } from '../lib/supabase'
 import { useAcademia } from '../contexts/Sessao'
@@ -34,11 +35,11 @@ export default function CriarAcademia() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-50 p-6">
-      <form onSubmit={criar} className="w-full max-w-md space-y-5 rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
+    <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6">
+      <form onSubmit={criar} className="w-full max-w-md space-y-5 rounded-lg border border-stone-200 bg-white p-8">
         <div>
-          <div className="mb-4 flex size-11 items-center justify-center rounded-xl bg-brand-600"><div className="size-5 rounded-full bg-white" /></div>
-          <h1 className="text-2xl font-bold">Crie a sua academia</h1>
+          <SimboloMarca invertida className="mb-5 size-10" />
+          <h1 className="text-2xl font-semibold">Crie a sua academia</h1>
           <p className="mt-1 text-sm text-stone-500">Você será o dono e poderá convidar professores e a equipe financeira depois.</p>
         </div>
         {erro && <Erro msg={erro} />}

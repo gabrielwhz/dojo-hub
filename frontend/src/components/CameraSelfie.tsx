@@ -52,7 +52,7 @@ export default function CameraSelfie({ onFoto, onErro, onCancelar }: {
 
   return (
     <div className="space-y-3">
-      <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-2xl bg-black sm:aspect-[4/3] sm:max-w-sm">
+      <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-lg bg-black sm:aspect-[4/3] sm:max-w-sm">
         <video ref={videoRef} playsInline muted className="size-full object-cover [transform:scaleX(-1)]" />
         {!pronta && <div className="absolute inset-0 flex items-center justify-center text-sm text-white/80"><Loader2 className="mr-2 size-4 animate-spin" /> Abrindo a câmera…</div>}
         {/* guia para posicionar o rosto */}
@@ -60,10 +60,10 @@ export default function CameraSelfie({ onFoto, onErro, onCancelar }: {
       </div>
       <div className="flex justify-center gap-2">
         <button type="button" disabled={!pronta} onClick={() => onFoto(capturarJpeg(videoRef.current!))}
-          className="flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 font-medium text-white hover:bg-brand-700 disabled:opacity-50">
           <Camera className="size-5" /> Tirar foto
         </button>
-        {onCancelar && <button type="button" onClick={onCancelar} className="rounded-xl px-4 py-3 text-sm text-stone-600 hover:bg-stone-200">Cancelar</button>}
+        {onCancelar && <button type="button" onClick={onCancelar} className="rounded-lg px-4 py-3 text-sm text-stone-600 hover:bg-stone-200">Cancelar</button>}
       </div>
     </div>
   )

@@ -75,10 +75,10 @@ export default function AbaExame({ c }: { c: CtxExame }) {
   return (
     <div className="space-y-5">
       {janela}
-      <div><h2 className="text-xl font-bold text-stone-900">{X.ex.nome}</h2><p className="text-sm text-stone-500">{[X.ex.data ? fmtDataLonga(X.ex.data) : 'Data a definir', X.ex.local].filter(Boolean).join(' · ')}</p></div>
-      <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-4"><b className="text-sm text-brand-900">Regra da média</b><p className="text-sm text-brand-900">{regraTexto(X.ex)}</p></div>
+      <div><h2 className="text-xl font-semibold text-stone-900">{X.ex.nome}</h2><p className="text-sm text-stone-500">{[X.ex.data ? fmtDataLonga(X.ex.data) : 'Data a definir', X.ex.local].filter(Boolean).join(', ')}</p></div>
+      <div className="rounded-lg border border-brand-200 bg-brand-50/60 p-4"><b className="text-sm text-brand-900">Regra da média</b><p className="text-sm text-brand-900">{regraTexto(X.ex)}</p></div>
 
-      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-lg border border-stone-200 bg-white p-5">
         <h3 className="mb-2 font-semibold text-stone-800">Professores ({X.membros.length})</h3>
         <ul className="divide-y divide-stone-100">
           {X.membros.map((m) => (
@@ -114,20 +114,20 @@ export default function AbaExame({ c }: { c: CtxExame }) {
 
       {X.mestre ? (
         <>
-          <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+          <section className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
             <h3 className="font-semibold text-stone-800">Ajustes do exame</h3>
             <FormExame v={v} onChange={setV} />
             <Botao icone={<Save className="size-4" />} carregando={ocupado === 'salvar'} onClick={salvar}>Salvar ajustes</Botao>
             <p className="text-xs text-stone-500">Se mudar a regra da média, os resultados das baterias já finalizadas são recalculados sozinhos.</p>
           </section>
-          <section className="rounded-xl border border-red-200 bg-white p-5">
+          <section className="rounded-lg border border-red-200 bg-white p-5">
             <h3 className="font-semibold text-red-800">Excluir exame</h3>
             <p className="mb-3 text-sm text-stone-600">Apaga o exame com atletas, baterias, notas e resultados. Não dá para desfazer.</p>
             <Botao variante="perigo" icone={<Trash2 className="size-4" />} onClick={excluir}>Excluir este exame</Botao>
           </section>
         </>
       ) : ehMembroNormal && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+        <section className="rounded-lg border border-stone-200 bg-white p-5">
           <h3 className="font-semibold text-stone-800">Sair do exame</h3>
           <p className="mb-3 text-sm text-stone-600">Você deixa de ver este exame. Os atletas que você cadastrou continuam nele.</p>
           <Botao variante="secundario" onClick={sair}>Sair do exame</Botao>

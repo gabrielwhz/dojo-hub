@@ -54,7 +54,7 @@ export default function GraduacoesAluno({ aluno, faixas, historico, podeEditar, 
   const faixaAtual = faixas.find((f) => f.id === aluno.graduacao_id)
 
   async function remover(g: Graduacao) {
-    if (!confirmar(`Remover a graduação "${g.graduacoes?.nome}" de ${data(g.data_exame)}? A faixa atual será ajustada pelo histórico.`)) return
+    if (!await confirmar(`Remover a graduação "${g.graduacoes?.nome}" de ${data(g.data_exame)}? A faixa atual será ajustada pelo histórico.`)) return
     try { checar(await supabase.from('historico_graduacoes').delete().eq('id', g.id)); aviso.ok('Graduação removida'); onMudou() }
     catch (e) { aviso.erro(e as Error) }
   }
@@ -67,7 +67,7 @@ export default function GraduacoesAluno({ aluno, faixas, historico, podeEditar, 
       <div className="p-5">
         {/* Faixa atual */}
         {faixaAtual ? (
-          <div className="flex items-center gap-3 rounded-xl bg-brand-50 p-3">
+          <div className="flex items-center gap-3 rounded-lg bg-brand-50 p-3">
             <Faixinha cor={faixaAtual.cor_hex} grande />
             <div className="min-w-0">
               <p className="font-semibold leading-tight">{faixaAtual.nome}{faixaAtual.kyu_dan && <span className="font-normal text-stone-500"> · {faixaAtual.kyu_dan}</span>}</p>
@@ -75,11 +75,11 @@ export default function GraduacoesAluno({ aluno, faixas, historico, podeEditar, 
             </div>
           </div>
         ) : (
-          <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-500">Sem graduação registrada.</p>
+          <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">Sem graduação registrada.</p>
         )}
 
         {/* Linha do tempo */}
-        <h4 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-stone-500">Histórico</h4>
+        <h4 className="mb-2 mt-5 text-xs font-semibold text-stone-500">Histórico</h4>
         {ordenado.length === 0 ? <p className="text-sm text-stone-500">Nenhum registro.</p> : (
           <ol className="relative space-y-3 border-l-2 border-stone-200 pl-4">
             {ordenado.map((g, i) => (
@@ -132,7 +132,7 @@ function ModalGraduacao({ aluno, faixas, inicial, onFechar, onSalvo }: {
       const dados = { graduacao_id: f.graduacao_id, data_exame: f.data_exame, examinador: f.examinador.trim() || null, observacao: f.observacao.trim() || null }
       if (editar) checar(await supabase.from('historico_graduacoes').update(dados).eq('id', inicial.id!))
       else checar(await supabase.from('historico_graduacoes').insert({ ...dados, academy_id: aluno.academy_id, aluno_id: aluno.id }))
-      aviso.ok(editar ? 'Graduação atualizada' : 'Graduação registrada 🥋')
+      aviso.ok(editar ? 'Graduação atualizada' : 'Graduação registrada')
       onSalvo()
     } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
   }

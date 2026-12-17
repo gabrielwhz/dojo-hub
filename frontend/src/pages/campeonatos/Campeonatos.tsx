@@ -28,7 +28,7 @@ export default function Campeonatos() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {dados!.map((c) => (
-            <Link key={c.id} to={`/campeonatos/${c.id}`} className="group rounded-xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow">
+            <Link key={c.id} to={`/campeonatos/${c.id}`} className="group rounded-lg border border-stone-200 bg-white p-5 transition hover:border-brand-300 hover:shadow">
               <div className="flex items-start gap-3">
                 <Logo comp={c} tamanho="size-12" />
                 <div className="min-w-0">

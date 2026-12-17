@@ -35,8 +35,8 @@ export default function CapturaSelfie({ tokenDojo, nome, onChange }: {
 
   if (foto) {
     return (
-      <div className="flex items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-        <img src={foto} alt="Selfie" className="size-24 rounded-xl object-cover ring-2 ring-emerald-300" />
+      <div className="flex items-center gap-4 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
+        <img src={foto} alt="Selfie" className="size-24 rounded-lg object-cover ring-2 ring-emerald-300" />
         <div className="text-sm">
           <p className="font-medium text-emerald-700">Selfie registrada ✓{origem === 'celular' && ' (tirada pelo celular)'}</p>
           <button type="button" onClick={refazer} className="mt-1 flex items-center gap-1 text-stone-500 hover:text-stone-800"><RotateCcw className="size-3.5" /> Tirar outra</button>
@@ -46,7 +46,7 @@ export default function CapturaSelfie({ tokenDojo, nome, onChange }: {
   }
 
   return (
-    <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+    <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
       {modo === 'qr' && (
         <PeloCelular tokenDojo={tokenDojo} nome={nome}
           onFoto={(jpeg) => registrar(jpeg, 'celular')}
@@ -63,7 +63,7 @@ export default function CapturaSelfie({ tokenDojo, nome, onChange }: {
       {modo === 'inicio' && (
         <div className="space-y-3 text-center">
           <button type="button" onClick={() => { setErro(null); setModo('camera') }}
-            className="mx-auto flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 font-medium text-white hover:bg-brand-700">
+            className="mx-auto flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 font-medium text-white hover:bg-brand-700">
             <Camera className="size-5" /> Abrir câmera e tirar selfie
           </button>
         </div>
@@ -110,7 +110,7 @@ function PeloCelular({ tokenDojo, nome, onFoto, usarWebcam }: {
 
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-      <div className="flex size-[200px] shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white p-2">
+      <div className="flex size-[200px] shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white p-2">
         {expirou ? (
           <button type="button" onClick={() => setTentativa((t) => t + 1)} className="text-center text-sm text-brand-700 hover:underline">
             QR Code expirou.<br />Clique para gerar outro

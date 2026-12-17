@@ -65,10 +65,10 @@ export default function QuadroAssinatura({ onChange }: { onChange: (png: string 
 
   return (
     <div>
-      <div className="relative rounded-xl border-2 border-dashed border-brand-300 bg-white">
+      <div className="relative rounded-lg border-2 border-dashed border-brand-300 bg-white">
         <canvas
           ref={canvasRef}
-          className="h-44 w-full touch-none cursor-crosshair rounded-xl"
+          className="h-44 w-full touch-none cursor-crosshair rounded-lg"
           onPointerDown={inicio} onPointerMove={mover} onPointerUp={fim} onPointerLeave={fim} onPointerCancel={fim}
         />
         {/* linha de base e dica */}

@@ -1,22 +1,57 @@
 @import "tailwindcss";
 
-/* Paleta do sistema — verde-sálvia (#557570) e cinza-esverdeado (#D6DCD8) */
+/*
+ * Identidade "Aizome" — o índigo do tingimento japonês (o azul dos keikogis antigos).
+ * - brand-*: escala de índigo. O 900 (#1E2B4D) é a cor da barra do topo.
+ * - stone-*: cinzas frios, levemente azulados, para combinar com o índigo
+ *   (substituem os cinzas quentes padrão do Tailwind em todo o sistema).
+ * - hinoki-*: o tom da madeira clara do dojô, usado só no mural de plaquetas.
+ * Tipografia: IBM Plex Sans (instalada no projeto, não depende do Google Fonts).
+ */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-brand-50:  #F2F5F4;
-  --color-brand-100: #D6DCD8;
-  --color-brand-200: #BCC9C5;
-  --color-brand-300: #98AEA9;
-  --color-brand-400: #76918C;
-  --color-brand-500: #63817C;
-  --color-brand-600: #557570;
-  --color-brand-700: #46615D;
-  --color-brand-800: #3A4F4C;
-  --color-brand-900: #2D3E3B;
-  --color-brand-950: #212E2C;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --color-brand-50:  #F0F3F9;
+  --color-brand-100: #E2E7F2;
+  --color-brand-200: #C7D0E6;
+  --color-brand-300: #A0AED0;
+  --color-brand-400: #7184B5;
+  --color-brand-500: #4E6399;
+  --color-brand-600: #36497E;
+  --color-brand-700: #2C3D69;
+  --color-brand-800: #243257;
+  --color-brand-900: #1E2B4D;
+  --color-brand-950: #151E37;
+
+  --color-stone-50:  #F6F7F9;
+  --color-stone-100: #ECEFF4;
+  --color-stone-200: #DFE3EA;
+  --color-stone-300: #C9CFDA;
+  --color-stone-400: #A1A9BA;
+  --color-stone-500: #737C92;
+  --color-stone-600: #5A6379;
+  --color-stone-700: #465068;
+  --color-stone-800: #2C3449;
+  --color-stone-900: #141B2D;
+  --color-stone-950: #0D1220;
+
+  --color-hinoki-50:  #FBF6EC;
+  --color-hinoki-100: #F3EAD8;
+  --color-hinoki-200: #E9DCC4;
+  --color-hinoki-300: #D9C8A8;
+  --color-hinoki-400: #CDB993;
+  --color-hinoki-700: #7A6643;
+  --color-hinoki-900: #2E2414;
 }
 
-body { @apply bg-[#F4F6F5] text-stone-900 antialiased; }
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-stone-50 text-stone-900 antialiased; font-size: 14px; line-height: 1.5; }
+h1, h2, h3, h4 { text-wrap: balance; }
+.tabular-nums, td { font-variant-numeric: tabular-nums; }
+
+/* Foco visível e consistente para quem navega pelo teclado */
+:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 
 /* Barrinha de progresso do topo */
 @keyframes progresso {
@@ -24,8 +59,16 @@ body { @apply bg-[#F4F6F5] text-stone-900 antialiased; }
   100% { transform: translateX(300%); }
 }
 
-/* Menu "⋯": entrada suave */
+/* Menu "⋯" e janelas: entrada curta, só para mostrar de onde vieram */
 @keyframes menuEntra {
-  from { opacity: 0; transform: scale(.96); }
+  from { opacity: 0; transform: scale(.97); }
   to   { opacity: 1; transform: scale(1); }
+}
+@keyframes janelaEntra {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

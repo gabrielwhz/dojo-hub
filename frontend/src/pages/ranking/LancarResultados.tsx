@@ -5,7 +5,7 @@ import { useCarregar } from '../../lib/useCarregar'
 import { useAcademia } from '../../contexts/Sessao'
 import { data } from '../../lib/formato'
 import { MODALIDADES, nomeCategoria } from '../../lib/ranking'
-import { Botao, Campo, Carregando, Cartao, confirmar, Entrada, Selecao, useAviso } from '../../components/ui'
+import { Botao, Campo, Carregando, Cartao, confirmar, Entrada, Selecao, useAviso, Medalha } from '../../components/ui'
 
 type Linha = { aluno_id: string; inscrito: boolean; colocacao: string }
 type Resultado = { aluno_id: string; modalidade: string; inscrito: boolean; colocacao: string | null }
@@ -100,8 +100,8 @@ export default function LancarResultados() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linhas, idsAtletas, tipo, ehInscricao])
 
-  function trocar(acao: () => void) {
-    if (alterado && !confirmar('Há mudanças não salvas nesta modalidade. Trocar mesmo assim e perder essas mudanças?')) return
+  async function trocar(acao: () => void) {
+    if (alterado && !await confirmar('Há mudanças não salvas nesta modalidade. Trocar mesmo assim e perder essas mudanças?')) return
     acao()
   }
   function marcarTodosVisiveis(valor: boolean) {
@@ -132,7 +132,7 @@ export default function LancarResultados() {
   return (
     <>
       <Cartao className="mb-4 p-4">
-        <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-end">
           <Campo rotulo="Competição">
             <Selecao value={compId} onChange={(e) => { const v = e.target.value; trocar(() => setCompId(v)) }} opcoes={base.comps.map((c) => ({ valor: c.id, rotulo: `${c.nome} — ${data(c.data)}` }))} />
           </Campo>
@@ -145,7 +145,7 @@ export default function LancarResultados() {
             <button key={m.id} onClick={() => m.id !== modalidade && trocar(() => { setModalidade(m.id); setFiltro('todos') })}
               className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition ${m.id === modalidade ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-brand-300'}`}>
               {m.rotulo}
-              {!!contagem[m.id] && <span className={`rounded-full px-1.5 text-[11px] font-bold ${m.id === modalidade ? 'bg-white/25' : 'bg-brand-100 text-brand-800'}`}>{contagem[m.id]}</span>}
+              {!!contagem[m.id] && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${m.id === modalidade ? 'bg-white/25' : 'bg-brand-100 text-brand-800'}`}>{contagem[m.id]}</span>}
             </button>
           ))}
         </div>
@@ -154,7 +154,7 @@ export default function LancarResultados() {
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-stone-600">{tipo.nome}:</span>
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Inscrição +{tipo.pontos_inscricao}</span>
-            {MEDALHAS.map((m) => <span key={m.id} className={`rounded-full px-2 py-0.5 ${m.chip}`}>{m.emoji} {m.nome} +{pontosMedalha(m.id)}</span>)}
+            {MEDALHAS.map((m) => <span key={m.id} className={`rounded-full px-2 py-0.5 ${m.chip}`}><Medalha tipo={m.id} /> {m.nome} +{pontosMedalha(m.id)}</span>)}
           </div>
         )}
         {restrito && (
@@ -173,7 +173,7 @@ export default function LancarResultados() {
           </div>
           <div className="inline-flex rounded-lg bg-stone-100 p-0.5 text-sm">
             {(['todos', 'marcados'] as const).map((v) => (
-              <button key={v} onClick={() => setFiltro(v)} className={`rounded-md px-3 py-1 ${filtro === v ? 'bg-white font-medium shadow-sm' : 'text-stone-600'}`}>
+              <button key={v} onClick={() => setFiltro(v)} className={`rounded-md px-3 py-1 ${filtro === v ? 'bg-white font-medium' : 'text-stone-600'}`}>
                 {v === 'todos' ? 'Todos' : ehInscricao ? 'Só inscritos' : 'Só medalhistas'}
               </button>
             ))}
@@ -189,9 +189,9 @@ export default function LancarResultados() {
         {/* Resumo do que está marcado nesta modalidade */}
         <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 bg-stone-50/70 px-4 py-2 text-sm">
           {ehInscricao ? <span><b>{resumo.inscritos}</b> inscrito(s)</span> : MEDALHAS.map((m) => (
-            <span key={m.id} className={`rounded-full px-2.5 py-0.5 font-medium ${m.chip}`}>{m.emoji} {resumo[m.id]}</span>
+            <span key={m.id} className={`rounded-full px-2.5 py-0.5 font-medium ${m.chip}`}><Medalha tipo={m.id} /> {resumo[m.id]}</span>
           ))}
-          <span className="ml-auto font-bold tabular-nums text-brand-700">+{resumo.total} pts</span>
+          <span className="ml-auto font-semibold tabular-nums text-brand-700">+{resumo.total} pts</span>
         </div>
 
         {carregando ? <Carregando /> : (
@@ -223,14 +223,14 @@ export default function LancarResultados() {
                         return (
                           <button key={m.id} role="radio" aria-checked={ativo} onClick={() => set(a.aluno_id, { colocacao: ativo ? '' : m.id })}
                             className={`flex flex-col items-center rounded-lg border px-3 py-1 transition sm:min-w-20 ${ativo ? m.ativo : 'border-stone-200 bg-white text-stone-600 opacity-70 hover:opacity-100'}`}>
-                            <span className="text-lg leading-none">{m.emoji}</span>
+                            <Medalha tipo={m.id} className="size-5 text-[10px]" />
                             <span className="text-[11px] font-semibold">{m.lugar} {m.nome}</span>
                           </button>
                         )
                       })}
                     </div>
                   )}
-                  <span className="w-14 text-right text-sm font-bold tabular-nums text-brand-700">{pontos(l) ? `+${pontos(l)}` : ''}</span>
+                  <span className="w-14 text-right text-sm font-semibold tabular-nums text-brand-700">{pontos(l) ? `+${pontos(l)}` : ''}</span>
                 </li>
               )
             })}

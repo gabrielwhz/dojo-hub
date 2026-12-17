@@ -30,7 +30,7 @@ export default function CampCategorias({ c }: { c: CtxCamp }) {
     <div className="space-y-4">
       {janela}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-xl font-bold text-stone-900">Categorias</h2><p className="text-sm text-stone-500">{D.cats.length} categoria(s). Clique em uma categoria para ver os atletas inscritos nela.</p></div>
+        <div><h2 className="text-xl font-semibold text-stone-900">Categorias</h2><p className="text-sm text-stone-500">{D.cats.length} categoria(s). Clique em uma categoria para ver os atletas inscritos nela.</p></div>
         <div className="flex gap-2">
           {D.cats.length > 0 && <Botao variante="secundario" onClick={() => setAbertas(todasAbertas ? [] : D.cats.map((x) => x.id))}>{todasAbertas ? 'Recolher todas' : 'Mostrar atletas de todas'}</Botao>}
           {!trava && <Botao icone={<Plus className="size-4" />} onClick={() => setModal('nova')}>Adicionar categorias</Botao>}
@@ -42,10 +42,10 @@ export default function CampCategorias({ c }: { c: CtxCamp }) {
             const l = atletasDaCat(D, cat.id)
             const aberta = abertas.includes(cat.id)
             return (
-              <section key={cat.id} className="rounded-xl border border-stone-200 bg-white shadow-sm">
+              <section key={cat.id} className="rounded-lg border border-stone-200 bg-white">
                 <div className="flex flex-wrap items-center gap-3 p-3">
                   <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setAbertas(aberta ? abertas.filter((x) => x !== cat.id) : [...abertas, cat.id])}>
-                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 font-bold text-brand-800" title="Código">{cat.codigo ?? ''}</span>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 font-semibold text-brand-800" title="Código">{cat.codigo ?? ''}</span>
                     <span className="min-w-0">
                       <b className="block text-stone-900">{cat.nome}</b>
                       <span className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500"><ChipMod m={cat.modalidade} />{cat.pcd && <ChipPcdC />}{SEXOC[cat.sexo]} — {faixaIdade(cat)}{cat.faixas ? ` — ${cat.faixas}` : ''}</span>
@@ -63,7 +63,7 @@ export default function CampCategorias({ c }: { c: CtxCamp }) {
                   <div className="border-t border-stone-100 p-3">
                     {!l.length ? <p className="text-sm text-stone-500">Nenhum atleta inscrito nesta categoria.</p> : (
                       <table className="w-full text-sm">
-                        <thead><tr className="text-left text-xs uppercase tracking-wide text-stone-500"><th className="px-2 py-1">Nome</th><th className="px-2 py-1">Idade</th><th className="px-2 py-1">Faixa</th><th className="px-2 py-1">Equipe</th><th className="px-2 py-1">Cadastrado por</th></tr></thead>
+                        <thead><tr className="text-left text-xs text-stone-500"><th className="px-2 py-1">Nome</th><th className="px-2 py-1">Idade</th><th className="px-2 py-1">Faixa</th><th className="px-2 py-1">Equipe</th><th className="px-2 py-1">Cadastrado por</th></tr></thead>
                         <tbody className="divide-y divide-stone-100">
                           {l.map((a) => (
                             <tr key={a.id}><td className="px-2 py-1.5"><b>{a.nome}</b> {a.pcd && <ChipPcdC />}{a.pcd && a.pcd_descricao && <div className="text-xs text-stone-500">{a.pcd_descricao}</div>}</td>

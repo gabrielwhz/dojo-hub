@@ -4,7 +4,7 @@ import { checar, supabase } from '../../lib/supabase'
 import { useCarregar } from '../../lib/useCarregar'
 import { useAcademia } from '../../contexts/Sessao'
 import { data, hojeISO } from '../../lib/formato'
-import { Botao, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao, useAviso } from '../../components/ui'
+import { Botao, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao, useAviso, Medalha } from '../../components/ui'
 
 export default function Competicoes({ irParaResultados }: { irParaResultados: () => void }) {
   const { academia, pode } = useAcademia()
@@ -27,7 +27,7 @@ export default function Competicoes({ irParaResultados }: { irParaResultados: ()
     } catch (e) { aviso.erro(e as Error) }
   }
   async function excluir() {
-    if (!confirmar(`Excluir "${ed.nome}" e todos os resultados lançados nela?`)) return
+    if (!await confirmar(`Excluir "${ed.nome}" e todos os resultados lançados nela?`)) return
     try { checar(await supabase.from('ranking_competicoes').delete().eq('id', ed.id)); setEd(null); recarregar() } catch (e) { aviso.erro(e as Error) }
   }
 
@@ -43,7 +43,7 @@ export default function Competicoes({ irParaResultados }: { irParaResultados: ()
         </div>
       )}
       {comps.length === 0 && <Cartao className="p-10 text-center text-sm text-stone-500">Nenhuma competição cadastrada ainda.</Cartao>}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {comps.map((c) => {
           const t = c.ranking_tipos_competicao
           return (
@@ -57,8 +57,8 @@ export default function Competicoes({ irParaResultados }: { irParaResultados: ()
                 {c.local && <div className="flex items-center gap-1.5"><MapPin className="size-3.5" /> {c.local}</div>}
               </div>
               <div className="mt-4 grid grid-cols-4 gap-1.5 text-center text-xs">
-                {[['Inscr.', t?.pontos_inscricao], ['🥇', t?.pontos_ouro], ['🥈', t?.pontos_prata], ['🥉', t?.pontos_bronze]].map(([r, p]) => (
-                  <div key={r} className="rounded-lg bg-brand-50 py-1.5"><div className="text-stone-500">{r}</div><div className="font-bold text-brand-800">{p}</div></div>
+                {([['Inscr.', t?.pontos_inscricao], ['ouro', t?.pontos_ouro], ['prata', t?.pontos_prata], ['bronze', t?.pontos_bronze]] as const).map(([r, p]) => (
+                  <div key={r} className="rounded-md bg-brand-50 py-1.5"><div className="flex justify-center text-stone-500">{r === 'Inscr.' ? r : <Medalha tipo={r} />}</div><div className="font-semibold text-brand-800">{p}</div></div>
                 ))}
               </div>
               <div className="mt-4 flex items-center justify-between">

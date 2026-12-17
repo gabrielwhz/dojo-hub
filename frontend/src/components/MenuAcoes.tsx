@@ -72,7 +72,7 @@ export function MenuAcoes({ itens, rotulo = 'Mais ações' }: { itens: (ItemMenu
       {aberto && createPortal(
         <div ref={menu} role="menu" onKeyDown={navegarTeclado}
           style={{ position: 'fixed', top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: 232, visibility: pos ? 'visible' : 'hidden' }}
-          className={`z-[60] rounded-xl border border-stone-200 bg-white p-1.5 shadow-xl ring-1 ring-black/5 ${pos?.acima ? 'origin-bottom-right' : 'origin-top-right'} animate-[menuEntra_.12s_ease-out]`}>
+          className={`z-[60] rounded-lg border border-stone-200 bg-white p-1.5 shadow-xl ring-1 ring-black/5 ${pos?.acima ? 'origin-bottom-right' : 'origin-top-right'} animate-[menuEntra_.12s_ease-out]`}>
           {lista.map((it, i) => {
             if (it.tipo === 'separador') return <div key={i} className="my-1 h-px bg-stone-100" />
             if (it.tipo === 'nota') return <div key={i} className="px-2.5 py-1.5 text-xs leading-relaxed text-stone-500">{it.texto}</div>

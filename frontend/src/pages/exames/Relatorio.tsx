@@ -72,7 +72,7 @@ export default function Relatorio({ c }: { c: CtxExame }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div className="rounded-lg border border-stone-200 bg-white p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="flex-1 font-semibold text-stone-800">Relatório de atletas</h3>
           <Botao variante="secundario" tamanho="sm" icone={<Printer className="size-3.5" />} onClick={() => imprimir(dados())}>Imprimir</Botao>
@@ -88,13 +88,13 @@ export default function Relatorio({ c }: { c: CtxExame }) {
       {bl.map(({ b, grupos, atletas }) => {
         const travada = !!b && b.status === 'finalizada'
         return (
-          <section key={b?.id ?? 'sem'} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+          <section key={b?.id ?? 'sem'} className="rounded-lg border border-stone-200 bg-white p-5">
             <div className="flex flex-wrap items-center gap-2"><h3 className="flex-1 font-semibold text-stone-800">{b ? b.nome : 'Sem bateria'}</h3>{b && <ChipStatus s={b.status} />}</div>
             <div className="mt-1"><Contagem c={contar(atletas)} /></div>
             {travada && <p className="mt-2 text-xs text-stone-500">Bateria finalizada: a presença não pode mais ser alterada.</p>}
             {grupos.map((g, gi) => (
               <div key={gi} className="mt-3">
-                {g.titulo && <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">{g.titulo}</h4>}
+                {g.titulo && <h4 className="mb-1 text-xs font-semibold text-stone-500">{g.titulo}</h4>}
                 {!g.atletas.length ? <p className="text-sm text-stone-400">Nenhum atleta neste grupo.</p> : (
                   <ul className="divide-y divide-stone-100">
                     {g.atletas.filter(mostra).map((a) => {

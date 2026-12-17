@@ -12,7 +12,7 @@ import { useAcademia } from '../contexts/Sessao'
 import { data, reais, somaMes } from '../lib/formato'
 import { descreverDestino, integracao, ROTULO_STATUS_PAGAMENTO, type StatusPagamento } from '../lib/integracoes'
 import { useStatusIntegracoes } from './IntegracoesGerenciadas'
-import { Botao, Carregando, Cartao, Erro, Etiqueta, Indicador, Tabela, Td } from './ui'
+import { Botao, Carregando, Cartao, Erro, Etiqueta, Indicador, Numeros, Tabela, Td } from './ui'
 
 const STATUS_REPASSE: Record<string, { txt: string; cor: 'verde' | 'vermelho' | 'amarelo' }> = {
   solicitado: { txt: 'Processando', cor: 'amarelo' },
@@ -127,12 +127,12 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
         </div>}>
         <div className="grid gap-4 p-5 sm:grid-cols-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Titular</p>
+            <p className="text-xs font-medium text-stone-500">Titular</p>
             <p className="mt-1 text-sm font-medium text-stone-800">{pg?.titular ?? '—'}</p>
             <p className="text-xs text-stone-500">{pg?.cpf_cnpj ?? ''}</p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">O dinheiro vai para</p>
+            <p className="text-xs font-medium text-stone-500">O dinheiro vai para</p>
             <p className="mt-1 text-sm font-medium text-stone-800">{descreverDestino(pg?.destino) ?? <span className="text-amber-700">Não informado</span>}</p>
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -148,7 +148,7 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
       </Cartao>
 
       {/* Números */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Numeros>
         <Indicador rotulo="Saldo a transferir" cor="verde" icone={<Wallet className="size-4" />}
           valor={carregandoSaldo ? '…' : saldo == null ? '—' : reais(saldo)} detalhe="Ainda na conta de recebimento" />
         <Indicador rotulo="Recebido online no mês" cor="azul"
@@ -157,7 +157,7 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
           valor={reais(totais.transferido)} detalhe="Já caiu na conta da academia" />
         <Indicador rotulo="Boletos/Pix em aberto" icone={<Clock className="size-4" />}
           valor={reais(totais.emAberto)} detalhe={`${mov?.prontas.length ?? 0} cobrança(s) aguardando pagamento`} />
-      </div>
+      </Numeros>
 
       {!!mov && (mov.aguardando > 0 || mov.comErro > 0) && (
         <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900">

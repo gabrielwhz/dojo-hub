@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react'
+import { SimboloMarca } from '../components/Marca'
 import { supabase, traduzirErro } from '../lib/supabase'
 import { useAuth } from '../contexts/Sessao'
 import { Botao, Campo, Entrada, Erro } from '../components/ui'
@@ -23,9 +24,10 @@ export default function NovaSenha() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-50 p-6">
-      <form onSubmit={salvar} className="w-full max-w-sm space-y-4 rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold">Criar nova senha</h1>
+    <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6">
+      <form onSubmit={salvar} className="w-full max-w-sm space-y-4 rounded-lg border border-stone-200 bg-white p-8">
+        <SimboloMarca invertida className="mb-5 size-10" />
+        <h1 className="text-2xl font-semibold">Criar nova senha</h1>
         {erro && <Erro msg={erro} />}
         <Campo rotulo="Nova senha"><Entrada type="password" minLength={6} required value={senha} onChange={(e) => setSenha(e.target.value)} /></Campo>
         <Campo rotulo="Repita a nova senha"><Entrada type="password" minLength={6} required value={confirma} onChange={(e) => setConfirma(e.target.value)} /></Campo>

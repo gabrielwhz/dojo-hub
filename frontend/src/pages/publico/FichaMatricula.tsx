@@ -8,6 +8,7 @@
 // A academia depois só aceita ou recusa (tela Matrículas).
 // =============================================================================
 import { useEffect, useState } from 'react'
+import { SimboloMarca } from '../../components/Marca'
 import { useParams } from 'react-router-dom'
 import { ArrowLeft, Check, CheckCircle2, FileText, PenLine, User } from 'lucide-react'
 import { checar, supabase, urlPublicaLogo } from '../../lib/supabase'
@@ -54,15 +55,15 @@ export default function FichaMatricula() {
   const logo = urlPublicaLogo(dojo.academia_logo)
 
   return (
-    <div className="min-h-screen bg-brand-50">
+    <div className="min-h-screen bg-stone-50">
       <header className="bg-brand-900 text-white">
         <div className="mx-auto flex max-w-3xl items-center gap-4 px-5 py-6">
-          {logo ? <img src={logo} className="size-14 rounded-xl bg-white object-contain p-1" /> :
-            <div className="flex size-14 items-center justify-center rounded-xl bg-brand-600"><div className="size-6 rounded-full bg-brand-100" /></div>}
+          {logo ? <img src={logo} className="size-14 rounded-lg bg-white object-contain p-1" /> :
+            <SimboloMarca className="size-14" />}
           <div>
             <p className="text-sm text-brand-200">Ficha de matrícula</p>
-            <h1 className="text-xl font-bold">{dojo.academia_nome}</h1>
-            <p className="text-sm text-brand-100">{dojo.dojo_nome}{dojo.cidade ? ` · ${dojo.cidade}/${dojo.uf ?? ''}` : ''}</p>
+            <h1 className="text-xl font-semibold">{dojo.academia_nome}</h1>
+            <p className="text-sm text-brand-100">{dojo.dojo_nome}{dojo.cidade ? `, ${dojo.cidade}/${dojo.uf ?? ''}` : ''}</p>
           </div>
         </div>
       </header>
@@ -111,7 +112,7 @@ function Etapas({ atual }: { atual: number }) {
         const feito = atual > e.n, ativo = atual === e.n
         return (
           <li key={e.n} className="flex flex-1 items-center gap-2">
-            <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${feito ? 'bg-brand-600 text-white' : ativo ? 'bg-brand-100 text-brand-800 ring-2 ring-brand-600' : 'bg-stone-200 text-stone-500'}`}>
+            <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${feito ? 'bg-brand-600 text-white' : ativo ? 'bg-brand-100 text-brand-800 ring-2 ring-brand-600' : 'bg-stone-200 text-stone-500'}`}>
               {feito ? <Check className="size-4" /> : e.n}
             </span>
             <span className={`hidden text-sm sm:block ${ativo ? 'font-semibold text-stone-900' : 'text-stone-500'}`}>{e.rotulo}</span>
@@ -133,7 +134,7 @@ function EtapaContrato({ token, dojo, ficha, plano, setPlano, voltar, avancar }:
     return checar(await supabase.rpc('previa_contrato_ficha', { p_token: token, p_aluno: ficha.aluno, p_responsavel: ficha.responsavel, p_plano: plano })) as string
   }, [plano])
 
-  const secao = 'rounded-xl border border-stone-200 bg-white p-5 sm:p-6'
+  const secao = 'rounded-lg border border-stone-200 bg-white p-5 sm:p-6'
   return (
     <div className="space-y-5">
       <section className={secao}>
@@ -144,13 +145,13 @@ function EtapaContrato({ token, dojo, ficha, plano, setPlano, voltar, avancar }:
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {dojo.planos.map((p) => (
-              <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-4 transition ${plano === p.id ? 'border-brand-600 bg-brand-50' : 'border-stone-200 hover:border-brand-300'}`}>
+              <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition ${plano === p.id ? 'border-brand-600 bg-brand-50' : 'border-stone-200 hover:border-brand-300'}`}>
                 <input type="radio" name="plano" className="size-4 accent-brand-600" checked={plano === p.id} onChange={() => { setPlano(p.id); setLeu(false) }} />
                 <span className="flex-1">
                   <span className="block font-semibold">{p.nome}</span>
                   {Number(p.taxa_matricula) > 0 && <span className="block text-xs text-stone-500">Taxa de matrícula: {reais(p.taxa_matricula)}</span>}
                 </span>
-                <span className="text-right"><span className="block text-lg font-bold text-brand-700">{reais(p.valor_mensal)}</span><span className="text-xs text-stone-500">por mês</span></span>
+                <span className="text-right"><span className="block text-lg font-semibold text-brand-700">{reais(p.valor_mensal)}</span><span className="text-xs text-stone-500">por mês</span></span>
               </label>
             ))}
           </div>
@@ -162,7 +163,7 @@ function EtapaContrato({ token, dojo, ficha, plano, setPlano, voltar, avancar }:
           <h2 className="mb-1 text-lg font-semibold">Leia o contrato</h2>
           <p className="mb-4 text-sm text-stone-500">Ele já está preenchido com os dados informados. Confira antes de assinar.</p>
           {carregando ? <Carregando texto="Montando o contrato…" /> : erro ? <Erro msg={erro} /> : (
-            <div className="max-h-96 overflow-y-auto rounded-lg border border-stone-200 bg-stone-50 p-5 font-serif text-[15px] leading-relaxed [&_h1]:mb-3 [&_h1]:text-center [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mb-1 [&_h2]:mt-4 [&_h2]:font-bold [&_p]:mb-3"
+            <div className="max-h-96 overflow-y-auto rounded-lg border border-stone-200 bg-stone-50 p-5 font-serif text-[15px] leading-relaxed [&_h1]:mb-3 [&_h1]:text-center [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-1 [&_h2]:mt-4 [&_h2]:font-semibold [&_p]:mb-3"
               dangerouslySetInnerHTML={{ __html: contratoParaHtml(texto ?? '') }} />
           )}
           <label className="mt-4 flex items-start gap-3 text-sm text-stone-700">
@@ -201,7 +202,7 @@ function EtapaAssinatura({ token, dojo, ficha, plano, voltar, concluir }: {
     } catch (e) { setErro((e as Error).message) } finally { setEnviando(false) }
   }
 
-  const secao = 'rounded-xl border border-stone-200 bg-white p-5 sm:p-6'
+  const secao = 'rounded-lg border border-stone-200 bg-white p-5 sm:p-6'
   return (
     <div className="space-y-5">
       <section className={secao}>
@@ -232,9 +233,9 @@ function EtapaAssinatura({ token, dojo, ficha, plano, voltar, concluir }: {
 
 function Concluido({ protocolo, onNovo }: { protocolo: string; onNovo: () => void }) {
   return (
-    <div className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-sm">
+    <div className="rounded-lg border border-emerald-200 bg-white p-8 text-center">
       <CheckCircle2 className="mx-auto size-14 text-emerald-600" />
-      <h2 className="mt-4 text-2xl font-bold">Matrícula enviada e contrato assinado!</h2>
+      <h2 className="mt-4 text-2xl font-semibold">Matrícula enviada e contrato assinado!</h2>
       <p className="mx-auto mt-2 max-w-md text-stone-600">A academia vai conferir os dados e ativar a matrícula.</p>
       <p className="mt-4 text-xs text-stone-400">Protocolo: {protocolo.slice(0, 8).toUpperCase()}</p>
       <Botao variante="secundario" className="mt-6" onClick={onNovo}>Matricular outro aluno (ex.: irmão)</Botao>

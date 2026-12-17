@@ -25,7 +25,7 @@ export default function Pontuacao() {
     } catch (e) { aviso.erro(e as Error) }
   }
   async function excluir(t: any) {
-    if (!confirmar(`Excluir o tipo "${t.nome}"?`)) return
+    if (!await confirmar(`Excluir o tipo "${t.nome}"?`)) return
     try { checar(await supabase.from('ranking_tipos_competicao').delete().eq('id', t.id)); recarregar() }
     catch { aviso.erro('Existem competições usando este tipo. Altere-as antes de excluir.') }
   }
@@ -35,10 +35,10 @@ export default function Pontuacao() {
   const num = 'w-20 text-center tabular-nums'
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Cartao titulo="Pontos por tipo de competição" className="lg:col-span-2"
         acao={pode.gerir && <Botao tamanho="sm" variante="secundario" icone={<Plus className="size-3.5" />} onClick={adicionar}>Novo tipo</Botao>}>
-        <Tabela colunas={['Tipo', 'Inscrição', '🥇 Ouro', '🥈 Prata', '🥉 Bronze', '']}>
+        <Tabela colunas={['Tipo', 'Inscrição', 'Ouro', 'Prata', 'Bronze', '']}>
           {dados!.map((t) => (
             <tr key={t.id}>
               <Td>{pode.gerir ? <Entrada className="w-56" defaultValue={t.nome} onBlur={(e) => atualizar(t, 'nome', e.target.value)} /> : <b>{t.nome}</b>}</Td>

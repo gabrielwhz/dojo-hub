@@ -8,7 +8,7 @@ import { useAcademia } from '../../contexts/Sessao'
 import { data } from '../../lib/formato'
 import { CATEGORIAS_IDADE, COLOCACOES, MODALIDADES, SEXOS, nomeCategoria, nomeModalidade } from '../../lib/ranking'
 import ListaRanking, { LinhaRanking } from '../../components/ListaRanking'
-import { Botao, Carregando, Entrada, Erro, Modal, Selecao, Tabela, Td } from '../../components/ui'
+import { Botao, Carregando, Entrada, Erro, Modal, Selecao, Tabela, Td, Medalha, Medalhas } from '../../components/ui'
 
 export function FiltrosRanking({ f, setF, busca, setBusca }: {
   f: Record<string, string>; setF: (f: Record<string, string>) => void; busca: string; setBusca: (s: string) => void
@@ -17,7 +17,7 @@ export function FiltrosRanking({ f, setF, busca, setBusca }: {
   const temFiltro = Object.values(f).some(Boolean) || busca
   const set = (k: string, v: string) => setF({ ...f, [k]: v })
   return (
-    <div className="mb-5 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+    <div className="mb-5 rounded-lg border border-stone-200 bg-white p-4">
       <div className="relative mb-3">
         <Search className="absolute left-3 top-2.5 size-4 text-stone-400" />
         <Entrada className="pl-9" placeholder="Buscar atleta pelo nome…" value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -43,10 +43,10 @@ export function FiltrosRanking({ f, setF, busca, setBusca }: {
 export function EscolhaVisao({ dojos, dojo, setDojo }: { dojos: { id: string; nome: string }[]; dojo: string; setDojo: (id: string) => void }) {
   if (dojos.length < 2) return null
   const porDojo = !!dojo
-  const aba = (ativo: boolean) => `flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${ativo ? 'bg-white text-brand-800 shadow-sm ring-1 ring-stone-200' : 'text-stone-600 hover:text-stone-900'}`
+  const aba = (ativo: boolean) => `flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${ativo ? 'bg-white text-brand-800 ring-1 ring-stone-200' : 'text-stone-600 hover:text-stone-900'}`
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3">
-      <div className="inline-flex rounded-xl bg-stone-100 p-1">
+      <div className="inline-flex rounded-lg bg-stone-100 p-1">
         <button className={aba(!porDojo)} onClick={() => setDojo('')}><Building2 className="size-4" /> Academia inteira</button>
         <button className={aba(porDojo)} onClick={() => setDojo(dojo || dojos[0].id)}><MapPin className="size-4" /> Por dojô</button>
       </div>
@@ -80,17 +80,17 @@ export function PlacarDojos({ linhas, onEscolher }: { linhas: LinhaRanking[]; on
   if (placar.length < 2) return null
   return (
     <div className="mb-5">
-      <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-stone-500">Placar dos dojôs</h3>
+      <h3 className="mb-2 text-[13px] font-semibold text-stone-700">Placar dos dojôs</h3>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {placar.map((d, i) => (
           <button key={d.nome} onClick={() => onEscolher?.(d.nome)} disabled={!onEscolher}
-            className={`flex items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition ${i === 0 && d.pontos > 0 ? 'border-amber-300 bg-amber-50' : 'border-stone-200 bg-white'} ${onEscolher ? 'hover:border-brand-300' : ''}`}>
-            <span className={`w-6 text-center text-lg font-extrabold ${i === 0 && d.pontos > 0 ? 'text-amber-600' : 'text-stone-400'}`}>{i + 1}</span>
+            className={`flex items-center gap-3 rounded-lg border p-3 text-left transition border-stone-200 bg-white ${onEscolher ? 'hover:border-brand-300' : ''}`}>
+            <span className="flex w-7 justify-center">{i === 0 && d.pontos > 0 ? <Medalha tipo="ouro" className="size-6 text-[11px]" /> : <span className="text-base font-semibold text-stone-400">{i + 1}</span>}</span>
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold">{d.nome}</div>
-              <div className="text-xs text-stone-500">{d.atletas} atleta(s) pontuando · 🥇{d.ouros} 🥈{d.pratas} 🥉{d.bronzes}</div>
+              <div className="text-xs text-stone-500"><span className="flex flex-wrap items-center gap-x-3">{d.atletas} atleta(s) pontuando <Medalhas ouros={d.ouros} pratas={d.pratas} bronzes={d.bronzes} /></span></div>
             </div>
-            <div className="text-right"><div className="text-lg font-extrabold tabular-nums text-brand-700">{d.pontos}</div><div className="text-[10px] font-bold uppercase tracking-widest text-stone-400">pts</div></div>
+            <div className="text-right"><div className="text-lg font-semibold tabular-nums">{d.pontos}</div><div className="text-[11px] text-stone-500">pontos</div></div>
           </button>
         ))}
       </div>
@@ -127,8 +127,8 @@ export default function RankingGeral() {
       {carregando ? <Carregando texto="Carregando ranking…" /> : erro ? <Erro msg={erro} /> : (
         <>
           {!dojo && !busca && <PlacarDojos linhas={dados ?? []} onEscolher={(nome) => setDojo(dojos.find((d) => d.nome === nome)?.id ?? '')} />}
-          {dojo && <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-stone-500">Ranking do {nomeDojo}</h3>}
-          {!dojo && dojos.length > 1 && <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-stone-500">Ranking da academia</h3>}
+          {dojo && <h3 className="mb-2 text-[13px] font-semibold text-stone-700">Ranking do {nomeDojo}</h3>}
+          {!dojo && dojos.length > 1 && <h3 className="mb-2 text-[13px] font-semibold text-stone-700">Ranking da academia</h3>}
           <ListaRanking linhas={lista} onClicar={setAtleta}
             vazio={busca ? `Nenhum atleta encontrado para "${busca}"` : 'Nenhum atleta ativo com esses filtros.'} />
         </>
@@ -150,9 +150,9 @@ function HistoricoAtleta({ atleta, filtroAno, onFechar }: { atleta: LinhaRanking
     <Modal aberto onFechar={onFechar} titulo={atleta.nome} largura="max-w-2xl"
       rodape={<><Link to={`/alunos/${atleta.aluno_id}`} className="mr-auto"><Botao variante="fantasma">Ficha do aluno</Botao></Link><Botao onClick={onFechar}>Fechar</Botao></>}>
       <div className="mb-4 grid grid-cols-3 gap-3 text-center">
-        <div className="rounded-lg bg-brand-50 p-3"><div className="text-2xl font-extrabold text-brand-700">{total}</div><div className="text-xs text-stone-500">pontos</div></div>
-        <div className="rounded-lg bg-stone-50 p-3"><div className="text-2xl font-bold">{new Set((dados ?? []).map((r) => r.competicao_id)).size}</div><div className="text-xs text-stone-500">competições</div></div>
-        <div className="rounded-lg bg-stone-50 p-3"><div className="text-lg font-bold">{nomeCategoria(atleta.categoria)}</div><div className="text-xs text-stone-500">categoria atual</div></div>
+        <div className="rounded-lg bg-brand-50 p-3"><div className="text-2xl font-semibold tabular-nums text-stone-900">{total}</div><div className="text-xs text-stone-500">pontos</div></div>
+        <div className="rounded-lg bg-stone-50 p-3"><div className="text-2xl font-semibold">{new Set((dados ?? []).map((r) => r.competicao_id)).size}</div><div className="text-xs text-stone-500">competições</div></div>
+        <div className="rounded-lg bg-stone-50 p-3"><div className="text-lg font-semibold">{nomeCategoria(atleta.categoria)}</div><div className="text-xs text-stone-500">categoria atual</div></div>
       </div>
       {carregando ? <Carregando /> : (
         <Tabela colunas={['Data', 'Competição', 'Modalidade', 'Resultado', 'Pts']} vazio="Ainda não participou de competições.">
@@ -161,8 +161,8 @@ function HistoricoAtleta({ atleta, filtroAno, onFechar }: { atleta: LinhaRanking
               <Td className="whitespace-nowrap text-stone-600">{data(r.competicao_data)}</Td>
               <Td><div className="font-medium">{r.competicao_nome}</div><div className="text-xs text-stone-500">{r.tipo_nome}</div></Td>
               <Td>{nomeModalidade(r.modalidade)}</Td>
-              <Td>{r.modalidade === 'inscricao' ? 'Inscrito' : (() => { const c = COLOCACOES.find((x) => x.id === r.colocacao); return c ? `${c.emoji} ${c.curto}` : '—' })()}</Td>
-              <Td className="font-bold tabular-nums text-brand-700">+{r.pontos}</Td>
+              <Td>{r.modalidade === 'inscricao' ? 'Inscrito' : (() => { const c = COLOCACOES.find((x) => x.id === r.colocacao); return c ? <span className="inline-flex items-center gap-1.5"><Medalha tipo={c.id as 'ouro'} />{c.curto}</span> : '—' })()}</Td>
+              <Td className="font-semibold tabular-nums text-brand-700">+{r.pontos}</Td>
             </tr>
           ))}
         </Tabela>

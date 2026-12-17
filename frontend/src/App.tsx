@@ -52,7 +52,7 @@ export default function App() {
   if (recuperandoSenha) return <NovaSenha />
   if (!supabaseConfigurado) {
     return (
-      <div className="mx-auto mt-24 max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+      <div className="mx-auto mt-24 max-w-lg rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
         <h1 className="mb-2 text-lg font-semibold">Falta configurar a conexão com o Supabase</h1>
         Preencha a URL e a chave anon do seu projeto no arquivo <code>frontend/src/config.ts</code>.
       </div>

@@ -41,7 +41,7 @@ export default function Dojos() {
   }
 
   async function novoLink(d: Dojo) {
-    if (!confirmar('Gerar um novo link? O link antigo deixará de funcionar.')) return
+    if (!await confirmar('Gerar um novo link? O link antigo deixará de funcionar.')) return
     try {
       checar(await supabase.from('dojos').update({ token_matricula: crypto.randomUUID() }).eq('id', d.id))
       await recarregar(); aviso.ok('Novo link gerado')
@@ -68,7 +68,7 @@ export default function Dojos() {
         </Cartao>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {dojos.map((d: any) => (
           <Cartao key={d.id} className="p-5">
             <div className="flex items-start justify-between gap-3">
@@ -84,7 +84,7 @@ export default function Dojos() {
 
             <div className="mt-4 rounded-lg bg-stone-50 p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">Link de matrícula online</span>
+                <span className="text-xs font-semibold text-stone-500">Link de matrícula online</span>
                 {d.matricula_online_ativa ? <Etiqueta cor="verde">Recebendo fichas</Etiqueta> : <Etiqueta cor="amarelo">Pausado</Etiqueta>}
               </div>
               <div className="mt-2 truncate rounded-md border border-stone-200 bg-white px-2 py-1.5 font-mono text-xs text-stone-600">{link(d)}</div>

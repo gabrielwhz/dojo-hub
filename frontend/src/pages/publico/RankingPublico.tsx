@@ -40,14 +40,14 @@ export default function RankingPublico() {
   const logo = urlPublicaLogo(acad.academia_logo)
 
   return (
-    <div className="min-h-screen bg-brand-50">
+    <div className="min-h-screen bg-stone-50">
       <header className="bg-brand-900 text-white">
         <div className="mx-auto flex max-w-4xl items-center gap-4 px-5 py-6">
-          {logo ? <img src={logo} className="size-14 rounded-xl bg-white object-contain p-1" /> :
-            <div className="flex size-14 items-center justify-center rounded-xl bg-brand-600"><Trophy className="size-7" /></div>}
+          {logo ? <img src={logo} className="size-14 rounded-lg bg-white object-contain p-1" /> :
+            <div className="flex size-14 items-center justify-center rounded-lg bg-brand-600"><Trophy className="size-7" /></div>}
           <div>
             <p className="text-sm text-brand-200">Ranking de atletas</p>
-            <h1 className="text-xl font-bold">{acad.academia_nome}</h1>
+            <h1 className="text-xl font-semibold">{acad.academia_nome}</h1>
           </div>
         </div>
       </header>

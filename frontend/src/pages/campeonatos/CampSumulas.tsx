@@ -112,11 +112,11 @@ export default function CampSumulas({ c }: { c: CtxCamp }) {
     <div className="space-y-4">
       {janela}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-xl font-bold text-stone-900">Súmulas</h2>
+        <div><h2 className="text-xl font-semibold text-stone-900">Súmulas</h2>
           <p className="text-sm text-stone-500">{trava ? `${concluidas} de ${sorteadas.length} categoria(s) concluída(s). Atualiza sozinho.` : `${sorteadas.length} súmula(s) gerada(s). ${comAtl.length} categoria(s) com atletas.`}</p></div>
         {!trava && <Botao disabled={!comAtl.length} carregando={ocupado === 'sortear'} onClick={sortearTodas}>Sortear todas</Botao>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-white p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white p-3">
         <span className="mr-1 text-xs text-stone-500">Downloads:</span>
         <Botao variante="secundario" tamanho="sm" icone={<Download className="size-3.5" />} disabled={!sorteadas.length || !!gerando} onClick={pdfTodas}>{rotulo('pdfTodas', 'Todas em um único PDF')}</Botao>
         <Botao variante="secundario" tamanho="sm" icone={<FileArchive className="size-3.5" />} disabled={!sorteadas.length || !!gerando} onClick={zipTodas}>{rotulo('zipTodas', 'Todas em ZIP (uma por arquivo)')}</Botao>
@@ -125,8 +125,8 @@ export default function CampSumulas({ c }: { c: CtxCamp }) {
         <span className="flex-1" />
         {!trava && <Botao variante="fantasma" tamanho="sm" icone={<Trash2 className="size-3.5" />} className="!text-red-600" disabled={!sorteadas.length} onClick={apagarTodas}>Apagar todas</Botao>}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_1fr] lg:items-start">
-        <div className="max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-sm">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,20rem)_1fr] lg:items-start">
+        <div className="max-h-[70vh] space-y-1 overflow-y-auto rounded-lg border border-stone-200 bg-white p-2">
           {D.cats.map((x) => {
             const st = estadoChave(D, x)
             return (
@@ -178,7 +178,7 @@ function Detalhe({ D, cat, ocupado, gerando, rotulo, onSortear, onPdf, onApagar 
   const st = estadoChave(D, cat)
   const mudou = st.cls === 'mudou' ? [st.d!.novos ? `${st.d!.novos} atleta(s) entrou(aram)` : '', st.d!.saiu ? `${st.d!.saiu} atleta(s) saiu(saíram)` : ''].filter(Boolean).join(' e ') : ''
   return (
-    <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+    <section className="space-y-3 rounded-lg border border-stone-200 bg-white p-5">
       <Cabeca D={D} cat={cat}>
         <Botao variante={ch ? 'secundario' : 'primario'} tamanho="sm" disabled={!l.length} carregando={ocupado === 'sortear'} onClick={onSortear}>{ch ? 'Sortear de novo' : 'Sortear chave'}</Botao>
         {ch && <>
@@ -203,7 +203,7 @@ function AoVivo({ c, cat, gerando, comProgresso, rotulo }: { c: CtxCamp; cat: Ca
   const ch = D.chaves[cat.id]
   const m = D.mesas[cat.id]
   const lutas = D.lutas[cat.id] || {}
-  if (!ch) return <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm"><Cabeca D={D} cat={cat} /><p className="mt-2 text-sm text-stone-500">Esta categoria não foi sorteada antes do início da competição, então não aparece na mesa.</p></section>
+  if (!ch) return <section className="rounded-lg border border-stone-200 bg-white p-5"><Cabeca D={D} cat={cat} /><p className="mt-2 text-sm text-stone-500">Esta categoria não foi sorteada antes do início da competição, então não aparece na mesa.</p></section>
   const resultados = resultadosDe(D, cat.id)
   const res = Chave.resolver(ch.dados, resultados)
   const qtdLutas = Object.keys(lutas).length
@@ -230,7 +230,7 @@ function AoVivo({ c, cat, gerando, comProgresso, rotulo }: { c: CtxCamp; cat: Ca
   })
 
   return (
-    <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
       {janela}
       <Cabeca D={D} cat={cat} />
       {m?.status === 'concluida' ? <AvisoCaixa cor="verde"><b>Categoria concluída.</b> {m.koto ? `${m.koto} — ` : ''}{quando(m.concluida_em || m.atualizado_em)}</AvisoCaixa>
@@ -240,7 +240,7 @@ function AoVivo({ c, cat, gerando, comProgresso, rotulo }: { c: CtxCamp; cat: Ca
         <div className="grid gap-2 sm:grid-cols-4">
           {res.classificacao.map((a: any, i: number) => (
             <div key={i} className={`rounded-lg p-3 text-center ${i === 0 ? 'bg-amber-50 ring-1 ring-amber-200' : i === 1 ? 'bg-stone-100' : 'bg-orange-50'}`}>
-              <span className="text-xs font-bold text-stone-500">{i + 1}º</span><b className="block text-sm">{a.nome}</b><small className="text-xs text-stone-500">{a.equipe || ''}</small>
+              <span className="text-xs font-semibold text-stone-500">{i + 1}º</span><b className="block text-sm">{a.nome}</b><small className="text-xs text-stone-500">{a.equipe || ''}</small>
             </div>
           ))}
         </div>
@@ -249,14 +249,14 @@ function AoVivo({ c, cat, gerando, comProgresso, rotulo }: { c: CtxCamp; cat: Ca
       {res.ordem.length ? (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500"><th className="px-3 py-2">Luta</th><th className="px-3 py-2">Fase</th><th className="px-3 py-2">AKA</th><th className="px-3 py-2">AO</th><th className="px-3 py-2">Vencedor</th></tr></thead>
+            <thead><tr className="border-b border-stone-200 text-left text-xs text-stone-500"><th className="px-3 py-2">Luta</th><th className="px-3 py-2">Fase</th><th className="px-3 py-2">AKA</th><th className="px-3 py-2">AO</th><th className="px-3 py-2">Vencedor</th></tr></thead>
             <tbody className="divide-y divide-stone-100">
               {res.ordem.map((p: any) => (
                 <tr key={p.key}>
-                  <td className="px-3 py-2"><span className="grid size-7 place-items-center rounded-full bg-stone-100 text-xs font-bold">{p.numero}</span></td>
+                  <td className="px-3 py-2"><span className="grid size-7 place-items-center rounded-full bg-stone-100 text-xs font-semibold">{p.numero}</span></td>
                   <td className="px-3 py-2 text-stone-600">{p.fase}</td>
-                  <td className="px-3 py-2"><span className="mr-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">AKA</span>{p.aka ? p.aka.nome : <span className="text-stone-400">a definir</span>}</td>
-                  <td className="px-3 py-2"><span className="mr-1 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">AO</span>{p.ao ? p.ao.nome : <span className="text-stone-400">a definir</span>}</td>
+                  <td className="px-3 py-2"><span className="mr-1 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">AKA</span>{p.aka ? p.aka.nome : <span className="text-stone-400">a definir</span>}</td>
+                  <td className="px-3 py-2"><span className="mr-1 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">AO</span>{p.ao ? p.ao.nome : <span className="text-stone-400">a definir</span>}</td>
                   <td className="px-3 py-2">{p.vencedor ? <b className={p.vencedor === 'aka' ? 'text-red-700' : 'text-blue-700'}>{(p.vencedor === 'aka' ? p.aka : p.ao).nome}</b> : <span className="text-stone-400">—</span>}</td>
                 </tr>
               ))}
@@ -270,7 +270,7 @@ function AoVivo({ c, cat, gerando, comProgresso, rotulo }: { c: CtxCamp; cat: Ca
           {m?.status === 'concluida' && <Botao variante="secundario" tamanho="sm" onClick={() => rpc('camp_reabrir_categoria', 'Categoria reaberta.', { titulo: 'Reabrir categoria', ok: 'Reabrir', texto: 'Reabrir esta categoria para corrigir resultados? Ela volta a ficar disponível na mesa.' })}>Reabrir categoria</Botao>}
         </div>
       )}
-      <div className="rounded-xl border border-stone-200 p-4">
+      <div className="rounded-lg border border-stone-200 p-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <FolderOpen className="size-5 text-brand-600" /><h4 className="flex-1 font-semibold text-stone-800">Pasta de arquivos da categoria</h4>
           <Botao variante="secundario" tamanho="sm" icone={<FileArchive className="size-3.5" />} disabled={!(qtdLutas || res.S === 1) || !!gerando} onClick={() => baixar('zip')}>{rotulo('zip', 'Baixar a pasta (ZIP)')}</Botao>

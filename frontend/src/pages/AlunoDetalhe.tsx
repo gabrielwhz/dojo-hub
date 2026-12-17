@@ -9,10 +9,7 @@ import { FORMAS, data, mascaraCpf, mascaraTelefone, reais } from '../lib/formato
 import { TabelaCobrancas, ModalCobrancaAvulsa } from '../components/Cobrancas'
 import { imprimirContrato } from '../lib/contrato'
 import GraduacoesAluno, { Faixinha } from '../components/Graduacoes'
-import {
-  AreaTexto, Avatar, Botao, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao,
-  StatusMatricula, useAviso,
-} from '../components/ui'
+import { AreaTexto, Avatar, Botao, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao, StatusMatricula, useAviso, Medalhas } from '../components/ui'
 
 const TIPOS_DOC: Record<string, string> = {
   contrato_pagamento: 'Contrato de pagamento', ficha_assinada: 'Ficha assinada', atestado: 'Atestado médico',
@@ -110,7 +107,7 @@ export default function AlunoDetalhe() {
   }
 
   async function statusMatricula(novo: string, msg: string) {
-    if (!confirmar(msg)) return
+    if (!await confirmar(msg)) return
     try { checar(await supabase.from('matriculas').update({ status: novo }).eq('id', mat.id)); aviso.ok('Matrícula atualizada'); recarregar() }
     catch (e) { aviso.erro(e as Error) }
   }
@@ -141,9 +138,9 @@ export default function AlunoDetalhe() {
       <Link to="/alunos" className="mb-4 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-800"><ArrowLeft className="size-4" /> Alunos</Link>
 
       {/* Cabeçalho */}
-      <Cartao className="mb-6 p-6">
-        <div className="flex flex-wrap items-center gap-6">
-          <div className="relative">
+      <Cartao className="mb-6 p-5 sm:p-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+          <div className="relative self-start max-sm:[&>:first-child]:size-16 max-sm:[&>:first-child]:text-lg">
             <Avatar nome={aluno.nome} url={foto} tamanho="lg" />
             {pode.ensinar && (
               <>
@@ -157,23 +154,23 @@ export default function AlunoDetalhe() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold">{aluno.nome}</h1>
+              <h1 className="text-2xl font-semibold">{aluno.nome}</h1>
               <StatusMatricula s={aluno.status} />
             </div>
-            <p className="mt-1 text-stone-500">{anos} anos · nascido(a) em {data(aluno.data_nascimento)} · {dojo?.nome}</p>
+            <p className="mt-1 text-stone-500">{anos} anos, nascido(a) em {data(aluno.data_nascimento)}, {dojo?.nome}</p>
             {gradAtual && (
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-stone-200 py-1 pl-1.5 pr-3 text-sm">
+              <div className="mt-3 inline-flex items-center gap-2 rounded-md border border-stone-200 py-1 pl-2 pr-3 text-sm">
                 <Faixinha cor={gradAtual.cor_hex} />
-                {gradAtual.nome} {gradAtual.kyu_dan && <span className="text-stone-400">· {gradAtual.kyu_dan}</span>}
+                <span>{gradAtual.nome}{gradAtual.kyu_dan && <span className="text-stone-500">, {gradAtual.kyu_dan}</span>}</span>
               </div>
             )}
           </div>
-          {pode.gerir && <Botao variante="secundario" onClick={() => setEditando({ ...aluno })}>Editar dados</Botao>}
+          {pode.gerir && <Botao variante="secundario" className="self-start sm:self-center" onClick={() => setEditando({ ...aluno })}>Editar dados</Botao>}
         </div>
       </Cartao>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* Matrícula */}
           <Cartao titulo="Matrícula" acao={mat && pode.gerir && mat.status !== 'cancelada' && (
             <div className="flex gap-2">
@@ -250,10 +247,10 @@ export default function AlunoDetalhe() {
           {/* Ranking */}
           <Cartao titulo="Ranking" acao={<Link to="/ranking" className="text-xs font-medium text-brand-700 hover:underline">Ver ranking</Link>}>
             <div className="grid grid-cols-2 gap-3 p-5 text-center">
-              <div className="rounded-lg bg-brand-50 p-3"><div className="text-2xl font-extrabold text-brand-700">{ranking.pontos}</div><div className="text-xs text-stone-500">pontos</div></div>
-              <div className="rounded-lg bg-stone-50 p-3"><div className="text-2xl font-bold">{ranking.competicoes}</div><div className="text-xs text-stone-500">competições</div></div>
+              <div className="rounded-lg bg-brand-50 p-3"><div className="text-2xl font-semibold tabular-nums text-stone-900">{ranking.pontos}</div><div className="text-xs text-stone-500">pontos</div></div>
+              <div className="rounded-lg bg-stone-50 p-3"><div className="text-2xl font-semibold">{ranking.competicoes}</div><div className="text-xs text-stone-500">competições</div></div>
               <div className="col-span-2 flex justify-center gap-4 text-sm">
-                <span>🥇 <b>{ranking.ouros}</b></span><span>🥈 <b>{ranking.pratas}</b></span><span>🥉 <b>{ranking.bronzes}</b></span>
+                <Medalhas ouros={ranking.ouros} pratas={ranking.pratas} bronzes={ranking.bronzes} sempre />
               </div>
             </div>
           </Cartao>
@@ -286,7 +283,7 @@ export default function AlunoDetalhe() {
               {linha('Sexo', aluno.sexo === 'F' ? 'Feminino' : aluno.sexo === 'M' ? 'Masculino' : null)}
               {linha('Telefone', aluno.telefone && mascaraTelefone(aluno.telefone))}
               {linha('Endereço', [aluno.logradouro, aluno.numero, aluno.complemento].filter(Boolean).join(', '))}
-              {linha('Bairro / cidade', [aluno.bairro, aluno.cidade && `${aluno.cidade}/${aluno.uf ?? ''}`].filter(Boolean).join(' · '))}
+              {linha('Bairro / cidade', [aluno.bairro, aluno.cidade && `${aluno.cidade}/${aluno.uf ?? ''}`].filter(Boolean).join(', '))}
               {aluno.observacoes_saude && <div className="py-2 text-sm"><span className="text-stone-500">Saúde:</span> <span className="font-medium text-amber-800">{aluno.observacoes_saude}</span></div>}
             </div>
           </Cartao>

@@ -91,7 +91,7 @@ export default function AbaResultados({ c }: { c: CtxExame }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-xl font-bold text-stone-900">Resultados</h2><p className="text-sm text-stone-500">{regraTexto(X.ex)}</p></div>
+        <div><h2 className="text-xl font-semibold text-stone-900">Resultados</h2><p className="text-sm text-stone-500">{regraTexto(X.ex)}</p></div>
         {fin.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <Botao variante="secundario" icone={<Download className="size-4" />} onClick={pdfResultados}>Baixar PDF</Botao>
@@ -103,12 +103,12 @@ export default function AbaResultados({ c }: { c: CtxExame }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {([['aprovado', 'Aprovados', 'text-emerald-700'], ['reprovado', 'Reprovados', 'text-red-700'], ['faltou', 'Ausentes', 'text-stone-700'], ['incompleto', 'Notas faltando', 'text-amber-700']] as const).map(([k, t, cor]) => (
-          <div key={k} className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"><b className={`text-2xl ${cor}`}>{conta(k)}</b><p className="text-sm text-stone-500">{t}</p></div>
+          <div key={k} className="rounded-lg border border-stone-200 bg-white p-4"><b className={`text-2xl ${cor}`}>{conta(k)}</b><p className="text-sm text-stone-500">{t}</p></div>
         ))}
       </div>
 
       {X.mestre && aplicaveis.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
           <Award className="size-6 shrink-0 text-emerald-700" />
           <p className="flex-1 text-sm text-emerald-900"><b>{aplicaveis.length} aluno(s) da academia aprovado(s).</b> Passe a faixa nova para a ficha deles: ela entra no histórico de graduações de cada um.</p>
           <Botao onClick={() => setAplicar(true)}>Passar faixas para as fichas</Botao>
@@ -129,12 +129,12 @@ export default function AbaResultados({ c }: { c: CtxExame }) {
             if (!ls.length) return null
             const cols = colunasDa(b), comps = compsDa(X, b)
             return (
-              <section key={b.id} className="rounded-xl border border-stone-200 bg-white shadow-sm">
+              <section key={b.id} className="rounded-lg border border-stone-200 bg-white">
                 <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 px-5 py-3"><h3 className="flex-1 font-semibold text-stone-800">{b.nome}</h3><Cron b={b} agora={agora} /><CronFases b={b} agora={agora} /></div>
                 <p className="px-5 pt-3 text-xs text-stone-500">Média = ({comps.map((x) => COMP[x]).join(' + ')}) ÷ {comps.length}{avisoBranca(b, ls) ? '. Faixa branca não faz Kumitê: a média dela não conta essa nota.' : ''}</p>
                 <div className="overflow-x-auto p-2">
                   <table className="w-full text-sm">
-                    <thead><tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                    <thead><tr className="border-b border-stone-200 text-left text-xs text-stone-500">
                       <th className="px-3 py-2">Atleta</th><th className="px-3 py-2">Professor</th>
                       {cols.map((x) => <th key={x} className={`px-3 py-2 text-center ${comps.includes(x) ? '' : 'text-stone-300'}`}>{COMP[x]}</th>)}
                       <th className="px-3 py-2 text-center">Média</th><th className="px-3 py-2">Situação</th></tr></thead>
@@ -149,7 +149,7 @@ export default function AbaResultados({ c }: { c: CtxExame }) {
                             {cols.map((x) => naoFaz(a, x)
                               ? <td key={x} className="px-3 py-2 text-center text-stone-300" title="Faixa branca não faz Kumitê">×</td>
                               : <td key={x} className={`px-3 py-2 text-center tabular-nums ${comps.includes(x) ? '' : 'text-stone-300'}`}>{r && r[x] != null ? fmtNota(r[x]) : '—'}</td>)}
-                            <td className="px-3 py-2 text-center font-bold tabular-nums">{r && r.media != null ? fmtMedia(r.media, X.ex) : '—'}</td>
+                            <td className="px-3 py-2 text-center font-semibold tabular-nums">{r && r.media != null ? fmtMedia(r.media, X.ex) : '—'}</td>
                             <td className="px-3 py-2"><Etiqueta cor={s.c}>{s.t}</Etiqueta>{a.graduacao_aplicada_em && <span className="ml-1"><Etiqueta cor="azul">Faixa na ficha</Etiqueta></span>}</td>
                           </tr>
                         )
@@ -187,7 +187,7 @@ function ModalAplicar({ c, atletas, onFechar }: { c: CtxExame; atletas: Atleta[]
     setSalvando(true)
     try {
       const n = checar(await supabase.rpc('exame_aplicar_graduacoes', { p_exame: X.ex.id, p_data: dataExame, p_itens: lista })) as number
-      aviso.ok(`${n} faixa(s) registrada(s) na ficha dos alunos! 🥋`)
+      aviso.ok(`${n} faixa(s) registrada(s) na ficha dos alunos!`)
       await c.atualizar(); onFechar()
     } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
   }

@@ -43,7 +43,7 @@ export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, 
           disabled={!!bloqueio || !nomeConfere || !senha} onClick={excluir}>{textoBotao}</Botao>
       </>}>
       <div className="space-y-4">
-        <div className="flex gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-900">
+        <div className="flex gap-3 rounded-lg bg-red-50 p-4 text-sm text-red-900">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-600" />
           <div className="space-y-1.5">
             <p className="font-semibold">Isso não pode ser desfeito.</p>
@@ -51,7 +51,7 @@ export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, 
           </div>
         </div>
 
-        {bloqueio ? <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{bloqueio}</div> : (
+        {bloqueio ? <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">{bloqueio}</div> : (
           <>
             <Campo rotulo={<>Para confirmar, digite {rotuloNome}: <b className="select-all text-stone-900">{nome}</b></>}>
               <Entrada value={digitado} onChange={(e) => setDigitado(e.target.value)} autoComplete="off" placeholder={nome ?? undefined}
@@ -78,7 +78,7 @@ export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, 
 /** Cartão "Zona de perigo" que fica no fim da página. */
 export function ZonaDePerigo({ titulo, texto, botao, onClick }: { titulo: string; texto: ReactNode; botao: string; onClick: () => void }) {
   return (
-    <div className="mt-8 rounded-xl border border-red-200 bg-white p-5">
+    <div className="mt-8 rounded-lg border border-red-200 bg-white p-5">
       <p className="text-sm font-semibold text-red-700">Zona de perigo</p>
       <div className="mt-2 flex flex-wrap items-center gap-4">
         <div className="min-w-60 flex-1">

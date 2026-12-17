@@ -95,8 +95,8 @@ export const nomeCat = (c: Cat) => nomeCategoria(c) as string
 
 export function Logo({ comp, tamanho = 'size-14' }: { comp: { logo: string | null; nome: string }; tamanho?: string }) {
   return comp.logo
-    ? <img src={comp.logo} alt="" className={`${tamanho} shrink-0 rounded-xl object-contain ring-1 ring-stone-200`} />
-    : <span className={`${tamanho} grid shrink-0 place-items-center rounded-xl bg-brand-600 text-lg font-bold text-white`}>{iniciais(comp.nome)}</span>
+    ? <img src={comp.logo} alt="" className={`${tamanho} shrink-0 rounded-lg object-contain ring-1 ring-stone-200`} />
+    : <span className={`${tamanho} grid shrink-0 place-items-center rounded-lg bg-brand-600 text-lg font-semibold text-white`}>{iniciais(comp.nome)}</span>
 }
 
 // ---------------------------------------------------------------- categorias (linhas editáveis)
@@ -127,7 +127,7 @@ export function LinhasCategoria({ linhas, onChange, minimo = 0, adicionar = true
   return (
     <div className="space-y-3">
       {linhas.map((l, i) => (
-        <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-stone-200 bg-stone-50/60 p-3 sm:grid-cols-12">
+        <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-stone-200 bg-stone-50/60 p-3 sm:grid-cols-12">
           <Campo rotulo="Código" className="sm:col-span-1"><Entrada type="number" min={1} inputMode="numeric" placeholder="auto" value={l.codigo} onChange={(e) => set(i, { codigo: e.target.value })} /></Campo>
           <Campo rotulo="Nome da categoria" className="col-span-2 sm:col-span-4"><Entrada maxLength={100} placeholder="Ex.: Infantil 9 e 10 anos" value={l.nome} onChange={(e) => set(i, { nome: e.target.value })} /></Campo>
           <Campo rotulo="Modalidade" className="sm:col-span-2"><Selecao value={l.modalidade} onChange={(e) => set(i, { modalidade: e.target.value as 'kata' })} opcoes={[{ valor: 'kata', rotulo: 'Kata' }, { valor: 'kumite', rotulo: 'Kumitê' }]} /></Campo>

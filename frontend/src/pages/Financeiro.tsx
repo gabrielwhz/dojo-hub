@@ -10,7 +10,7 @@ import { FORMAS, data, hojeISO, mesAno, primeiroDiaMes, reais, somaMes } from '.
 import { ModalCobrancaAvulsa, TabelaCobrancas } from '../components/Cobrancas'
 import RecebimentosOnline from '../components/RecebimentosOnline'
 import {
-  Abas, Botao, Cabecalho, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Indicador, Modal, Selecao, Tabela, Td, useAviso,
+  Abas, Botao, Cabecalho, Numeros, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Indicador, Modal, Selecao, Tabela, Td, useAviso,
 } from '../components/ui'
 
 const nomeMes = (iso: string) => {
@@ -27,7 +27,7 @@ export default function Financeiro() {
   return (
     <>
       <Cabecalho titulo="Financeiro" subtitulo="Mensalidades, pagamentos em espécie e caixa da academia." acoes={
-        <div className="flex items-center gap-1 rounded-lg border border-stone-200 bg-white p-1 shadow-sm">
+        <div className="flex items-center gap-1 rounded-lg border border-stone-200 bg-white p-1">
           <Botao variante="fantasma" tamanho="sm" onClick={() => setMes(somaMes(mes, -1))}><ChevronLeft className="size-4" /></Botao>
           <span className="w-40 text-center text-sm font-medium">{nomeMes(mes)}</span>
           <Botao variante="fantasma" tamanho="sm" onClick={() => setMes(somaMes(mes, 1))}><ChevronRight className="size-4" /></Botao>
@@ -35,7 +35,7 @@ export default function Financeiro() {
       } />
       <AjudaPagina id="financeiro" passos={[
           <>Todo dia 1º as mensalidades do mês são criadas sozinhas (ou clique em <b>Gerar mensalidades</b>).</>,
-          <>A situação é automática: <b>No prazo</b> (ainda não venceu), <b>Pendente</b> (venceu e não foi paga) e <b>Pago</b>.</>,
+          <>A situação é automática: <b>No prazo</b> (ainda não venceu), <b>Em atraso</b> (venceu e não foi paga) e <b>Pago</b>.</>,
           <>Pagou em dinheiro? Clique em <b>Receber</b>. O valor entra no caixa e o boleto é cancelado no banco.</>,
           <>Na aba <b>Caixa</b>, lance também as despesas (aluguel, material…) para ver o saldo do mês.</>,
         ]} />
@@ -93,7 +93,7 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
   const soma = (s: string) => (dados ?? []).filter((c) => c.situacao === s).reduce((t, c) => t + Number(s === 'pago' ? c.valor_pago : c.valor - c.desconto), 0)
 
   async function gerar() {
-    if (!confirmar(`Gerar as mensalidades de ${mesAno(mes)} para todas as matrículas ativas? (cobranças que já existem não são duplicadas)`)) return
+    if (!await confirmar(`Gerar as mensalidades de ${mesAno(mes)} para todas as matrículas ativas? (cobranças que já existem não são duplicadas)`)) return
     setGerando(true)
     try {
       const n = checar(await supabase.rpc('gerar_mensalidades', { p_academy: academia!.id, p_competencia: mes })) as number
@@ -105,14 +105,14 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
   return (
     <>
       {!todasVencidas && (
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+        <Numeros className="mb-4">
           <Indicador rotulo="Pago" valor={reais(soma('pago'))} cor="verde" />
           <Indicador rotulo="No prazo" valor={reais(soma('no_prazo'))} cor="azul" />
-          <Indicador rotulo="Pendente (vencido)" valor={reais(soma('pendente'))} cor="vermelho" />
-        </div>
+          <Indicador rotulo="Em atraso" valor={reais(soma('pendente'))} cor="vermelho" />
+        </Numeros>
       )}
       {temGateway && semBoleto.length > 0 && (
-        <div className={`mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4 text-sm ${comErro ? 'border-red-200 bg-red-50 text-red-900' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>
+        <div className={`mb-4 flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm ${comErro ? 'border-red-200 bg-red-50 text-red-900' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>
           <span className="flex-1">
             {comErro
               ? <><b>{comErro} cobrança(s)</b> não conseguiram gerar boleto/Pix. O motivo aparece na coluna Pagamento.</>
@@ -128,7 +128,7 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
             <Entrada className="pl-9" placeholder="Buscar aluno ou responsável" value={busca} onChange={(e) => setBusca(e.target.value)} />
           </div>
           <Selecao className="w-52" value={situacao} onChange={(e) => setSituacao(e.target.value)} vazio="Todas as situações" opcoes={[
-            { valor: 'no_prazo', rotulo: 'No prazo' }, { valor: 'pendente', rotulo: 'Pendente (todas as vencidas)' },
+            { valor: 'no_prazo', rotulo: 'No prazo' }, { valor: 'pendente', rotulo: 'Em atraso (todas as vencidas)' },
             { valor: 'pago', rotulo: 'Pago' }, { valor: 'cancelado', rotulo: 'Cancelado' }]} />
           <Selecao className="w-36" value={forma} onChange={(e) => setForma(e.target.value)} vazio="Toda forma" opcoes={Object.entries(FORMAS).map(([valor, rotulo]) => ({ valor, rotulo }))} />
           <Botao variante="secundario" icone={<Plus className="size-4" />} onClick={() => setAvulsa(true)}>Avulsa</Botao>
@@ -169,18 +169,18 @@ function AbaCaixa({ mes }: { mes: string }) {
     } catch (e) { aviso.erro(e as Error) }
   }
   async function excluir(l: any) {
-    if (!confirmar('Excluir este lançamento?')) return
+    if (!await confirmar('Excluir este lançamento?')) return
     try { checar(await supabase.from('lancamentos').delete().eq('id', l.id)); recarregar() } catch (e) { aviso.erro(e as Error) }
   }
 
   return (
     <>
-      <div className="mb-4 grid gap-4 sm:grid-cols-4">
+      <Numeros className="mb-4">
         <Indicador rotulo="Entradas" valor={reais(ent)} cor="verde" />
         <Indicador rotulo="Recebido em espécie" valor={reais(especie)} detalhe="Conferir com o dinheiro em caixa" />
         <Indicador rotulo="Saídas" valor={reais(sai)} cor="vermelho" />
         <Indicador rotulo="Saldo do mês" valor={reais(ent - sai)} cor={ent - sai >= 0 ? 'verde' : 'vermelho'} />
-      </div>
+      </Numeros>
       <Cartao titulo="Lançamentos" acao={<Botao tamanho="sm" icone={<Plus className="size-3.5" />} onClick={() => setNovo(vazio)}>Novo lançamento</Botao>}>
         {carregando ? <Carregando /> : erro ? <div className="p-4"><Erro msg={erro} /></div> : (
           <Tabela colunas={['Data', 'Descrição', 'Categoria', 'Dojô', 'Forma', 'Valor', '']} vazio="Nenhum lançamento neste mês.">

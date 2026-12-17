@@ -73,7 +73,7 @@ function Modelos() {
     try { checar(await supabase.from('modelos_mensagem').update({ ativo: !m.ativo }).eq('id', m.id)); recarregar() } catch (e) { aviso.erro(e as Error) }
   }
   async function excluir(m: any) {
-    if (!confirmar('Excluir esta mensagem?')) return
+    if (!await confirmar('Excluir esta mensagem?')) return
     try { checar(await supabase.from('modelos_mensagem').delete().eq('id', m.id)); setEditando(null); recarregar() } catch (e) { aviso.erro(e as Error) }
   }
 
@@ -89,7 +89,7 @@ function Modelos() {
       <div className="mb-4 flex justify-end">
         {pode.gerir && <Botao variante="secundario" icone={<Plus className="size-4" />} onClick={() => setEditando({ gatilho: 'atraso', dias: 10, texto: '', ativo: true })}>Novo lembrete</Botao>}
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {modelos.map((m) => (
           <Cartao key={m.id} className={`p-5 ${m.ativo ? '' : 'opacity-60'}`}>
             <div className="flex items-start justify-between gap-3">
@@ -108,7 +108,7 @@ function Modelos() {
                 <div className="mt-1">Variáveis: {(m.meta_variaveis ?? []).map((v: string, i: number) => <span key={v} className="mr-1 font-mono">{`{{${i + 1}}}`}={v}</span>)}</div>
               </div>
             ) : (
-              <div className="mt-3 rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-sm text-stone-800 shadow-sm whitespace-pre-wrap">{preencher(m.texto)}</div>
+              <div className="mt-3 rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-sm text-stone-800 whitespace-pre-wrap">{preencher(m.texto)}</div>
             )}
             {pode.gerir && <div className="mt-3 text-right"><Botao tamanho="sm" variante="secundario" onClick={() => setEditando({ ...m })}>Editar</Botao></div>}
           </Cartao>
@@ -157,9 +157,9 @@ function Modelos() {
               </div>
             </div>
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">Pré-visualização</p>
-              <div className="rounded-xl bg-[#ece5dd] p-4">
-                <div className="max-w-md rounded-lg rounded-tl-none bg-white px-3 py-2 text-sm shadow-sm whitespace-pre-wrap">{preencher(editando.texto) || '…'}</div>
+              <p className="mb-1.5 text-xs font-semibold text-stone-500">Pré-visualização</p>
+              <div className="rounded-lg bg-[#ece5dd] p-4">
+                <div className="max-w-md rounded-lg rounded-tl-none bg-white px-3 py-2 text-sm whitespace-pre-wrap">{preencher(editando.texto) || '…'}</div>
               </div>
             </div>
           </div>

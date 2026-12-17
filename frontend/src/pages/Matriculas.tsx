@@ -58,7 +58,7 @@ export default function Matriculas() {
     setAceitandoId(m.id)
     try {
       checar(await supabase.rpc('aprovar_matricula', { p_matricula: m.id }))
-      aviso.ok(`Matrícula de ${m.alunos.nome} aceita! 🥋 O aluno já está ativo.`)
+      aviso.ok(`Matrícula de ${m.alunos.nome} aceita! O aluno já está ativo.`)
       setDetalhe(null)
       recarregar()
     } catch (e) { aviso.erro(e as Error) } finally { setAceitandoId(null) }
@@ -88,7 +88,7 @@ export default function Matriculas() {
             <p className="mt-1 text-sm text-stone-500">Envie o link de matrícula (menu <b>Dojôs</b>) para os pais. As fichas aparecem aqui assim que forem assinadas.</p>
           </Cartao>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {pendentes.map((m) => (
               <CartaoFicha key={m.id} m={m} c={contratoDe(m.id)} aceitando={aceitandoId === m.id}
                 onAceitar={() => aceitar(m)} onRecusar={() => setRecusando(m)} onDetalhes={() => setDetalhe(m)} />
@@ -137,14 +137,14 @@ function CartaoFicha({ m, c, aceitando, onAceitar, onRecusar, onDetalhes }: {
         {/* Selfie */}
         <div className="shrink-0">
           {c?.selfie_imagem
-            ? <img src={c.selfie_imagem} alt="Selfie do responsável" className="h-28 w-24 rounded-xl object-cover ring-1 ring-stone-200" />
-            : <div className="flex h-28 w-24 items-center justify-center rounded-xl bg-stone-100 text-center text-xs text-stone-400">sem selfie</div>}
+            ? <img src={c.selfie_imagem} alt="Selfie do responsável" className="h-28 w-24 rounded-lg object-cover ring-1 ring-stone-200" />
+            : <div className="flex h-28 w-24 items-center justify-center rounded-lg bg-stone-100 text-center text-xs text-stone-400">sem selfie</div>}
           <p className="mt-1 text-center text-[11px] text-stone-500">Selfie</p>
         </div>
         {/* Dados */}
         <div className="min-w-0 flex-1">
           <p className="text-lg font-semibold leading-tight">{m.alunos.nome}</p>
-          <p className="text-sm text-stone-500">{idade(m.alunos.data_nascimento)} anos · {m.dojos?.nome}</p>
+          <p className="text-sm text-stone-500">{idade(m.alunos.data_nascimento)} anos, {m.dojos?.nome}</p>
           <dl className="mt-3 space-y-1 text-sm">
             <div><dt className="inline text-stone-500">Responsável: </dt><dd className="inline font-medium">{m.responsaveis?.nome}</dd></div>
             <div><dt className="inline text-stone-500">Plano: </dt><dd className="inline font-medium">{m.planos?.nome ?? '—'}{m.valor_mensal != null && ` · ${reais(m.valor_mensal)}/mês`}</dd></div>
@@ -155,7 +155,7 @@ function CartaoFicha({ m, c, aceitando, onAceitar, onRecusar, onDetalhes }: {
       </div>
       {/* Assinatura */}
       <div className="mx-5 rounded-lg border border-stone-200 bg-white px-3 py-2">
-        <p className="text-[11px] uppercase tracking-wide text-stone-400">Assinatura</p>
+        <p className="text-[11px] text-stone-400">Assinatura</p>
         {c?.assinatura_imagem
           ? <img src={c.assinatura_imagem} alt="Assinatura" className="h-16 w-full object-contain" />
           : <p className="py-4 text-center text-sm text-red-600">Ficha sem contrato assinado: recuse e peça para preencher de novo pelo link.</p>}
@@ -189,7 +189,7 @@ function ModalDetalhe({ m, c, aceitando, onFechar, onAceitar, onRecusar }: {
         <Botao variante="perigo" icone={<X className="size-4" />} onClick={onRecusar}>Recusar</Botao>
         <Botao icone={<Check className="size-4" />} carregando={aceitando} disabled={!c} onClick={onAceitar}>Aceitar matrícula</Botao>
       </>}>
-      <div className="grid gap-6 md:grid-cols-[1fr_280px]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_280px]">
         <div className="space-y-5">
           <dl className="grid grid-cols-2 gap-3 rounded-lg bg-stone-50 p-4 text-sm">
             {item('Aluno', m.alunos.nome)}
@@ -206,7 +206,7 @@ function ModalDetalhe({ m, c, aceitando, onFechar, onAceitar, onRecusar }: {
             {m.alunos.observacoes_saude && <div className="col-span-2 rounded-md bg-amber-50 p-2 text-amber-900">{item('Saúde', m.alunos.observacoes_saude)}</div>}
           </dl>
           <div className="rounded-lg border border-stone-200 p-4">
-            <p className="mb-2 text-xs uppercase tracking-wide text-stone-400">Assinatura de {c?.signatario_nome ?? r.nome}</p>
+            <p className="mb-2 text-xs text-stone-400">Assinatura de {c?.signatario_nome ?? r.nome}</p>
             {c?.assinatura_imagem ? <img src={c.assinatura_imagem} alt="Assinatura" className="h-28 w-full object-contain" /> : <p className="text-sm text-red-600">Sem contrato assinado.</p>}
           </div>
           {c && (
@@ -217,10 +217,10 @@ function ModalDetalhe({ m, c, aceitando, onFechar, onAceitar, onRecusar }: {
           )}
         </div>
         <div>
-          <p className="mb-2 text-xs uppercase tracking-wide text-stone-400">Selfie do responsável</p>
+          <p className="mb-2 text-xs text-stone-400">Selfie do responsável</p>
           {c?.selfie_imagem
-            ? <img src={c.selfie_imagem} alt="Selfie" className="w-full rounded-xl object-cover ring-1 ring-stone-200" />
-            : <div className="flex aspect-[3/4] items-center justify-center rounded-xl bg-stone-100 text-sm text-stone-400">sem selfie</div>}
+            ? <img src={c.selfie_imagem} alt="Selfie" className="w-full rounded-lg object-cover ring-1 ring-stone-200" />
+            : <div className="flex aspect-[3/4] items-center justify-center rounded-lg bg-stone-100 text-sm text-stone-400">sem selfie</div>}
         </div>
       </div>
     </Modal>

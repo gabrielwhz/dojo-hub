@@ -88,16 +88,16 @@ function Hero({ c }: { c: CtxCamp }) {
     <>
       {janela}
       <Link to="/campeonatos" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"><ArrowLeft className="size-4" /> Campeonatos</Link>
-      <section className="flex flex-wrap items-center gap-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="flex flex-wrap items-center gap-4 rounded-lg border border-stone-200 bg-white p-5">
         <Logo comp={D.comp} />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900">{D.comp.nome}</h1>
-          <p className="text-sm text-stone-500">{[fmtDatas(D.comp.datas), D.comp.local, D.comp.federacao].filter(Boolean).join(' · ')}</p>
+        <div className="min-w-0 flex-[1_1_16rem]">
+          <h1 className="text-xl font-semibold tracking-[-0.01em] text-stone-900 sm:text-2xl">{D.comp.nome}</h1>
+          <p className="text-sm text-stone-500">{[fmtDatas(D.comp.datas), D.comp.local, D.comp.federacao].filter(Boolean).join(', ')}</p>
           <div className="mt-2 flex flex-wrap gap-2"><Etiqueta cor={dono ? 'amarelo' : 'cinza'}>{meuPapel}</Etiqueta><ChipFase f={f} /></div>
         </div>
         <div className="flex flex-wrap gap-2">
           {dono && f === 'inscricoes' && <Botao icone={<Play className="size-4" />} onClick={() => setIniciar(true)}>Iniciar competição</Botao>}
-          {f === 'andamento' && <a href={urlMesa(D.comp.id)} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"><MonitorPlay className="size-4" /> Abrir mesa da competição</a>}
+          {f === 'andamento' && <a href={urlMesa(D.comp.id)} className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-600 px-3.5 text-sm font-medium text-white hover:bg-brand-700"><MonitorPlay className="size-4" /> Abrir mesa da competição</a>}
           {dono && f === 'andamento' && <Botao variante="secundario" onClick={finalizar}>Finalizar competição</Botao>}
           {dono && f === 'finalizada' && <Botao variante="secundario" onClick={reabrir}>Reabrir competição</Botao>}
           {!dono && <Botao variante="fantasma" tamanho="sm" onClick={sair}>Sair da competição</Botao>}
@@ -156,9 +156,9 @@ function FaixaFase({ D }: { D: DadosCamp }) {
 function Mesario({ D }: { D: DadosCamp }) {
   const f = D.comp.status
   return (
-    <section className="mx-auto max-w-xl rounded-xl border border-stone-200 bg-white p-8 text-center shadow-sm">
+    <section className="mx-auto max-w-xl rounded-lg border border-stone-200 bg-white p-8 text-center">
       <MonitorPlay className="mx-auto size-10 text-brand-600" />
-      <h2 className="mt-3 text-xl font-bold text-stone-900">Mesa da competição</h2>
+      <h2 className="mt-3 text-xl font-semibold text-stone-900">Mesa da competição</h2>
       {f === 'andamento' ? (
         <>
           <p className="mt-2 text-sm text-stone-600">A competição está em andamento. Abra a mesa, escolha a categoria que chegou ao seu koto e registre as lutas na ordem da súmula.</p>
@@ -212,9 +212,9 @@ function Equipe({ c }: { c: CtxCamp }) {
     aviso.ok('Removido da equipe.'); await c.recarregar()
   }
   return (
-    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
       {janela}
-      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-lg border border-stone-200 bg-white p-5">
         <h2 className="font-semibold text-stone-800">Chamar pessoas da academia</h2>
         <p className="mb-3 text-xs text-stone-500">Escolha o cargo e clique em <b>Chamar</b>. Aparecem aqui as pessoas da equipe da academia (Configurações → Equipe).</p>
         <div className="mb-3 space-y-1 rounded-lg bg-stone-50 p-3 text-xs text-stone-600">
@@ -235,7 +235,7 @@ function Equipe({ c }: { c: CtxCamp }) {
           </ul>
         )}
       </section>
-      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-lg border border-stone-200 bg-white p-5">
         <h2 className="mb-2 font-semibold text-stone-800">Equipe ({D.membros.length})</h2>
         {!D.membros.length ? <p className="text-sm text-stone-500">Ninguém na equipe ainda.</p> : (
           <ul className="divide-y divide-stone-100">
@@ -289,15 +289,15 @@ function Dados({ c }: { c: CtxCamp }) {
     finalizada: 'A competição foi finalizada. Você pode reabrir para corrigir algum resultado.',
   }
   return (
-    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
       {janela}
-      <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
         <h2 className="font-semibold text-stone-800">Dados da competição</h2>
         <FormCompeticao v={v} onChange={setV} onErro={(e) => aviso.erro(e)} />
         <Botao carregando={salvando} onClick={salvar}>Salvar alterações</Botao>
       </section>
       <div className="space-y-5">
-        <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+        <section className="space-y-3 rounded-lg border border-stone-200 bg-white p-5">
           <h2 className="font-semibold text-stone-800">Fase da competição</h2>
           <ChipFase f={f} />
           <p className="text-sm text-stone-600">{textos[f]}</p>
@@ -311,7 +311,7 @@ function Dados({ c }: { c: CtxCamp }) {
           {f === 'inscricoes' && <p className="text-xs text-stone-500">Para iniciar, use o botão <b>Iniciar competição</b> no topo da página.</p>}
           {f === 'andamento' && <p className="text-xs text-stone-500">“Voltar para inscrições” só funciona enquanto nenhuma luta tiver sido registrada.</p>}
         </section>
-        <section className="rounded-xl border border-red-200 bg-white p-5">
+        <section className="rounded-lg border border-red-200 bg-white p-5">
           <h2 className="font-semibold text-red-800">Excluir competição</h2>
           <p className="mb-3 text-sm text-stone-600">Apaga a competição com as categorias, os atletas, as chaves e os resultados. Não dá para desfazer.</p>
           <Botao variante="perigo" icone={<Trash2 className="size-4" />} onClick={excluir}>Excluir competição</Botao>

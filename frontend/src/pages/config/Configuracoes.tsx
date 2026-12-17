@@ -89,7 +89,7 @@ function Academia() {
 
   return (
     <>
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Cartao titulo="Dados da academia" className="lg:col-span-2">
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <Campo rotulo="Nome" className="sm:col-span-2"><Entrada value={a.nome} onChange={(e) => set('nome', e.target.value)} /></Campo>
@@ -105,8 +105,8 @@ function Academia() {
       </Cartao>
       <Cartao titulo="Logo">
         <div className="flex flex-col items-center gap-4 p-5">
-          {a.logo_path ? <img src={urlPublicaLogo(a.logo_path)!} className="size-32 rounded-xl border border-stone-200 object-contain p-2" />
-            : <div className="flex size-32 items-center justify-center rounded-xl border-2 border-dashed border-stone-200 text-sm text-stone-400">Sem logo</div>}
+          {a.logo_path ? <img src={urlPublicaLogo(a.logo_path)!} className="size-32 rounded-lg border border-stone-200 object-contain p-2" />
+            : <div className="flex size-32 items-center justify-center rounded-lg border-2 border-dashed border-stone-200 text-sm text-stone-400">Sem logo</div>}
           <Botao variante="secundario" icone={<Upload className="size-4" />} onClick={() => logoRef.current?.click()}>Enviar logo</Botao>
           <input ref={logoRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && logo(e.target.files[0])} />
           <p className="text-center text-xs text-stone-500">Aparece na ficha de matrícula online.</p>
@@ -215,7 +215,7 @@ function Graduacoes() {
     } catch (e) { aviso.erro(e as Error) }
   }
   async function excluir(g: any) {
-    if (!confirmar(`Excluir "${g.nome}"? Só é possível se nenhum aluno usar esta faixa.`)) return
+    if (!await confirmar(`Excluir "${g.nome}"? Só é possível se nenhum aluno usar esta faixa.`)) return
     try { checar(await supabase.from('graduacoes').delete().eq('id', g.id)); recarregar() } catch { aviso.erro('Esta faixa está em uso. Desative-a em vez de excluir.') }
   }
 
@@ -266,13 +266,13 @@ function Contrato() {
   }
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-stone-700">
+      <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 text-sm text-stone-700">
         <b>Como o contrato é assinado:</b> na ficha online, os pais escolhem o plano, leem este contrato já preenchido, assinam na tela e tiram uma selfie.
         Ficam registrados o texto exato e o código SHA-256 dele, a assinatura, a selfie, a data e a hora, o IP e o navegador.
         A academia só confere e aceita ou recusa em <b>Matrículas</b>.
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Cartao titulo="Modelo de contrato" className="lg:col-span-2" acao={<Botao tamanho="sm" onClick={salvarModelo}>Salvar</Botao>}>
           <div className="p-5">
             <AreaTexto rows={26} className="font-mono text-xs leading-relaxed" value={modelo?.conteudo_markdown ?? ''}
@@ -407,7 +407,7 @@ function Equipe() {
     } catch (e) { aviso.erro(e as Error) } finally { setSalvando(false) }
   }
   async function remover(m: any) {
-    if (!confirmar(`Remover ${m.email} da equipe? A pessoa perde o acesso a esta academia.`)) return
+    if (!await confirmar(`Remover ${m.email} da equipe? A pessoa perde o acesso a esta academia.`)) return
     try { checar(await supabase.rpc('remover_membro', { p_academy: academia!.id, p_user: m.user_id })); aviso.ok('Removido da equipe'); recarregar() }
     catch (e) { aviso.erro(e as Error) }
   }
@@ -517,18 +517,18 @@ function Integracoes() {
 
   return (
     <>
-      <div className="mb-5 rounded-xl border border-brand-100 bg-brand-50/60 p-4 text-sm text-stone-700">
+      <div className="mb-5 rounded-lg border border-brand-100 bg-brand-50/60 p-4 text-sm text-stone-700">
         <b className="text-stone-900">Tudo pronto em poucos minutos:</b> conecte o WhatsApp lendo um QR code e ative os recebimentos preenchendo os
         dados de quem recebe. Não precisa criar contas nem copiar chaves.
       </div>
       {gerenciadas.carregando && !gerenciadas.dados ? <Carregando /> : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <CartaoWhatsApp st={gerenciadas.dados?.whatsapp ?? null} onMudou={() => { gerenciadas.recarregar(); recarregar() }} />
           <CartaoPagamentos st={gerenciadas.dados?.pagamento ?? null} onMudou={() => { gerenciadas.recarregar(); recarregar() }} />
         </div>
       )}
 
-      <details className="group mt-8 rounded-xl border border-stone-200 bg-white">
+      <details className="group mt-8 rounded-lg border border-stone-200 bg-white">
         <summary className="cursor-pointer list-none px-5 py-4 text-sm font-medium text-stone-700">
           <span className="mr-2 inline-block transition group-open:rotate-90">▸</span>
           Opções avançadas: usar contas próprias (API oficial da Meta, Asaas próprio, Z-API)
@@ -537,7 +537,7 @@ function Integracoes() {
           <p className="mb-5 text-sm text-stone-600">
             Só para quem já tem contas próprias nesses serviços. Se a academia conectar pelo QR code ou ativar os recebimentos acima, aquela opção passa a valer no lugar destas.
           </p>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <CartaoIntegracao titulo="Boleto e PIX — Asaas" tipo="pagamento" atual={dados!.pagamento} onSalvo={recarregar}
           campos={[{ k: 'sandbox', rotulo: 'Modo de testes (sandbox)', tipo: 'check' }]}
           provedores={[{ valor: 'asaas', rotulo: 'Asaas' }]} rotuloSegredo="Chave de API do Asaas"
@@ -631,7 +631,7 @@ function CartaoIntegracao({ titulo, tipo, atual, onSalvo, provedores, campos = [
         {passos && (
           <ol className="space-y-2 rounded-lg border border-brand-100 bg-brand-50/60 p-3 text-xs leading-relaxed text-stone-700">
             {passos(prov).map((p, i) => (
-              <li key={i} className="flex gap-2"><span className="mt-px flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">{i + 1}</span><span>{p}</span></li>
+              <li key={i} className="flex gap-2"><span className="mt-px flex size-4 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[10px] font-semibold text-white">{i + 1}</span><span>{p}</span></li>
             ))}
           </ol>
         )}

@@ -24,7 +24,7 @@ export default function AbaBaterias({ c }: { c: CtxExame }) {
   if (!X.mestre) {
     return (
       <div className="space-y-4">
-        <div><h2 className="text-xl font-bold text-stone-900">Baterias</h2><p className="text-sm text-stone-500">Lista dos atletas por bateria. Marque quem está presente e quem faltou.</p></div>
+        <div><h2 className="text-xl font-semibold text-stone-900">Baterias</h2><p className="text-sm text-stone-500">Lista dos atletas por bateria. Marque quem está presente e quem faltou.</p></div>
         <Relatorio c={c} />
       </div>
     )
@@ -58,7 +58,7 @@ function Lista({ c, vista, setVista }: { c: CtxExame; vista: 'baterias' | 'relat
     <div className="space-y-5">
       {janela}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-xl font-bold text-stone-900">Baterias</h2>
+        <div><h2 className="text-xl font-semibold text-stone-900">Baterias</h2>
           <p className="text-sm text-stone-500">{rel ? 'Lista dos atletas por bateria, com presença.' : 'Divida os atletas em grupos, inicie e gire os grupos entre os avaliadores.'}</p></div>
         {!rel && (
           <div className="flex flex-wrap gap-2">
@@ -78,13 +78,13 @@ function Lista({ c, vista, setVista }: { c: CtxExame; vista: 'baterias' | 'relat
         <>
           {gerar && <Gerador c={c} sem={sem} onCriou={() => setGerar(false)} />}
           {X.baterias.length ? (
-            <div className="grid gap-4 lg:grid-cols-2">{X.baterias.map((b) => <CartaoBateria key={b.id} c={c} b={b} agora={agora} />)}</div>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{X.baterias.map((b) => <CartaoBateria key={b.id} c={c} b={b} agora={agora} />)}</div>
           ) : (
             <Vazio titulo="Nenhuma bateria ainda">Cadastre os atletas e toque em <b>Gerar baterias</b> para dividir por graduação, avaliadores e atletas por grupo.</Vazio>
           )}
           <GraficoTempos X={X} />
           {sem.length > 0 && (
-            <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+            <section className="rounded-lg border border-stone-200 bg-white p-5">
               <h3 className="font-semibold text-stone-800">Sem bateria ({sem.length})</h3>
               <p className="mb-2 text-xs text-stone-500">Toque num atleta para colocá-lo num grupo.</p>
               <ul className="divide-y divide-stone-100">{sem.map((a) => <LinhaAtleta key={a.id} X={X} a={a} b={null} onClick={() => setEditar(a.id)} />)}</ul>
@@ -111,7 +111,7 @@ function CartaoBateria({ c, b, agora }: { c: CtxExame; b: Bateria; agora: number
   const fase = b.status === 'preparando' ? `Notas: ${b.notas.map((n) => COMP[n]).join(', ')}` : b.status === 'finalizada' ? 'Concluída' : `Rodada ${b.notas.indexOf(b.fase) + 1} de ${b.notas.length} · ${COMP[b.fase]}`
   return (
     <button onClick={() => c.irPara('baterias', b.id)}
-      className={`rounded-xl border bg-white p-5 text-left shadow-sm transition hover:shadow ${b.status === 'em_andamento' ? 'border-emerald-300' : b.status === 'pausada' ? 'border-amber-300' : 'border-stone-200 hover:border-brand-300'}`}>
+      className={`rounded-lg border bg-white p-5 text-left transition hover:shadow ${b.status === 'em_andamento' ? 'border-emerald-300' : b.status === 'pausada' ? 'border-amber-300' : 'border-stone-200 hover:border-brand-300'}`}>
       <div className="flex flex-wrap items-center gap-2"><b className="flex-1 text-stone-900">{b.nome}</b><Cron b={b} agora={agora} /><ChipStatus s={b.status} /></div>
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-500">
         <span>{atl.length} atleta(s)</span><span>{mesas.length} avaliador(es)</span>{faltas > 0 && <span>{faltas} ausente(s)</span>}<b className="text-stone-700">{fase}</b>
@@ -206,7 +206,7 @@ function Gerador({ c, sem, onCriou }: { c: CtxExame; sem: Atleta[]; onCriou: () 
   const poucas = (plano ?? []).filter((b) => b.mesas.length < 3).length
 
   return (
-    <section className="space-y-4 rounded-xl border border-brand-200 bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-lg border border-brand-200 bg-white p-5">
       <h3 className="font-semibold text-stone-800">Gerar baterias</h3>
       <p className="text-sm text-stone-600">{sem.length ? <><b>{sem.length}</b> atleta(s) ainda sem bateria. Escolha as graduações desta bateria; depois repita para as outras graduações.</> : 'Todos os atletas já estão em baterias. Cadastre mais atletas ou crie uma bateria vazia.'}</p>
       {grads.length > 0 && (
@@ -235,7 +235,7 @@ function Gerador({ c, sem, onCriou }: { c: CtxExame; sem: Atleta[]; onCriou: () 
         <Botao variante="secundario" carregando={ocupado === 'vazia'} onClick={vazia}>Criar bateria vazia</Botao>
       </div>
       {plano && (
-        <div className="space-y-3 rounded-xl bg-stone-50 p-4">
+        <div className="space-y-3 rounded-lg bg-stone-50 p-4">
           <h4 className="font-semibold text-stone-800">Prévia: {plano.length} bateria(s)</h4>
           {plano.length > 1 && <p className="text-xs text-stone-500">Os atletas escolhidos passam do limite por bateria, então foram divididos em {plano.length} baterias equilibradas.</p>}
           {poucas > 0 && <AvisoCaixa>{poucas} bateria(s) ficaram com menos de 3 avaliadores: nelas o atleta repete avaliador em alguma fase.</AvisoCaixa>}
@@ -359,7 +359,7 @@ function BateriaDetalhe({ c, b }: { c: CtxExame; b: Bateria }) {
       <button className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline" onClick={() => c.irPara('baterias')}><ArrowLeft className="size-4" /> Todas as baterias</button>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold text-stone-900">{b.nome}
+          <h2 className="flex items-center gap-2 text-xl font-semibold text-stone-900">{b.nome}
             <button className="rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700" aria-label="Renomear bateria" onClick={() => setModal('renomear')}><Pencil className="size-4" /></button></h2>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500"><ChipStatus s={b.status} /><span>{atl.length} atleta(s)</span><span>{ativas.length} avaliador(es) ativo(s)</span>{faltas > 0 && <span>{faltas} ausente(s)</span>}</div>
         </div>
@@ -367,7 +367,7 @@ function BateriaDetalhe({ c, b }: { c: CtxExame; b: Bateria }) {
           <Botao variante="secundario" tamanho="sm" icone={<Download className="size-3.5" />} onClick={() => pdfBaterias(X, [b]).catch((e: Error) => aviso.erro(e))}>Baixar PDF</Botao></div>
       </div>
 
-      <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
         <div className="flex flex-wrap gap-2">
           {b.status === 'preparando' && <><BotaoSt st="em_andamento" variante="primario" icone={<Play className="size-4" />}>Iniciar bateria</BotaoSt><BotaoSt st="apagar" icone={<Trash2 className="size-4" />}>Apagar bateria</BotaoSt></>}
           {b.status === 'em_andamento' && <><BotaoSt st="pausada" icone={<Pause className="size-4" />}>Pausar</BotaoSt><BotaoSt st="reiniciar" icone={<RefreshCw className="size-4" />}>Reiniciar bateria</BotaoSt></>}
@@ -402,12 +402,12 @@ function BateriaDetalhe({ c, b }: { c: CtxExame; b: Bateria }) {
       </section>
 
       {ativas.length > 0 && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+        <section className="rounded-lg border border-stone-200 bg-white p-5">
           <h3 className="font-semibold text-stone-800">Rodízio</h3>
           <p className="mb-3 text-xs text-stone-500">Os grupos andam sempre para o próximo avaliador: {ativas.map((m) => m.numero).join(' → ')} → {ativas[0].numero}.</p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500"><th className="px-3 py-2">Grupo</th>
+              <thead><tr className="border-b border-stone-200 text-left text-xs text-stone-500"><th className="px-3 py-2">Grupo</th>
                 {b.notas.map((n) => <th key={n} className={`px-3 py-2 ${ativa && n === b.fase ? 'bg-brand-50 text-brand-800' : ''}`}>{COMP[n]}</th>)}</tr></thead>
               <tbody className="divide-y divide-stone-100">
                 {ativas.map((g) => (
@@ -425,11 +425,11 @@ function BateriaDetalhe({ c, b }: { c: CtxExame; b: Bateria }) {
         {!fin && ativas.length > 0 && <Botao variante="secundario" tamanho="sm" icone={<Plus className="size-3.5" />} onClick={() => setModal('adicionar')}>Adicionar ou mover atletas</Botao>}
       </div>
       {!fin && <p className="-mt-3 text-xs text-stone-500">Para tirar um atleta desta bateria ou levá-lo para outra, toque no nome dele e escolha a bateria e o grupo.</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {mesas.map((m) => {
           if (m.ativa === false) {
             return (
-              <section key={m.id} className="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-4">
+              <section key={m.id} className="rounded-lg border border-dashed border-stone-300 bg-stone-50 p-4">
                 <div className="flex items-center gap-2"><span className="rounded-md bg-stone-200 px-2 py-0.5 text-xs font-semibold text-stone-600">Avaliador {m.numero}</span><b className="flex-1 text-sm text-stone-600">{nomeMembro(X, m.examinador_id)}</b><Etiqueta>Desativado</Etiqueta></div>
                 <p className="mt-2 text-xs text-stone-500">Fora do rodízio. Os atletas do grupo dele foram para os outros avaliadores.</p>
                 {!fin && <button className="mt-2 text-xs font-medium text-brand-700 hover:underline" onClick={async () => { if (await rpc('exame_reativar_mesa', { p_mesa: m.id }, `rea-${m.id}`)) aviso.ok('Avaliador reativado. Ele volta ao rodízio com o grupo vazio; mova atletas para ele se quiser.') }}>Reativar avaliador</button>}
@@ -442,7 +442,7 @@ function BateriaDetalhe({ c, b }: { c: CtxExame; b: Bateria }) {
           const precisa = ativa && lista.some((a) => fazFase(a, b.fase))
           const conf = confirmado(X, m.id, b.fase)
           return (
-            <section key={m.id} className={`rounded-xl border bg-white p-4 shadow-sm ${eu ? 'border-brand-300' : 'border-stone-200'}`}>
+            <section key={m.id} className={`rounded-lg border bg-white p-4 ${eu ? 'border-brand-300' : 'border-stone-200'}`}>
               <div className="flex items-center gap-2">
                 <span className="rounded-md bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">Avaliador {m.numero}</span>
                 {!fin ? (
@@ -471,7 +471,7 @@ function BateriaDetalhe({ c, b }: { c: CtxExame; b: Bateria }) {
         {!mesas.length && <p className="text-sm text-stone-500">Nenhum avaliador nesta bateria.</p>}
       </div>
       {semGrupo.length > 0 && (
-        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+        <section className="rounded-lg border border-stone-200 bg-white p-5">
           <h3 className="font-semibold text-stone-800">Sem grupo ({semGrupo.length})</h3>
           <ul className="divide-y divide-stone-100">{semGrupo.map((a) => <LinhaAtleta key={a.id} X={X} a={a} b={b} onClick={() => setEditar(a.id)} />)}</ul>
         </section>
@@ -499,13 +499,13 @@ function LinhaAtleta({ X, a, b, onClick }: { X: DadosExame; a: Atleta; b: Bateri
           <div className="flex gap-1">
             {b.notas.map((f) => (
               <span key={f} title={COMP[f]} className={`min-w-10 rounded-md border px-1.5 py-0.5 text-center text-xs tabular-nums ${!fin && b.fase === f ? 'border-brand-300 bg-brand-50' : 'border-stone-200'}`}>
-                <small className="block text-[9px] uppercase text-stone-400">{COMP[f].slice(0, 2)}</small>
+                <small className="block text-[9px] text-stone-400">{COMP[f].slice(0, 2)}</small>
                 {f === 'kumite' && semKumite(a.graduacao) ? '×' : n?.[f] != null ? fmtNota(n[f]) : '—'}
               </span>
             ))}
             {fin && r && (
               <span className={`min-w-12 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums ${r.situacao === 'aprovado' ? 'bg-emerald-50 text-emerald-800' : r.situacao === 'reprovado' ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-600'}`} title="Média">
-                <small className="block text-[9px] uppercase opacity-70">Méd</small>{r.media != null ? fmtMedia(r.media, X.ex) : '—'}
+                <small className="block text-[9px] opacity-70">Méd</small>{r.media != null ? fmtMedia(r.media, X.ex) : '—'}
               </span>
             )}
           </div>
@@ -604,7 +604,7 @@ function ListaMarcar({ X, grupos, marcados, setMarcados }: { X: DadosExame; grup
       <div className="max-h-72 overflow-y-auto rounded-lg border border-stone-200">
         {grupos.map((g) => (
           <div key={g.titulo}>
-            {g.titulo && <h4 className="sticky top-0 bg-stone-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">{g.titulo}</h4>}
+            {g.titulo && <h4 className="sticky top-0 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-500">{g.titulo}</h4>}
             <ul className="divide-y divide-stone-100">
               {g.atletas.filter((a) => !t || norm([a.nome, a.graduacao, a.professor_nome, a.pcd ? 'pcd' : ''].join(' ')).includes(t)).map((a) => (
                 <li key={a.id}><label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-stone-50">

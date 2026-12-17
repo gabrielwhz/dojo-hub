@@ -4,6 +4,7 @@ import { supabase, traduzirErro } from '../lib/supabase'
 import { urlBase } from '../lib/urls'
 import { useAuth } from '../contexts/Sessao'
 import { Botao, Campo, Entrada, Erro } from '../components/ui'
+import { Marca } from '../components/Marca'
 
 type Modo = 'entrar' | 'cadastrar' | 'recuperar'
 
@@ -47,35 +48,30 @@ export default function Entrar() {
   }
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-brand-900 lg:block">
-        <div className="absolute -right-24 -top-24 size-96 rounded-full bg-brand-500/40 blur-3xl" />
-        <div className="absolute -bottom-32 -left-16 size-96 rounded-full bg-brand-100/10 blur-3xl" />
-        <div className="relative flex h-full flex-col justify-between p-12 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-brand-600"><div className="size-4 rounded-full bg-brand-100" /></div>
-            <span className="text-xl font-bold">Dojô</span>
-          </div>
-          <div>
-            <h2 className="text-4xl font-bold leading-tight">Sua academia de karatê<br />organizada em um só lugar.</h2>
-            <p className="mt-4 max-w-md text-brand-100/80">Matrículas online com assinatura digital, mensalidades com boleto e cobrança no WhatsApp, controle de cada dojô e ranking de competições.</p>
-          </div>
-          <p className="text-sm text-brand-300">Oss! 🥋</p>
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      <div className="relative hidden overflow-hidden bg-brand-900 text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <Marca tamanho="lg" />
+        <div>
+          <Mural />
+          <h2 className="mt-12 max-w-lg text-[34px] font-semibold leading-[1.15] tracking-[-0.02em]">A secretaria da sua academia de karatê, do contrato à faixa preta.</h2>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-brand-200">Matrícula online com assinatura digital, mensalidades por boleto e Pix, exames de faixa, campeonatos e ranking, para um ou vários dojôs.</p>
         </div>
+        <p className="text-[13px] text-brand-300">Feito para senseis e equipes de academias.</p>
       </div>
 
       <div className="flex items-center justify-center p-6">
         <form onSubmit={enviar} className="w-full max-w-sm space-y-4">
+          <Marca invertida className="mb-8 text-stone-900 lg:hidden" />
           <div>
-            <h1 className="text-2xl font-bold">
+            <h1 className="text-2xl font-semibold tracking-[-0.01em]">
               {modo === 'entrar' ? 'Entrar' : modo === 'cadastrar' ? 'Criar conta' : 'Recuperar senha'}
             </h1>
             <p className="mt-1 text-sm text-stone-500">
-              {modo === 'cadastrar' ? 'Depois você cria a sua academia.' : 'Acesse o painel da sua academia.'}
+              {modo === 'cadastrar' ? 'Depois você cria a sua academia.' : 'Use o e-mail e a senha da sua conta.'}
             </p>
           </div>
           {erro && <Erro msg={erro} />}
-          {info && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{info}</div>}
+          {info && <div role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{info}</div>}
           {modo === 'cadastrar' && (
             <Campo rotulo="Seu nome"><Entrada value={nome} onChange={(e) => setNome(e.target.value)} required /></Campo>
           )}
@@ -87,14 +83,28 @@ export default function Entrar() {
           <Botao type="submit" carregando={carregando} className="w-full">
             {modo === 'entrar' ? 'Entrar' : modo === 'cadastrar' ? 'Criar conta' : 'Enviar link'}
           </Botao>
-          <div className="flex justify-between text-sm">
+          <div className="flex justify-between pt-1 text-sm">
             {modo === 'entrar'
-              ? <button type="button" className="text-brand-600 hover:underline" onClick={() => setModo('cadastrar')}>Criar conta</button>
-              : <button type="button" className="text-brand-600 hover:underline" onClick={() => setModo('entrar')}>Já tenho conta</button>}
+              ? <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => setModo('cadastrar')}>Criar conta</button>
+              : <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => setModo('entrar')}>Já tenho conta</button>}
             {modo === 'entrar' && <button type="button" className="text-stone-500 hover:underline" onClick={() => setModo('recuperar')}>Esqueci a senha</button>}
           </div>
         </form>
       </div>
+    </div>
+  )
+}
+
+/** Fileiras de plaquetas do dojô (nafudakake), em tons de índigo, com a cor de cada faixa no topo. */
+function Mural() {
+  const faixas = ['#F5F5F5', '#F2C94C', '#F2994A', '#3FA34D', '#3FA34D', '#7B4BB7', '#7A4A2A', '#7A4A2A', '#111111', '#111111', '#111111', '#F2C94C', '#F5F5F5', '#F2994A']
+  return (
+    <div aria-hidden className="flex gap-2">
+      {faixas.map((c, i) => (
+        <span key={i} className="flex h-36 w-8 flex-col overflow-hidden rounded-[2px] bg-white/[.07] ring-1 ring-white/10" style={{ height: `${8 + ((i * 7) % 4)}rem` }}>
+          <span className="h-1.5 w-full" style={{ background: c }} />
+        </span>
+      ))}
     </div>
   )
 }

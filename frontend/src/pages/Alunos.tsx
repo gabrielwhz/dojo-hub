@@ -9,7 +9,7 @@ import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { mascaraTelefone } from '../lib/formato'
 import { urlApp } from '../lib/urls'
-import { Avatar, Botao, Cabecalho, Campo, Carregando, Cartao, Entrada, Erro, Modal, Selecao, SituacaoCobranca, StatusMatricula, Tabela, Td, useAviso } from '../components/ui'
+import { Obi, Avatar, Botao, Cabecalho, Campo, Carregando, Cartao, Entrada, Erro, Modal, Selecao, SituacaoCobranca, StatusMatricula, Tabela, Td, useAviso } from '../components/ui'
 
 export default function Alunos() {
   const { academia, dojoId, dojos, pode } = useAcademia()
@@ -66,20 +66,37 @@ export default function Alunos() {
 
       <Cartao>
         <div className="flex flex-wrap gap-3 border-b border-stone-100 p-4">
-          <div className="relative min-w-60 flex-1">
+          <div className="relative w-full sm:w-auto sm:min-w-60 sm:flex-1">
             <Search className="absolute left-3 top-2.5 size-4 text-stone-400" />
             <Entrada className="pl-9" placeholder="Buscar por nome, CPF ou responsável" value={busca} onChange={(e) => setBusca(e.target.value)} />
           </div>
-          <Selecao className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} vazio="Todos os status"
+          <Selecao className="min-w-0 flex-1 sm:w-44 sm:flex-none" value={status} onChange={(e) => setStatus(e.target.value)} vazio="Todos os status"
             opcoes={[{ valor: 'ativo', rotulo: 'Ativos' }, { valor: 'pendente', rotulo: 'Pendentes' }, { valor: 'inativo', rotulo: 'Inativos' }]} />
-          <Selecao className="w-48" value={grad} onChange={(e) => setGrad(e.target.value)} vazio="Todas as faixas"
+          <Selecao className="min-w-0 flex-1 sm:w-48 sm:flex-none" value={grad} onChange={(e) => setGrad(e.target.value)} vazio="Todas as faixas"
             opcoes={(dados?.graduacoes ?? []).map((g) => ({ valor: g.id, rotulo: g.nome }))} />
         </div>
         {carregando ? <Carregando /> : erro ? <div className="p-4"><Erro msg={erro} /></div> : (
+          <>
+          <ul className="divide-y divide-stone-100 md:hidden">
+            {lista.length === 0 && <li className="px-4 py-12 text-center text-sm text-stone-500">Nenhum aluno encontrado com esses filtros.</li>}
+            {lista.map((a) => (
+              <li key={a.id}>
+                <Link to={`/alunos/${a.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-stone-50">
+                  <Avatar nome={a.nome} url={dados!.fotos[a.foto_path]} tamanho="sm" />
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate font-medium">{a.nome}</b>
+                    <span className="flex items-center gap-1.5 text-xs text-stone-500"><Obi cor={a.graduacao_cor} className="w-4" />{a.graduacao_nome ?? 'Sem faixa'}, {a.idade} anos</span>
+                  </span>
+                  {pode.financeiro && dados!.fin[a.id] ? <SituacaoCobranca s={dados!.fin[a.id]} /> : <StatusMatricula s={a.status} />}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
           <Tabela colunas={['Aluno', 'Idade', 'Graduação', 'Dojô', 'Responsável', 'Status', pode.financeiro ? 'Financeiro' : '']}
             vazio="Nenhum aluno encontrado com esses filtros.">
             {lista.map((a) => (
-              <tr key={a.id} className="cursor-pointer hover:bg-stone-50" onClick={() => nav(`/alunos/${a.id}`)}>
+              <tr key={a.id} className="cursor-pointer hover:bg-stone-50/70" onClick={() => nav(`/alunos/${a.id}`)}>
                 <Td>
                   <div className="flex items-center gap-3">
                     <Avatar nome={a.nome} url={dados!.fotos[a.foto_path]} tamanho="sm" />
@@ -90,7 +107,7 @@ export default function Alunos() {
                 <Td>
                   {a.graduacao_nome ? (
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-2.5 w-6 rounded-sm ring-1 ring-black/10" style={{ background: a.graduacao_cor ?? '#ddd' }} />
+                      <Obi cor={a.graduacao_cor} />
                       {a.graduacao_nome}
                     </span>
                   ) : <span className="text-stone-400">—</span>}
@@ -105,6 +122,8 @@ export default function Alunos() {
               </tr>
             ))}
           </Tabela>
+          </div>
+          </>
         )}
       </Cartao>
 
