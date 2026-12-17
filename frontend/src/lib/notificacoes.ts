@@ -1,10 +1,3 @@
-// =============================================================================
-// NOTIFICAÇÕES DO SISTEMA
-// - Avisos da plataforma (tabela avisos_sistema): novidades, manutenções, dicas.
-//   Quem publica são os administradores da plataforma (tabela admins_plataforma).
-// - Convites: academias que convidaram o e-mail de quem está logado.
-// O sino no topo e a tela Início usam este mesmo hook.
-// =============================================================================
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { checar, supabase } from './supabase'
 import { useAuth } from '../contexts/Sessao'
@@ -13,9 +6,8 @@ export type Aviso = {
   id: string; titulo: string; mensagem: string; tipo: 'info' | 'novidade' | 'importante' | 'manutencao'
   link: string | null; publicado_em: string; expira_em: string | null; ativo: boolean; lido: boolean
 }
-export type Convite = { token: string; academia_nome: string; papel: string; dojo_nome: string | null; convidado_em: string; expira_em: string }
+type Convite = { token: string; academia_nome: string; papel: string; dojo_nome: string | null; convidado_em: string; expira_em: string }
 
-// Avisa todos os componentes que usam o hook quando algo muda (ex.: marcou como lido)
 let versao = 0
 const ouvintes = new Set<() => void>()
 export const avisarMudancaNotificacoes = () => { versao++; ouvintes.forEach((f) => f()) }
@@ -49,7 +41,6 @@ export function useNotificacoes() {
 
   useEffect(() => { carregar() }, [carregar, v])
 
-  // Para o administrador, avisos desativados/expirados aparecem na lista mas não contam como novidade
   const visiveis = avisos.filter((a) => a.ativo && (!a.expira_em || new Date(a.expira_em) > new Date()))
   const naoLidas = visiveis.filter((a) => !a.lido).length + convites.length
 

@@ -33,7 +33,7 @@ export default function Financeiro() {
           <Botao variante="fantasma" tamanho="sm" onClick={() => setMes(somaMes(mes, 1))}><ChevronRight className="size-4" /></Botao>
         </div>
       } />
-      <AjudaPagina id="financeiro" passos={[
+      <AjudaPagina passos={[
           <>Todo dia 1º as mensalidades do mês são criadas sozinhas (ou clique em <b>Gerar mensalidades</b>).</>,
           <>A situação é automática: <b>No prazo</b> (ainda não venceu), <b>Em atraso</b> (venceu e não foi paga) e <b>Pago</b>.</>,
           <>Pagou em dinheiro? Clique em <b>Receber</b>. O valor entra no caixa e o boleto é cancelado no banco.</>,
@@ -64,19 +64,18 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
 
   const { dados, carregando, erro, recarregar } = useCarregar(async () => {
     let q = supabase.from('v_cobrancas').select('*').eq('academy_id', academia!.id).order('vencimento').order('aluno_nome')
-    // "Pendente" mostra todas as vencidas, de qualquer mês
+
     if (!todasVencidas) q = q.gte('vencimento', mes).lt('vencimento', somaMes(mes, 1))
     if (dojoId) q = q.eq('dojo_id', dojoId)
     return checar(await q) as any[]
   }, [academia?.id, dojoId, mes, todasVencidas])
-  // Pagamento confirmado pelo banco (webhook) aparece sem precisar recarregar
+
   useAoVivo(['cobrancas'], recarregar, academia?.id)
 
   const lista = useMemo(() => (dados ?? []).filter((c) =>
     (!situacao || c.situacao === situacao) && (!forma || c.forma_cobranca === forma) &&
     (!busca || `${c.aluno_nome} ${c.responsavel_nome}`.toLowerCase().includes(busca.toLowerCase()))), [dados, situacao, forma, busca])
 
-  // Boletos/Pix que ainda não saíram (gerando ou com erro)
   const { dados: temGateway } = useCarregar(async () => checar(await supabase.rpc('academia_tem_gateway', { p_academy: academia!.id })) as boolean, [academia?.id])
   const semBoleto = (dados ?? []).filter((c) => c.status === 'aberta' && (c.forma_cobranca === 'boleto' || c.forma_cobranca === 'pix') && !c.gateway_id)
   const comErro = semBoleto.filter((c) => c.gateway_erro).length
@@ -144,7 +143,7 @@ function AbaCobrancas({ mes, situacaoInicial }: { mes: string; situacaoInicial: 
 function AbaCaixa({ mes }: { mes: string }) {
   const { academia, dojoId, dojos, pode } = useAcademia()
   const aviso = useAviso()
-  // Quem só tem acesso a alguns dojôs não lança despesas "da academia inteira"
+
   const vazio = { tipo: 'saida', categoria: 'aluguel', descricao: '', valor: '', data: hojeISO(), forma: 'pix', dojo_id: dojoId ?? (pode.financeiroTotal ? '' : dojos[0]?.id ?? '') }
   const [novo, setNovo] = useState<any | null>(null)
 
@@ -224,7 +223,7 @@ function AbaResumo() {
     let q = supabase.from('v_resumo_financeiro').select('*').eq('academy_id', academia!.id).gte('mes', inicio).order('mes')
     if (dojoId) q = q.eq('dojo_id', dojoId)
     const linhas = checar(await q) as any[]
-    // soma os dojôs por mês
+
     const porMes = new Map<string, any>()
     for (const l of linhas) {
       const m = porMes.get(l.mes) ?? { mes: l.mes, previsto: 0, recebido: 0, recebido_especie: 0, a_receber_no_prazo: 0, inadimplente: 0, qtd: 0 }

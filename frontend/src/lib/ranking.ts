@@ -1,5 +1,3 @@
-// Regras do ranking (mesmas do sistema de ranking original)
-
 export const CATEGORIAS_IDADE = [
   { id: 'mirim_a', rotulo: 'Mirim A', faixa: 'até 5 anos' },
   { id: 'mirim_b', rotulo: 'Mirim B', faixa: '6–7 anos' },
@@ -35,6 +33,3 @@ export const SEXOS = [
   { valor: 'F', rotulo: 'Feminino' },
 ]
 export const nomeSexo = (s?: string | null) => (s === 'M' ? 'Masculino' : s === 'F' ? 'Feminino' : '—')
-
-/** Nome curto (primeiro + segundo nome), como no ranking público. */
-export const nomeCurto = (n: string) => n.trim().split(/\s+/).slice(0, 2).join(' ')

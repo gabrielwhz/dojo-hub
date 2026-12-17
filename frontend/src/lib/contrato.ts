@@ -1,10 +1,5 @@
-// Funções para mostrar e imprimir contratos.
-// O texto dos contratos é escrito em Markdown simples:
-//   # Título   ## Seção   **negrito**   *itálico*   (linha em branco = novo parágrafo)
-
 const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** Converte o Markdown do contrato em HTML (sempre escapando o texto antes). */
 export function contratoParaHtml(markdown: string) {
   return escapar(markdown)
     .replace(/^## (.*)$/gm, '<h2>$1</h2>')
@@ -16,7 +11,7 @@ export function contratoParaHtml(markdown: string) {
     .join('')
 }
 
-export type ContratoParaImprimir = {
+type ContratoParaImprimir = {
   conteudo_renderizado: string
   signatario_nome?: string | null
   signatario_cpf?: string | null
@@ -28,10 +23,6 @@ export type ContratoParaImprimir = {
   provedor?: string | null
 }
 
-/**
- * Abre o contrato numa janela pronta para imprimir ou "Salvar como PDF".
- * Se foi assinado na ficha, inclui a assinatura, a selfie e o quadro de evidências.
- */
 export function imprimirContrato(c: ContratoParaImprimir, nomeAcademia: string) {
   const w = window.open('', '_blank')
   if (!w) return

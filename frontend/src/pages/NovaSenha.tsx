@@ -4,7 +4,6 @@ import { supabase, traduzirErro } from '../lib/supabase'
 import { useAuth } from '../contexts/Sessao'
 import { Botao, Campo, Entrada, Erro } from '../components/ui'
 
-/** Aparece quando a pessoa abre o link de "esqueci a senha" recebido por e-mail. */
 export default function NovaSenha() {
   const { fimRecuperacao } = useAuth()
   const [senha, setSenha] = useState('')
@@ -26,7 +25,7 @@ export default function NovaSenha() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6">
       <form onSubmit={salvar} className="w-full max-w-sm space-y-4 rounded-lg border border-stone-200 bg-white p-8">
-        <SimboloMarca invertida className="mb-5 size-10" />
+        <SimboloMarca className="mb-5 size-10" />
         <h1 className="text-2xl font-semibold">Criar nova senha</h1>
         {erro && <Erro msg={erro} />}
         <Campo rotulo="Nova senha"><Entrada type="password" minLength={6} required value={senha} onChange={(e) => setSenha(e.target.value)} /></Campo>

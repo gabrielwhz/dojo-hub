@@ -1,4 +1,3 @@
-// Campeonatos (antigo Shiai Manager): tipos, carregamento e peças em comum.
 import { useCallback, useEffect, useState } from 'react'
 import { ImagePlus, Plus, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -65,7 +64,6 @@ export function useCampeonato(id: string) {
 
   useEffect(() => { if (me) { setD(null); carregar() } }, [carregar, me])
 
-  // Ao vivo: com a competição em andamento, o organizador acompanha a mesa
   useEffect(() => {
     if (!D || D.papel !== 'dono' || D.comp.status !== 'andamento') return
     const c = supabase.channel(`camp-${id}`)
@@ -99,14 +97,13 @@ export function Logo({ comp, tamanho = 'size-14' }: { comp: { logo: string | nul
     : <span className={`${tamanho} grid shrink-0 place-items-center rounded-lg bg-brand-600 text-lg font-semibold text-white`}>{iniciais(comp.nome)}</span>
 }
 
-// ---------------------------------------------------------------- categorias (linhas editáveis)
-export type LinhaCat = { id?: string; codigo: string; nome: string; modalidade: 'kata' | 'kumite'; sexo: 'M' | 'F' | 'X'; idade_min: string; idade_max: string; faixas: string; pcd: boolean }
+type LinhaCat = { id?: string; codigo: string; nome: string; modalidade: 'kata' | 'kumite'; sexo: 'M' | 'F' | 'X'; idade_min: string; idade_max: string; faixas: string; pcd: boolean }
 export const linhaDe = (c?: Partial<Cat>): LinhaCat => ({
   id: c?.id, codigo: c?.codigo != null ? String(c.codigo) : '', nome: c?.nome ?? '', modalidade: c?.modalidade ?? 'kata', sexo: c?.sexo ?? 'M',
   idade_min: c?.idade_min != null ? String(c.idade_min) : '', idade_max: c?.idade_max != null ? String(c.idade_max) : '', faixas: c?.faixas ?? '', pcd: !!c?.pcd,
 })
 const num = (v: string) => (v === '' ? null : parseInt(v, 10))
-/** Lê e confere as linhas (mesmas mensagens do original). */
+
 export function lerLinhas(linhas: LinhaCat[]) {
   const out: Omit<Cat, 'id' | 'competicao_id'>[] & { id?: string }[] = []
   for (const l of linhas) {
@@ -150,8 +147,7 @@ export function LinhasCategoria({ linhas, onChange, minimo = 0, adicionar = true
   )
 }
 
-// ---------------------------------------------------------------- dados da competição
-export type ValoresComp = { nome: string; local: string; federacao: string; datas: string[]; logo: string | null }
+type ValoresComp = { nome: string; local: string; federacao: string; datas: string[]; logo: string | null }
 export const valoresComp = (c?: Partial<Comp>): ValoresComp => ({ nome: c?.nome ?? '', local: c?.local ?? '', federacao: c?.federacao ?? '', datas: c?.datas?.length ? [...c.datas] : [''], logo: c?.logo ?? null })
 export function lerComp(v: ValoresComp) {
   const nome = v.nome.trim()

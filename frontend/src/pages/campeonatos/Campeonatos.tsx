@@ -1,4 +1,3 @@
-// Lista de campeonatos da academia + criar competição (com as categorias).
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CalendarDays, MapPin, Plus } from 'lucide-react'

@@ -13,7 +13,6 @@ const Chip = ({ children, destaque }: { children: React.ReactNode; destaque?: bo
   <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium ${destaque ? 'bg-brand-100 text-brand-800' : 'bg-stone-100 text-stone-600'}`}>{children}</span>
 )
 
-/** Lista em cartões, no estilo do ranking original: 1º ouro, 2º prata, 3º bronze. */
 export default function ListaRanking({ linhas, onClicar, vazio = 'Nenhum atleta encontrado.' }: {
   linhas: LinhaRanking[]; onClicar?: (l: LinhaRanking) => void; vazio?: string
 }) {

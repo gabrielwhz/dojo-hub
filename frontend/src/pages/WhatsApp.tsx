@@ -31,7 +31,7 @@ export default function WhatsApp() {
   return (
     <>
       <Cabecalho titulo="WhatsApp" subtitulo="Mensagens automáticas de matrícula e da régua de cobrança." />
-      <AjudaPagina id="whatsapp" passos={[
+      <AjudaPagina passos={[
           <>Estas são as mensagens que o sistema manda sozinho: ficha recebida, boleto do mês, lembretes, atraso e pagamento confirmado.</>,
           <>Ligue ou desligue cada uma e ajuste os dias dos lembretes.</>,
           <>Usando a <b>API oficial da Meta</b>? Clique em <b>Criar templates na Meta</b> e espere a aprovação.</>,
@@ -206,7 +206,6 @@ function Historico() {
 const COR_STATUS: Record<string, any> = { APPROVED: 'verde', PENDING: 'amarelo', IN_APPEAL: 'amarelo', REJECTED: 'vermelho', PAUSED: 'vermelho', DISABLED: 'vermelho', NAO_CRIADO: 'cinza' }
 const NOME_STATUS: Record<string, string> = { APPROVED: 'Aprovado', PENDING: 'Em análise', IN_APPEAL: 'Em recurso', REJECTED: 'Rejeitado', PAUSED: 'Pausado', DISABLED: 'Desativado', NAO_CRIADO: 'Não criado' }
 
-/** Templates exigidos pela API oficial da Meta: status, criação automática e teste. */
 function PainelTemplatesMeta() {
   const { academia } = useAcademia()
   const aviso = useAviso()

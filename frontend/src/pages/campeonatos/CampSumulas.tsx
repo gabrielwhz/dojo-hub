@@ -1,4 +1,3 @@
-// Súmulas: sorteio das chaves, PDFs/ZIP e, com a competição em andamento, o acompanhamento ao vivo.
 import { useState } from 'react'
 import { Download, FileArchive, FolderOpen, Trash2 } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'

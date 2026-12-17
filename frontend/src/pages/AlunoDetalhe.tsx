@@ -137,7 +137,6 @@ export default function AlunoDetalhe() {
     <>
       <Link to="/alunos" className="mb-4 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-800"><ArrowLeft className="size-4" /> Alunos</Link>
 
-      {/* Cabeçalho */}
       <Cartao className="mb-6 p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
           <div className="relative self-start max-sm:[&>:first-child]:size-16 max-sm:[&>:first-child]:text-lg">
@@ -171,7 +170,7 @@ export default function AlunoDetalhe() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          {/* Matrícula */}
+
           <Cartao titulo="Matrícula" acao={mat && pode.gerir && mat.status !== 'cancelada' && (
             <div className="flex gap-2">
               <Botao tamanho="sm" variante="secundario" onClick={() => setEditMat({ ...mat })}>Editar</Botao>
@@ -197,14 +196,12 @@ export default function AlunoDetalhe() {
             )}
           </Cartao>
 
-          {/* Cobranças */}
           {pode.financeiro && (
             <Cartao titulo="Cobranças" acao={<Botao tamanho="sm" variante="secundario" icone={<Plus className="size-3.5" />} onClick={() => setAvulsa(true)}>Avulsa</Botao>}>
               <TabelaCobrancas cobrancas={cobrancas} onMudou={recarregar} mostrarAluno={false} />
             </Cartao>
           )}
 
-          {/* Documentos e contratos */}
           {pode.financeiro && (
             <Cartao titulo="Contratos e documentos" acao={
               <div className="flex items-center gap-2">
@@ -241,10 +238,9 @@ export default function AlunoDetalhe() {
         </div>
 
         <div className="space-y-6">
-          {/* Graduação: histórico editável (faixa atual = graduação mais recente) */}
+
           <GraduacoesAluno aluno={aluno} faixas={grads} historico={hist} podeEditar={pode.ensinar} onMudou={recarregar} />
 
-          {/* Ranking */}
           <Cartao titulo="Ranking" acao={<Link to="/ranking" className="text-xs font-medium text-brand-700 hover:underline">Ver ranking</Link>}>
             <div className="grid grid-cols-2 gap-3 p-5 text-center">
               <div className="rounded-lg bg-brand-50 p-3"><div className="text-2xl font-semibold tabular-nums text-stone-900">{ranking.pontos}</div><div className="text-xs text-stone-500">pontos</div></div>
@@ -255,7 +251,6 @@ export default function AlunoDetalhe() {
             </div>
           </Cartao>
 
-          {/* Responsáveis */}
           <Cartao titulo="Responsável">
             {resps.map((r: any) => (
               <div key={r.responsavel_id} className="px-5 py-3">
@@ -276,7 +271,6 @@ export default function AlunoDetalhe() {
             ))}
           </Cartao>
 
-          {/* Dados pessoais */}
           <Cartao titulo="Dados pessoais">
             <div className="divide-y divide-stone-100 px-5 py-1">
               {linha('CPF', aluno.cpf && mascaraCpf(aluno.cpf))}
@@ -290,7 +284,6 @@ export default function AlunoDetalhe() {
         </div>
       </div>
 
-      {/* Modais */}
       <Modal aberto={!!editando} onFechar={() => setEditando(null)} titulo="Editar aluno" largura="max-w-2xl"
         rodape={<><Botao variante="secundario" onClick={() => setEditando(null)}>Cancelar</Botao><Botao onClick={salvarAluno}>Salvar</Botao></>}>
         {editando && (

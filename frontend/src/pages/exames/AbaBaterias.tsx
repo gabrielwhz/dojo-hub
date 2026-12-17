@@ -1,4 +1,3 @@
-// Baterias: gerar, iniciar, girar os grupos entre os avaliadores e finalizar.
 import { useMemo, useState } from 'react'
 import { ArrowLeft, Check, Download, LayoutGrid, Pause, Pencil, Play, Plus, RefreshCw, Repeat, Search, Trash2, Users } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'
@@ -34,7 +33,6 @@ export default function AbaBaterias({ c }: { c: CtxExame }) {
   return <Lista c={c} vista={vista} setVista={setVista} />
 }
 
-// ---------------------------------------------------------------- lista
 function Lista({ c, vista, setVista }: { c: CtxExame; vista: 'baterias' | 'relatorio'; setVista: (v: 'baterias' | 'relatorio') => void }) {
   const { X } = c
   const aviso = useAviso()
@@ -123,7 +121,6 @@ function CartaoBateria({ c, b, agora }: { c: CtxExame; b: Bateria; agora: number
   )
 }
 
-// ---------------------------------------------------------------- gerador
 function ChipsAvaliadores({ X, marcados, onChange }: { X: DadosExame; marcados: string[]; onChange: (v: string[]) => void }) {
   const pad = avaliadoresPadrao(X)
   const ordem = pad.length ? [...pad, ...X.membros.map((m) => m.user_id).filter((id) => !pad.includes(id))] : X.membros.map((m) => m.user_id)
@@ -259,7 +256,6 @@ function Gerador({ c, sem, onCriou }: { c: CtxExame; sem: Atleta[]; onCriou: () 
   )
 }
 
-// ---------------------------------------------------------------- uma bateria
 function BateriaDetalhe({ c, b }: { c: CtxExame; b: Bateria }) {
   const { X } = c
   const aviso = useAviso()
@@ -515,7 +511,6 @@ function LinhaAtleta({ X, a, b, onClick }: { X: DadosExame; a: Atleta; b: Bateri
   )
 }
 
-// ---------------------------------------------------------------- modais
 function ModalEditarAtleta({ c, id, onFechar }: { c: CtxExame; id: string; onFechar: () => void }) {
   const { X } = c
   const aviso = useAviso()
@@ -765,5 +760,4 @@ function ModalRenomear({ c, b, onFechar }: { c: CtxExame; b: Bateria; onFechar: 
   )
 }
 
-// evita aviso de import não usado em algumas versões do TS
 void baseFaixa

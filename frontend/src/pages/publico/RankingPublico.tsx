@@ -7,7 +7,6 @@ import ListaRanking, { LinhaRanking } from '../../components/ListaRanking'
 import { EscolhaVisao, FiltrosRanking, PlacarDojos } from '../ranking/RankingGeral'
 import { Carregando, Erro } from '../../components/ui'
 
-/** Página PÚBLICA (sem login): #/ranking/<slug-da-academia>. Só nomes abreviados. */
 export default function RankingPublico() {
   const { slug } = useParams()
   const [f, setF] = useState<Record<string, string>>({})

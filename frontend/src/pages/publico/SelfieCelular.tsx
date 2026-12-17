@@ -1,8 +1,3 @@
-// =============================================================================
-// SELFIE PELO CELULAR — página pública: #/selfie/<código da sessão>
-// Aberta pelo QR Code mostrado no computador durante a assinatura do contrato.
-// O celular tira a foto e envia; o computador recebe sozinho.
-// =============================================================================
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { CheckCircle2, Clock, RotateCcw, Send } from 'lucide-react'
@@ -77,7 +72,6 @@ export default function SelfieCelular() {
   )
 }
 
-/** Moldura da página no celular (fica fora do componente para a câmera não reiniciar a cada atualização). */
 function Tela({ academia, children }: { academia?: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-stone-50">

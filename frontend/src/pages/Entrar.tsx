@@ -53,7 +53,7 @@ export default function Entrar() {
         <Marca tamanho="lg" />
         <div>
           <Mural />
-          <h2 className="mt-12 max-w-lg text-[34px] font-semibold leading-[1.15] tracking-[-0.02em]">A secretaria da sua academia de karatê, do contrato à faixa preta.</h2>
+          <h2 className="mt-12 max-w-lg text-[34px] font-semibold leading-[1.15] tracking-[-0.02em]">A secretaria da sua academia, do contrato à faixa preta.</h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-brand-200">Matrícula online com assinatura digital, mensalidades por boleto e Pix, exames de faixa, campeonatos e ranking, para um ou vários dojôs.</p>
         </div>
         <p className="text-[13px] text-brand-300">Feito para senseis e equipes de academias.</p>
@@ -61,7 +61,7 @@ export default function Entrar() {
 
       <div className="flex items-center justify-center p-6">
         <form onSubmit={enviar} className="w-full max-w-sm space-y-4">
-          <Marca invertida className="mb-8 text-stone-900 lg:hidden" />
+          <Marca clara={false} className="mb-8 lg:hidden" />
           <div>
             <h1 className="text-2xl font-semibold tracking-[-0.01em]">
               {modo === 'entrar' ? 'Entrar' : modo === 'cadastrar' ? 'Criar conta' : 'Recuperar senha'}
@@ -95,7 +95,6 @@ export default function Entrar() {
   )
 }
 
-/** Fileiras de plaquetas do dojô (nafudakake), em tons de índigo, com a cor de cada faixa no topo. */
 function Mural() {
   const faixas = ['#F5F5F5', '#F2C94C', '#F2994A', '#3FA34D', '#3FA34D', '#7B4BB7', '#7A4A2A', '#7A4A2A', '#111111', '#111111', '#111111', '#F2C94C', '#F5F5F5', '#F2994A']
   return (

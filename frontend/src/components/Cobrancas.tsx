@@ -4,19 +4,18 @@ import { Banknote, Copy, ExternalLink, FlaskConical, Loader2, RefreshCw, Send, U
 import { MenuAcoes } from './MenuAcoes'
 import { checar, supabase } from '../lib/supabase'
 import { FORMAS, data, hojeISO, mesAno, reais } from '../lib/formato'
-import { Botao, Campo, confirmar, Entrada, Modal, Selecao, SituacaoCobranca, Tabela, Td, useAviso, AreaTexto } from './ui'
+import { Botao, Campo, Entrada, Modal, Selecao, SituacaoCobranca, Tabela, Td, useAviso, AreaTexto } from './ui'
 import { useAcademia } from '../contexts/Sessao'
 import { integracao } from '../lib/integracoes'
 import { useCarregar } from '../lib/useCarregar'
 
-export type Cobranca = Record<string, any>
+type Cobranca = Record<string, any>
 
-/** Tabela de cobranças com as ações de baixa em espécie, cancelamento e estorno. */
 export function TabelaCobrancas({ cobrancas, onMudou, mostrarAluno = true }: { cobrancas: Cobranca[]; onMudou: () => void; mostrarAluno?: boolean }) {
   const { pode, academia } = useAcademia()
   const aviso = useAviso()
   const [pagando, setPagando] = useState<Cobranca | null>(null)
-  // Academia recebe por boleto/Pix? (e se é o ambiente de testes, que libera "Simular pagamento")
+
   const { dados: gw } = useCarregar(async () => {
     const r = await supabase.rpc('status_integracoes', { p_academy: academia!.id })
     const pg = (r.data as any)?.pagamento
@@ -171,7 +170,6 @@ function ModalPagamento({ cobranca, onFechar, onPago }: { cobranca: Cobranca | n
   )
 }
 
-/** Modal para criar cobrança avulsa (exame de faixa, evento, taxa de matrícula...). */
 export function ModalCobrancaAvulsa({ aberto, onFechar, onCriada, alunoFixo }: { aberto: boolean; onFechar: () => void; onCriada: () => void; alunoFixo?: string }) {
   const { academia } = useAcademia()
   const aviso = useAviso()
@@ -229,5 +227,3 @@ export function ModalCobrancaAvulsa({ aberto, onFechar, onCriada, alunoFixo }: {
     </Modal>
   )
 }
-
-export function confirmarAcao(msg: string) { return confirmar(msg) }

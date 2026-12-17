@@ -1,9 +1,3 @@
-// =============================================================================
-// GRADUAÇÕES (faixas) DO ALUNO
-// O histórico manda: a faixa atual é sempre a da graduação com a data mais
-// recente. Registrar, editar (faixa, data, examinador, observação) ou remover
-// uma graduação atualiza a faixa atual sozinho (feito pelo banco).
-// =============================================================================
 import { useMemo, useState } from 'react'
 import { Award, Pencil, Plus, Trash2 } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
@@ -11,13 +5,12 @@ import { data, hojeISO } from '../lib/formato'
 import { AreaTexto, Botao, Campo, Cartao, confirmar, Entrada, Modal, Selecao, useAviso } from './ui'
 
 export type Faixa = { id: string; nome: string; cor_hex: string | null; kyu_dan: string | null; ordem: number; ativo?: boolean }
-export type Graduacao = {
+type Graduacao = {
   id: string; graduacao_id: string; data_exame: string; examinador: string | null; observacao: string | null; created_at: string
   graduacoes?: { nome: string; cor_hex: string | null; kyu_dan: string | null; ordem: number }
 }
 
-/** "1 ano e 3 meses", "5 meses", "12 dias" */
-export function tempoDesde(iso: string) {
+function tempoDesde(iso: string) {
   const ini = new Date(iso + 'T00:00:00'), hoje = new Date()
   let meses = (hoje.getFullYear() - ini.getFullYear()) * 12 + (hoje.getMonth() - ini.getMonth())
   if (hoje.getDate() < ini.getDate()) meses--
@@ -35,7 +28,6 @@ export const Faixinha = ({ cor, grande }: { cor?: string | null; grande?: boolea
   <span className={`inline-block shrink-0 rounded-sm ring-1 ring-black/15 ${grande ? 'h-5 w-10' : 'h-2.5 w-6'}`} style={{ background: cor ?? '#ddd' }} />
 )
 
-/** Próxima faixa na ordem (para sugerir no exame). */
 export const proximaFaixa = (faixas: Faixa[], atualId?: string | null) => {
   const ativas = faixas.filter((f) => f.ativo !== false).sort((a, b) => a.ordem - b.ordem)
   const atual = ativas.find((f) => f.id === atualId)
@@ -65,7 +57,7 @@ export default function GraduacoesAluno({ aluno, faixas, historico, podeEditar, 
         onClick={() => setEditando({ graduacao_id: proximaFaixa(faixas, aluno.graduacao_id)?.id, data_exame: hojeISO() })}>Registrar</Botao>
     )}>
       <div className="p-5">
-        {/* Faixa atual */}
+
         {faixaAtual ? (
           <div className="flex items-center gap-3 rounded-lg bg-brand-50 p-3">
             <Faixinha cor={faixaAtual.cor_hex} grande />
@@ -78,7 +70,6 @@ export default function GraduacoesAluno({ aluno, faixas, historico, podeEditar, 
           <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">Sem graduação registrada.</p>
         )}
 
-        {/* Linha do tempo */}
         <h4 className="mb-2 mt-5 text-xs font-semibold text-stone-500">Histórico</h4>
         {ordenado.length === 0 ? <p className="text-sm text-stone-500">Nenhum registro.</p> : (
           <ol className="relative space-y-3 border-l-2 border-stone-200 pl-4">
@@ -112,7 +103,6 @@ export default function GraduacoesAluno({ aluno, faixas, historico, podeEditar, 
   )
 }
 
-/** Registrar ou editar uma graduação (faixa, data do exame, examinador, observação). */
 function ModalGraduacao({ aluno, faixas, inicial, onFechar, onSalvo }: {
   aluno: { id: string; academy_id: string; nome: string }; faixas: Faixa[]; inicial: Partial<Graduacao>; onFechar: () => void; onSalvo: () => void
 }) {

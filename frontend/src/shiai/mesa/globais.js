@@ -1,6 +1,3 @@
-// Prepara o ambiente que o placar e a mesa originais (Shiai Manager) esperam:
-// o cliente do Supabase da academia (com os nomes novos das tabelas), as
-// funções de súmula/PDF e as janelas (aviso, confirmação, modal).
 import { supabase } from '../../lib/supabase'
 import * as C from '../comum'
 import * as A from '../arquivos'

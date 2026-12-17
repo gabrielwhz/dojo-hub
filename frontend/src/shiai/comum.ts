@@ -1,11 +1,10 @@
 // @ts-nocheck
-// Funções de apoio do Shiai Manager original (sem DOM), usadas pelas súmulas e pela mesa.
+
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const cmpNome = (a, b) => String(a || "").trim().localeCompare(String(b || "").trim(), "pt-BR", { sensitivity: "base" });
 export const norm = s => String(s || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const SEXO = { M: "Masculino", F: "Feminino", X: "Misto" };
 export const MOD = { kata: "Kata", kumite: "Kumitê" };
-export const FASES_COMP = { inscricoes: "Inscrições abertas", andamento: "Em andamento", finalizada: "Finalizada" };
 export function iniciais(t) {
   return String(t || "?").trim().split(/\s+/).filter(w => w.length > 2 || /^\p{Lu}/u.test(w)).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
 }
@@ -106,4 +105,3 @@ export function atribuirCodigos(lista, usados = []) {
 
   return lista.map(c => ({ ...c, codigo: c.codigo != null ? c.codigo : ++max }));
 }
-

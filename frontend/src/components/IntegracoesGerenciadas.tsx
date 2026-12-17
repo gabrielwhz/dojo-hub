@@ -1,10 +1,3 @@
-// =============================================================================
-// Integrações "sem complicação":
-//  • WhatsApp: a academia lê um QR code e as mensagens saem do número dela.
-//  • Receber pagamentos: a academia preenche os dados, envia os documentos pelo
-//    link do Asaas e informa para onde o dinheiro vai. O resto é automático.
-// As chaves ficam no servidor (edge function "integracoes-academia").
-// =============================================================================
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRightLeft, CheckCircle2, ExternalLink, Landmark, MessageCircle, QrCode, RefreshCw, Send, Smartphone, Unplug, Wallet } from 'lucide-react'
 import { supabase, checar } from '../lib/supabase'
@@ -24,7 +17,6 @@ export function useStatusIntegracoes() {
   [academia?.id])
 }
 
-// ============================================================================= WhatsApp
 export function CartaoWhatsApp({ st, onMudou }: { st: StatusIntegracoes['whatsapp']; onMudou: () => void }) {
   const { academia } = useAcademia()
   const aviso = useAviso()
@@ -46,11 +38,11 @@ export function CartaoWhatsApp({ st, onMudou }: { st: StatusIntegracoes['whatsap
     try { await integracao('wa_testar', { academia: academia!.id, telefone: testeTel }); aviso.ok('Mensagem de teste enviada! Confira no celular.') }
     catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
   }
+
   async function atualizar() {
     setOcupado('st')
     try { await integracao('wa_status', { academia: academia!.id }); onMudou() } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
   }
-
   return (
     <Cartao titulo={<span className="flex items-center gap-2"><MessageCircle className="size-4 text-emerald-600" /> WhatsApp</span>}
       acao={conectado ? <Etiqueta cor="verde">Conectado</Etiqueta> : usaContaPropria ? <Etiqueta cor="azul">Conta própria</Etiqueta> : st?.status === 'conectando' ? <Etiqueta cor="amarelo">Aguardando leitura</Etiqueta> : <Etiqueta>Desconectado</Etiqueta>}>
@@ -100,7 +92,6 @@ export function CartaoWhatsApp({ st, onMudou }: { st: StatusIntegracoes['whatsap
   )
 }
 
-/** QR code que se renova sozinho; fecha quando o celular conecta. */
 function ModalQr({ onFechar, onConectado }: { onFechar: () => void; onConectado: () => void }) {
   const { academia } = useAcademia()
   const [qr, setQr] = useState<string | null>(null)
@@ -124,13 +115,12 @@ function ModalQr({ onFechar, onConectado }: { onFechar: () => void; onConectado:
       try {
         const r = await integracao<{ status: string }>('wa_status', { academia: academia!.id })
         if (vivo.current && r.status === 'conectado') onConectado()
-      } catch { /* tenta de novo no próximo ciclo */ }
+      } catch {  }
     }, 3000)
     return () => { vivo.current = false; clearInterval(conferir) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // O QR do WhatsApp vence em ~1 minuto: troca a cada 40 s
   useEffect(() => {
     const t = setInterval(() => setSegundos((s) => {
       if (s <= 1) { novoQr(); return 40 }
@@ -172,7 +162,6 @@ function ModalQr({ onFechar, onConectado }: { onFechar: () => void; onConectado:
   )
 }
 
-// ============================================================================= Receber pagamentos
 export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagamento']; onMudou: () => void }) {
   const { academia } = useAcademia()
   const papel = academia?.papel
@@ -194,10 +183,6 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
     return { saldo: s.saldo, repasses: (reps.data ?? []) as any[] }
   }, [academia?.id, status])
 
-  async function atualizar() {
-    setOcupado('st')
-    try { await integracao('pg_status', { academia: academia!.id }); onMudou() } catch (e) { aviso.erro(e as Error) } finally { setOcupado('') }
-  }
   async function repassar() {
     if (!await confirmar('Transferir agora todo o saldo disponível para a conta da academia?')) return
     setOcupado('rep')
@@ -219,7 +204,7 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
     onMudou()
     return null
   }
-  // Com dinheiro de verdade parado na conta, não deixa remover (o sistema perderia o acesso ao saldo)
+
   const saldoReal = !st?.sandbox && (extra?.saldo ?? 0) > 0
   const podeRemover = ehDono && !!st?.gerenciado && status !== 'nao_iniciado'
 
@@ -316,11 +301,6 @@ export function CartaoPagamentos({ st, onMudou }: { st: StatusIntegracoes['pagam
   )
 }
 
-/**
- * Conta de recebimento esperando aprovação. A tela se atualiza sozinha.
- * Só pede algo à academia quando o Asaas exige a confirmação de identidade
- * (foto do documento + selfie), que é obrigatória na conta de verdade.
- */
 function EmAnalise({ st, onAprovada }: { st: NonNullable<StatusIntegracoes['pagamento']>; onAprovada: () => void }) {
   const { academia } = useAcademia()
   const [docs, setDocs] = useState<Documento[]>(st.documentos ?? [])
@@ -337,7 +317,7 @@ function EmAnalise({ st, onAprovada }: { st: NonNullable<StatusIntegracoes['paga
         if (!vivo) return
         setUltima(Date.now()); setStatus(r.status); setDocs(r.documentos ?? [])
         if (r.status === 'aprovada') onAprovada()
-      } catch { /* tenta de novo na próxima rodada */ }
+      } catch {  }
     }
     verificar()
     const t = setInterval(verificar, 20000)
@@ -346,7 +326,6 @@ function EmAnalise({ st, onAprovada }: { st: NonNullable<StatusIntegracoes['paga
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [academia?.id])
 
-  // Identidade pendente: o Asaas pede foto do documento e selfie (só na conta de verdade)
   const pendente = docs.find((d) => (d.status === 'NOT_SENT' || d.status === 'PENDING' || d.status === 'REJECTED') && d.link)
   const segundos = Math.max(0, Math.round((agora - ultima) / 1000))
 
@@ -386,7 +365,6 @@ function EmAnalise({ st, onAprovada }: { st: NonNullable<StatusIntegracoes['paga
   )
 }
 
-/** Formulário único com os dados que o Asaas pede para abrir a conta de recebimento. */
 function ModalCadastro({ onFechar, onCriado }: { onFechar: () => void; onCriado: () => void }) {
   const { academia } = useAcademia()
   const aviso = useAviso()

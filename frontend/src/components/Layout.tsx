@@ -1,164 +1,154 @@
-import { useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, ChevronDown, LogOut, Menu, Plus, X } from 'lucide-react'
+import {
+  Award, Bell, ChevronsUpDown, ClipboardList, LayoutDashboard, LogOut, MapPin, Medal, Menu, MessageCircle,
+  Settings, ShieldCheck, Trophy, Users, Wallet, X,
+} from 'lucide-react'
 import { useNotificacoes } from '../lib/notificacoes'
+import { nomeDoUsuario, useFotoPerfil } from '../lib/perfil'
 import { useAcademia, useAuth } from '../contexts/Sessao'
 import { PAPEIS } from '../lib/formato'
 import { Marca } from './Marca'
+import { Avatar } from './ui'
 
-type Item = { para: string; rotulo: string; mostrar: boolean }
+type Item = { para: string; rotulo: string; icone: ReactNode; mostrar: boolean }
+type Grupo = { titulo?: string; itens: Item[] }
 
-/*
- * Estrutura "Aizome": barra índigo no topo com a academia, o dojô e a conta;
- * logo abaixo, a navegação principal. No celular a navegação vira uma gaveta.
- */
 export default function Layout() {
   const { academia, academias, trocarAcademia, dojos, dojoId, setDojoId, pode } = useAcademia()
   const { sessao, sair } = useAuth()
   const [gaveta, setGaveta] = useState(false)
-  const [menuConta, setMenuConta] = useState(false)
   const { naoLidas, ehAdmin } = useNotificacoes()
   const nav = useNavigate()
   const local = useLocation()
-  const contaRef = useRef<HTMLDivElement>(null)
+  const foto = useFotoPerfil(sessao)
+  const nome = nomeDoUsuario(sessao)
 
-  useEffect(() => { setGaveta(false); setMenuConta(false) }, [local.pathname])
-  useEffect(() => {
-    if (!menuConta) return
-    const fora = (e: MouseEvent) => { if (!contaRef.current?.contains(e.target as Node)) setMenuConta(false) }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenuConta(false)
-    document.addEventListener('mousedown', fora); document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc) }
-  }, [menuConta])
+  useEffect(() => { setGaveta(false) }, [local.pathname])
   useEffect(() => {
     document.body.style.overflow = gaveta ? 'hidden' : ''
     return () => { document.body.style.overflow = '' }
   }, [gaveta])
 
-  const itens: Item[] = [
-    { para: '/', rotulo: 'Painel', mostrar: true },
-    { para: '/alunos', rotulo: 'Alunos', mostrar: true },
-    { para: '/matriculas', rotulo: 'Matrículas', mostrar: pode.ensinar },
-    { para: '/financeiro', rotulo: 'Financeiro', mostrar: pode.financeiro },
-    { para: '/exames', rotulo: 'Exames de faixa', mostrar: pode.ensinar },
-    { para: '/campeonatos', rotulo: 'Campeonatos', mostrar: true },
-    { para: '/ranking', rotulo: 'Ranking', mostrar: true },
-    { para: '/dojos', rotulo: 'Dojôs', mostrar: true },
-    { para: '/whatsapp', rotulo: 'WhatsApp', mostrar: pode.whatsapp },
-    { para: '/configuracoes', rotulo: 'Configurações', mostrar: pode.gerir },
-    { para: '/plataforma', rotulo: 'Plataforma', mostrar: ehAdmin },
-  ].filter((i) => i.mostrar)
+  const i = (Icone: typeof Users) => <Icone className="size-[18px] shrink-0" strokeWidth={1.8} />
+  const grupos: Grupo[] = [
+    { itens: [
+      { para: '/', rotulo: 'Painel', icone: i(LayoutDashboard), mostrar: true },
+      { para: '/alunos', rotulo: 'Alunos', icone: i(Users), mostrar: true },
+      { para: '/matriculas', rotulo: 'Matrículas', icone: i(ClipboardList), mostrar: pode.ensinar },
+      { para: '/financeiro', rotulo: 'Financeiro', icone: i(Wallet), mostrar: pode.financeiro },
+    ] },
+    { titulo: 'Treino e eventos', itens: [
+      { para: '/exames', rotulo: 'Exames de faixa', icone: i(Award), mostrar: pode.ensinar },
+      { para: '/campeonatos', rotulo: 'Campeonatos', icone: i(Medal), mostrar: true },
+      { para: '/ranking', rotulo: 'Ranking', icone: i(Trophy), mostrar: true },
+    ] },
+    { titulo: 'Academia', itens: [
+      { para: '/dojos', rotulo: 'Dojôs', icone: i(MapPin), mostrar: true },
+      { para: '/whatsapp', rotulo: 'WhatsApp', icone: i(MessageCircle), mostrar: pode.whatsapp },
+      { para: '/configuracoes', rotulo: 'Configurações', icone: i(Settings), mostrar: pode.gerir },
+      { para: '/plataforma', rotulo: 'Plataforma', icone: i(ShieldCheck), mostrar: ehAdmin },
+    ] },
+  ].map((g) => ({ ...g, itens: g.itens.filter((x) => x.mostrar) })).filter((g) => g.itens.length > 0)
 
-  const email = sessao?.user.email ?? ''
-  const nome = (sessao?.user.user_metadata?.nome as string | undefined) || email.split('@')[0]
-  const iniciais = nome.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
   const papel = academia ? `${PAPEIS[academia.papel]}${academia.papel === 'professor' && academia.acessoFinanceiro ? ', com financeiro' : ''}` : ''
 
-  const seletorAcademia = (escuro: boolean) => (
-    <label className="relative block min-w-0">
-      <span className="sr-only">Academia</span>
-      <select
-        value={academia?.id ?? ''}
-        onChange={(e) => (e.target.value === '__inicio' ? nav('/inicio') : trocarAcademia(e.target.value))}
-        className={escuro
-          ? 'max-w-[22rem] cursor-pointer appearance-none truncate [field-sizing:content] rounded-md bg-transparent py-1.5 pl-2 pr-7 text-sm font-medium text-brand-100 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/60 [&>option]:text-stone-900'
-          : 'h-10 w-full appearance-none rounded-md border border-stone-300 bg-white pl-3 pr-8 text-sm font-medium outline-none focus:border-brand-500'}
-      >
-        {academias.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-        <option value="__inicio">Criar ou entrar em outra academia…</option>
-      </select>
-      <ChevronDown className={`pointer-events-none absolute right-1.5 top-1/2 size-4 -translate-y-1/2 ${escuro ? 'text-brand-300' : 'text-stone-400'}`} />
-    </label>
-  )
+  const lateral = (
+    <div className="flex h-full flex-col bg-brand-900 text-brand-100">
+      <div className="flex h-16 items-center justify-between px-5">
+        <NavLink to="/" aria-label="Dojo Hub, ir para o painel" className="rounded-md"><Marca /></NavLink>
+        <button className="rounded-md p-1.5 text-brand-200 hover:bg-white/10 lg:hidden" aria-label="Fechar menu" onClick={() => setGaveta(false)}><X className="size-5" /></button>
+      </div>
 
-  const link = (i: Item, gav = false) => (
-    <NavLink key={i.para} to={i.para} end={i.para === '/'}
-      className={({ isActive }) => gav
-        ? `block rounded-md px-3 py-2.5 text-[15px] font-medium ${isActive ? 'bg-brand-50 text-brand-800' : 'text-stone-700 hover:bg-stone-50'}`
-        : `relative whitespace-nowrap px-3 pb-3 pt-2.5 text-sm font-medium transition-colors ${isActive ? 'text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-white' : 'text-brand-200 hover:text-white'}`}>
-      {i.rotulo}
-    </NavLink>
+      <div className="px-3">
+        <label className="relative block">
+          <span className="sr-only">Academia</span>
+          <select
+            value={academia?.id ?? ''}
+            onChange={(e) => (e.target.value === '__inicio' ? nav('/inicio') : trocarAcademia(e.target.value))}
+            className="w-full cursor-pointer appearance-none truncate rounded-md bg-white/[.07] py-2.5 pl-3 pr-8 text-sm font-medium text-white outline-none ring-1 ring-white/10 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/50 [&>option]:text-stone-900"
+          >
+            {academias.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+            <option value="__inicio">Criar ou entrar em outra academia…</option>
+          </select>
+          <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-300" />
+        </label>
+        {papel && <p className="mt-1.5 px-1 text-xs text-brand-300">Você é {papel.toLowerCase()}</p>}
+      </div>
+
+      <nav aria-label="Principal" className="mt-4 flex-1 overflow-y-auto px-3 pb-4">
+        {grupos.map((g, k) => (
+          <div key={k} className={k > 0 ? 'mt-5' : ''}>
+            {g.titulo && <p className="mb-1 px-3 text-xs font-medium text-brand-300">{g.titulo}</p>}
+            <div className="space-y-0.5">
+              {g.itens.map((x) => (
+                <NavLink key={x.para} to={x.para} end={x.para === '/'}
+                  className={({ isActive }) => `relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${isActive
+                    ? 'bg-white/10 text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-[#E8A93A]'
+                    : 'text-brand-200 hover:bg-white/[.06] hover:text-white'}`}>
+                  {x.icone}{x.rotulo}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="border-t border-white/10 p-3">
+        <NavLink to="/conta" className={({ isActive }) => `flex items-center gap-3 rounded-md px-2 py-2 hover:bg-white/[.06] ${isActive ? 'bg-white/10' : ''}`}>
+          <Avatar nome={nome} url={foto} tamanho="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-white">{nome}</span>
+            <span className="block truncate text-xs text-brand-300">Minha conta</span>
+          </span>
+        </NavLink>
+        <button onClick={sair} className="mt-1 flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-brand-200 hover:bg-white/[.06] hover:text-white">
+          <LogOut className="size-[18px]" strokeWidth={1.8} />Sair
+        </button>
+      </div>
+    </div>
   )
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen lg:pl-64">
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium">Pular para o conteúdo</a>
-      <header className="sticky top-0 z-30 bg-brand-900 text-white">
-        <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-3 px-4 lg:px-8">
-          <button className="-ml-1 rounded-md p-1.5 text-brand-100 hover:bg-white/10 lg:hidden" aria-label="Abrir menu" onClick={() => setGaveta(true)}><Menu className="size-5" /></button>
-          <NavLink to="/" className="rounded-md text-white" aria-label="Dojô, ir para o painel"><Marca /></NavLink>
-          <div className="ml-2 hidden h-6 border-l border-white/15 pl-3 md:block">{seletorAcademia(true)}</div>
-
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <label className="relative">
-              <span className="sr-only">Dojô</span>
-              <select value={dojoId ?? ''} onChange={(e) => setDojoId(e.target.value || null)}
-                className="max-w-[11rem] cursor-pointer appearance-none truncate [field-sizing:content] rounded-md bg-white/10 py-1.5 pl-2.5 pr-7 text-[13px] font-medium text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/60 [&>option]:text-stone-900">
-                {(!academia?.dojosRestritos || academia.dojosRestritos.length > 1) && <option value="">Todos os dojôs</option>}
-                {dojos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 size-3.5 -translate-y-1/2 text-brand-200" />
-            </label>
-            <button onClick={() => nav('/notificacoes')} aria-label={naoLidas ? `Avisos, ${naoLidas} não lidos` : 'Avisos'} className="relative rounded-md p-2 text-brand-100 hover:bg-white/10 hover:text-white">
-              <Bell className="size-[18px]" />
-              {naoLidas > 0 && <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-[#D94A3D] px-1 text-[10px] font-semibold leading-4 text-white ring-2 ring-brand-900">{naoLidas > 9 ? '9+' : naoLidas}</span>}
-            </button>
-            <div ref={contaRef} className="relative">
-              <button onClick={() => setMenuConta(!menuConta)} aria-expanded={menuConta} aria-haspopup="menu" aria-label="Sua conta"
-                className="flex size-8 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white ring-1 ring-white/15 hover:ring-white/40">
-                {iniciais || '?'}
-              </button>
-              {menuConta && (
-                <div role="menu" className="absolute right-0 top-10 w-64 origin-top-right rounded-lg border border-stone-200 bg-white py-1.5 text-stone-800 shadow-xl animate-[menuEntra_.12s_ease-out]">
-                  <div className="border-b border-stone-100 px-4 pb-2.5 pt-1.5">
-                    <p className="truncate text-sm font-medium">{nome}</p>
-                    <p className="truncate text-xs text-stone-500">{email}</p>
-                    {papel && <p className="mt-1 text-xs text-stone-500">{papel} em {academia?.nome}</p>}
-                  </div>
-                  <button role="menuitem" onClick={() => nav('/inicio')} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-stone-50"><Plus className="size-4 text-stone-400" />Outra academia</button>
-                  <button role="menuitem" onClick={sair} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-stone-50"><LogOut className="size-4 text-stone-400" />Sair</button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <nav aria-label="Principal" className="mx-auto hidden max-w-[1320px] gap-0.5 overflow-x-auto px-5 lg:flex">
-          {itens.map((i) => link(i))}
-        </nav>
-      </header>
-
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">{lateral}</aside>
       {gaveta && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-stone-950/45" onClick={() => setGaveta(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-[86%] max-w-80 flex-col bg-white shadow-2xl animate-[janelaEntra_.16s_ease-out]">
-            <div className="flex h-14 items-center justify-between bg-brand-900 px-4 text-white">
-              <Marca />
-              <button aria-label="Fechar menu" onClick={() => setGaveta(false)} className="rounded-md p-1.5 text-brand-100 hover:bg-white/10"><X className="size-5" /></button>
-            </div>
-            <div className="border-b border-stone-100 p-4">
-              {seletorAcademia(false)}
-              {papel && <p className="mt-1.5 text-xs text-stone-500">Você é {papel.toLowerCase()}</p>}
-            </div>
-            <nav aria-label="Principal" className="flex-1 space-y-0.5 overflow-y-auto p-3">{itens.map((i) => link(i, true))}</nav>
-            <div className="border-t border-stone-100 p-3">
-              <p className="truncate px-3 text-xs text-stone-500">{email}</p>
-              <button onClick={sair} className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"><LogOut className="size-4" />Sair</button>
-            </div>
-          </aside>
+          <aside className="absolute inset-y-0 left-0 w-[86%] max-w-72 shadow-2xl animate-[janelaEntra_.16s_ease-out]">{lateral}</aside>
         </div>
       )}
 
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-stone-200 bg-white/95 px-4 backdrop-blur lg:px-8">
+        <button className="-ml-1 rounded-md p-1.5 text-stone-600 hover:bg-stone-100 lg:hidden" aria-label="Abrir menu" onClick={() => setGaveta(true)}><Menu className="size-5" /></button>
+        <NavLink to="/" aria-label="Dojo Hub, ir para o painel" className="mr-1 rounded-md lg:hidden"><Marca clara={false} /></NavLink>
+        <label className="relative ml-auto lg:ml-0">
+          <span className="sr-only">Dojô</span>
+          <MapPin className="pointer-events-none absolute left-2.5 top-1/2 hidden size-4 -translate-y-1/2 text-stone-400 sm:block" />
+          <select value={dojoId ?? ''} onChange={(e) => setDojoId(e.target.value || null)}
+            className="h-9 max-w-[11rem] cursor-pointer appearance-none truncate rounded-md border border-stone-200 bg-white pl-3 pr-8 text-[13px] font-medium text-stone-800 outline-none [field-sizing:content] hover:border-stone-300 focus:border-brand-500 sm:max-w-[16rem] sm:pl-8">
+            {(!academia?.dojosRestritos || academia.dojosRestritos.length > 1) && <option value="">Todos os dojôs</option>}
+            {dojos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
+          </select>
+          <ChevronsUpDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-stone-400" />
+        </label>
+        <button onClick={() => nav('/notificacoes')} aria-label={naoLidas ? `Avisos, ${naoLidas} não lidos` : 'Avisos'} className="relative rounded-md p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-800 lg:ml-auto">
+          <Bell className="size-[18px]" />
+          {naoLidas > 0 && <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-[#D94A3D] px-1 text-[10px] font-semibold leading-4 text-white ring-2 ring-white">{naoLidas > 9 ? '9+' : naoLidas}</span>}
+        </button>
+      </header>
+
       {dojos.length === 0 && pode.gerir && (
         <div className="border-b border-brand-100 bg-brand-50">
-          <div className="mx-auto flex max-w-[1320px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm text-brand-900 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm text-brand-900 lg:px-8">
             <span>Cadastre o primeiro dojô para começar a receber matrículas.</span>
             <button onClick={() => nav('/dojos')} className="font-semibold underline underline-offset-2">Cadastrar dojô</button>
           </div>
         </div>
       )}
 
-      <main id="conteudo" className="mx-auto max-w-[1320px] px-4 pb-16 pt-6 lg:px-8 lg:pt-8"><Outlet /></main>
+      <main id="conteudo" className="mx-auto max-w-7xl px-4 pb-16 pt-6 lg:px-8 lg:pt-8"><Outlet /></main>
     </div>
   )
 }
-

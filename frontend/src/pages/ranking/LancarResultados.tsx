@@ -10,19 +10,12 @@ import { Botao, Campo, Carregando, Cartao, confirmar, Entrada, Selecao, useAviso
 type Linha = { aluno_id: string; inscrito: boolean; colocacao: string }
 type Resultado = { aluno_id: string; modalidade: string; inscrito: boolean; colocacao: string | null }
 
-/** Visual de cada medalha: cor quando escolhida e quando não. */
 const MEDALHAS = [
   { id: 'ouro',   emoji: '🥇', nome: 'Ouro',   lugar: '1º', ativo: 'border-amber-400 bg-amber-100 text-amber-900 ring-2 ring-amber-300', chip: 'bg-amber-100 text-amber-900' },
   { id: 'prata',  emoji: '🥈', nome: 'Prata',  lugar: '2º', ativo: 'border-slate-400 bg-slate-100 text-slate-800 ring-2 ring-slate-300', chip: 'bg-slate-100 text-slate-800' },
   { id: 'bronze', emoji: '🥉', nome: 'Bronze', lugar: '3º', ativo: 'border-orange-400 bg-orange-100 text-orange-900 ring-2 ring-orange-300', chip: 'bg-orange-100 text-orange-900' },
 ] as const
 
-/**
- * Lançamento por competição + modalidade:
- * • "Inscrição": marque quem se inscreveu → soma os pontos de inscrição.
- * • Demais modalidades: aparecem os inscritos; clique na medalha de cada um.
- * Professor de um dojô só vê (e só pode lançar) os atletas do dojô dele.
- */
 export default function LancarResultados() {
   const { academia, dojoId, dojos } = useAcademia()
   const aviso = useAviso()
@@ -63,7 +56,6 @@ export default function LancarResultados() {
   const idsAtletas = useMemo(() => new Set((base?.atletas ?? []).map((a) => a.aluno_id)), [base])
   const inscritos = useMemo(() => new Set(todos.filter((r) => r.modalidade === 'inscricao' && r.inscrito).map((r) => r.aluno_id)), [todos])
 
-  // Quantos marcados em cada modalidade (só dos atletas que a pessoa vê)
   const contagem = useMemo(() => {
     const c: Record<string, number> = {}
     for (const r of todos) if (idsAtletas.has(r.aluno_id) && (r.inscrito || r.colocacao)) c[r.modalidade] = (c[r.modalidade] ?? 0) + 1
@@ -116,7 +108,7 @@ export default function LancarResultados() {
   async function salvar() {
     setSalvando(true)
     try {
-      // Envia só os atletas que a pessoa vê (o banco confere o dojô de cada um)
+
       const enviar = Object.values(linhas).filter((l) => idsAtletas.has(l.aluno_id))
       checar(await supabase.rpc('ranking_salvar_resultados', { p_competicao: compId, p_modalidade: modalidade, p_linhas: enviar }))
       aviso.ok('Resultados salvos! O ranking já foi atualizado.')
@@ -186,7 +178,6 @@ export default function LancarResultados() {
           )}
         </div>
 
-        {/* Resumo do que está marcado nesta modalidade */}
         <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 bg-stone-50/70 px-4 py-2 text-sm">
           {ehInscricao ? <span><b>{resumo.inscritos}</b> inscrito(s)</span> : MEDALHAS.map((m) => (
             <span key={m.id} className={`rounded-full px-2.5 py-0.5 font-medium ${m.chip}`}><Medalha tipo={m.id} /> {resumo[m.id]}</span>

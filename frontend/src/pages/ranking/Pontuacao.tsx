@@ -5,7 +5,6 @@ import { useAcademia } from '../../contexts/Sessao'
 import { CATEGORIAS_IDADE } from '../../lib/ranking'
 import { Botao, Carregando, Cartao, confirmar, Entrada, Erro, Tabela, Td, useAviso } from '../../components/ui'
 
-/** Tipos de competição e seus pontos (inscrição, ouro, prata, bronze). */
 export default function Pontuacao() {
   const { academia, pode } = useAcademia()
   const aviso = useAviso()

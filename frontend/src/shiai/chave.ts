@@ -497,7 +497,7 @@ export async function paginaSumula(comp, cat, dados, opts = {}) {
   return { ...img, paisagem: true };
 }
 
-export function fmtTempoLuta(ms) {
+function fmtTempoLuta(ms) {
   if (ms == null || isNaN(ms)) {
     return "";
   }
@@ -507,7 +507,7 @@ export function fmtTempoLuta(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function contagemKumite(luta, lado) {
+function contagemKumite(luta, lado) {
   const d = (luta && luta.detalhes) || {};
   const ev = (d.eventos || []).filter(e => e.lado === lado);
   let wazari = 0, ippon = 0;
@@ -691,4 +691,3 @@ export async function paginasKumite(comp, cat, lutas) {
 export function nomeArquivoKumite(cat) {
   return nomeSeguro(`Súmula de kumitê - ${nomeCategoria(cat)} - ${SEXO[cat.sexo]} - Cód ${cat.codigo ?? ""}`);
 }
-

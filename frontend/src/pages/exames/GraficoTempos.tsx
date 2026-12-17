@@ -1,4 +1,3 @@
-// Tempo das baterias: total, média, a mais longa e quanto durou cada fase.
 import { useAgora } from '../../exames/useExame'
 import { COMP, FASES, fmtSeg, segundosBateria, tempoFase, temTempos, type DadosExame, type Fase } from '../../exames/util'
 

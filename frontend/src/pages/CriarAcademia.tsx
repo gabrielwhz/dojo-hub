@@ -38,7 +38,7 @@ export default function CriarAcademia() {
     <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6">
       <form onSubmit={criar} className="w-full max-w-md space-y-5 rounded-lg border border-stone-200 bg-white p-8">
         <div>
-          <SimboloMarca invertida className="mb-5 size-10" />
+          <SimboloMarca className="mb-5 size-10" />
           <h1 className="text-2xl font-semibold">Crie a sua academia</h1>
           <p className="mt-1 text-sm text-stone-500">Você será o dono e poderá convidar professores e a equipe financeira depois.</p>
         </div>

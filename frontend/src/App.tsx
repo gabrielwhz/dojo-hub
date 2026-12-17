@@ -21,6 +21,7 @@ import SelfieCelular from './pages/publico/SelfieCelular'
 import NovaSenha from './pages/NovaSenha'
 import Inicio from './pages/Inicio'
 import Plataforma from './pages/Plataforma'
+import Conta from './pages/Conta'
 import Notificacoes from './pages/Notificacoes'
 import Configuracoes from './pages/config/Configuracoes'
 import FichaMatricula from './pages/publico/FichaMatricula'
@@ -34,8 +35,8 @@ function Protegido() {
   const loc = useLocation()
   if (!pronto || (sessao && carregando)) return <Carregando />
   if (!sessao) return <Navigate to={`/entrar?voltar=${encodeURIComponent(loc.pathname)}`} replace />
-  // Sem academia: vai para a tela Início (notificações + criar academia)
-  if (academias.length === 0) return <Navigate to="/inicio" replace />
+
+  if (academias.length === 0 && loc.pathname !== '/conta') return <Navigate to="/inicio" replace />
   return <Layout />
 }
 
@@ -54,7 +55,7 @@ export default function App() {
     return (
       <div className="mx-auto mt-24 max-w-lg rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
         <h1 className="mb-2 text-lg font-semibold">Falta configurar a conexão com o Supabase</h1>
-        Preencha a URL e a chave anon do seu projeto no arquivo <code>frontend/src/config.ts</code>.
+        Preencha a URL e a chave pública do projeto em <code>src/config.ts</code>.
       </div>
     )
   }
@@ -63,7 +64,7 @@ export default function App() {
     <BarraProgresso />
     <AvisoNovaVersao />
     <Routes>
-      {/* Públicas */}
+
       <Route path="/matricula/:token" element={<FichaMatricula />} />
       <Route path="/ranking/:slug" element={<RankingPublico />} />
       <Route path="/selfie/:sessao" element={<SelfieCelular />} />
@@ -73,7 +74,6 @@ export default function App() {
       <Route path="/inicio" element={<SoLogado><Inicio /></SoLogado>} />
       <Route path="/plataforma" element={<SoLogado><Plataforma /></SoLogado>} />
 
-      {/* Painel da academia */}
       <Route element={<Protegido />}>
         <Route path="/" element={<Painel />} />
         <Route path="/dojos" element={<Dojos />} />
@@ -92,6 +92,7 @@ export default function App() {
         <Route path="/exames/:id/:aba/:sub" element={<ExamePagina />} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/notificacoes" element={<Notificacoes />} />
+        <Route path="/conta" element={<Conta />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

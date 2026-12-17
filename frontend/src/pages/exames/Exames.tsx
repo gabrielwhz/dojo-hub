@@ -1,4 +1,3 @@
-// Lista dos exames de faixa da academia + criar exame.
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Award, CalendarDays, MapPin, Plus } from 'lucide-react'

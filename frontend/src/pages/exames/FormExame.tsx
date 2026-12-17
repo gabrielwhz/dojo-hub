@@ -1,4 +1,3 @@
-// Formulário do exame: nome, data, local e a regra da média (igual ao original).
 import { Campo, Entrada, Selecao } from '../../components/ui'
 import { CampoNota, Caixa, Chips } from '../../exames/componentes'
 import { COMP, fmtNota, lerNota, type Comp, type Exame } from '../../exames/util'

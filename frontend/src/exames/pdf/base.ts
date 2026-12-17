@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Funções de apoio dos PDFs (iguais às do sistema "Exame de Faixa" original).
+
 const scripts = {};
 export function carregarScript(url) {
   if (!scripts[url]) {

@@ -1,4 +1,3 @@
-// Fichas do avaliador: a nota do grupo que está com ele agora, ao vivo.
 import { useEffect, useRef, useState } from 'react'
 import { Check, CheckCircle2, Lock, Pause } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -62,7 +61,6 @@ function BlocoMesa({ c, m, b, agora }: { c: CtxExame; m: Mesa; b: Bateria; agora
   const voando = useRef<Record<string, number | null>>({})
   const refs = useRef<Record<string, HTMLInputElement | null>>({})
 
-  // Valores do banco entram nos campos que a pessoa não está mexendo
   useEffect(() => {
     setValores((v) => {
       const n = { ...v }

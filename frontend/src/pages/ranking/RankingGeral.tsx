@@ -36,10 +36,6 @@ export function FiltrosRanking({ f, setF, busca, setBusca }: {
   )
 }
 
-/**
- * Escolha do ranking: da academia inteira ou de um dojô.
- * No ranking de um dojô, as posições são contadas só entre os atletas daquele dojô.
- */
 export function EscolhaVisao({ dojos, dojo, setDojo }: { dojos: { id: string; nome: string }[]; dojo: string; setDojo: (id: string) => void }) {
   if (dojos.length < 2) return null
   const porDojo = !!dojo
@@ -64,7 +60,6 @@ export function EscolhaVisao({ dojos, dojo, setDojo }: { dojos: { id: string; no
   )
 }
 
-/** Placar dos dojôs: soma dos pontos e medalhas dos atletas de cada dojô (respeita os filtros). */
 export function PlacarDojos({ linhas, onEscolher }: { linhas: LinhaRanking[]; onEscolher?: (nome: string) => void }) {
   const placar = useMemo(() => {
     const m = new Map<string, { nome: string; pontos: number; atletas: number; ouros: number; pratas: number; bronzes: number }>()
@@ -104,14 +99,14 @@ export default function RankingGeral() {
   const [busca, setBusca] = useState('')
   const [dojo, setDojo] = useState(dojoId ?? '')
   const [atleta, setAtleta] = useState<LinhaRanking | null>(null)
-  // Se trocar o dojô no topo da tela, o ranking acompanha
+
   useEffect(() => { setDojo(dojoId ?? '') }, [dojoId])
 
   const { dados, carregando, erro, recarregar } = useCarregar(async () => checar(await supabase.rpc('ranking_geral', {
     p_academy: academia!.id, p_sexo: f.sexo || null, p_categoria: f.categoria || null, p_modalidade: f.modalidade || null,
     p_dojo: dojo || null, p_ano: f.ano ? Number(f.ano) : null,
   })) as LinhaRanking[], [academia?.id, dojo, f.sexo, f.categoria, f.modalidade, f.ano])
-  // Resultado lançado por outro professor aparece sozinho
+
   useAoVivo(['ranking_resultados'], recarregar, academia?.id)
 
   const lista = useMemo(() => {

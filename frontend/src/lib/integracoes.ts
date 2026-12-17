@@ -1,5 +1,3 @@
-// Chamadas à edge function "integracoes-academia" (WhatsApp por QR code e
-// conta de recebimento Asaas). As chaves ficam só no servidor.
 import { supabase } from './supabase'
 
 export type StatusWhats = 'desconectado' | 'conectando' | 'conectado'
@@ -17,12 +15,11 @@ export type StatusIntegracoes = {
   }
 }
 
-/** Chama a edge function e devolve o JSON; erros viram Error com a mensagem em português. */
 export async function integracao<T = any>(acao: string, dados: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.functions.invoke('integracoes-academia', { body: { acao, ...dados } })
   if (error) {
     let msg = error.message
-    try { const corpo = await (error as any).context?.json?.(); if (corpo?.erro) msg = corpo.erro } catch { /* mantém a mensagem original */ }
+    try { const corpo = await (error as any).context?.json?.(); if (corpo?.erro) msg = corpo.erro } catch {  }
     if (/Failed to send a request|FunctionsFetchError/i.test(msg))
       msg = 'Não foi possível falar com o servidor de integrações. A função "integracoes-academia" já foi publicada? (veja o guia de integrações)'
     throw new Error(msg)
@@ -37,10 +34,6 @@ export const ROTULO_STATUS_PAGAMENTO: Record<StatusPagamento, string> = {
   em_analise: 'Em análise',
   aprovada: 'Pronto para receber',
   rejeitada: 'Recusado',
-}
-
-export const ROTULO_DOC: Record<string, string> = {
-  NOT_SENT: 'Não enviado', PENDING: 'Pendente', AWAITING_APPROVAL: 'Em análise', APPROVED: 'Aprovado', REJECTED: 'Recusado', IGNORED: 'Dispensado',
 }
 
 export function descreverDestino(d: Destino | null | undefined) {

@@ -1,4 +1,3 @@
-// Um exame de faixa: abas Fichas, Baterias, Atletas, Resultados e Exame.
 import { useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ClipboardPen, LayoutGrid, Settings2, Trophy, Users } from 'lucide-react'
@@ -16,7 +15,7 @@ export type CtxExame = {
   X: DadosExame
   recarregar: () => Promise<boolean>
   avisar: () => void
-  /** Recarrega e avisa os outros professores. */
+
   atualizar: () => Promise<void>
   mexer: (f: (x: DadosExame) => DadosExame) => void
   sub: string | null
@@ -42,7 +41,6 @@ export default function ExamePagina() {
     if (naoExiste) { aviso.erro('Este exame não existe mais ou você não faz parte dele.'); nav('/exames', { replace: true }) }
   }, [naoExiste]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Aba inicial: quem está avaliando vai direto para as fichas
   useEffect(() => {
     if (X && !aba) nav(`/exames/${id}/${minhasMesasAtivas(X).length ? 'fichas' : X.mestre ? 'baterias' : 'atletas'}`, { replace: true })
   }, [X, aba]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -74,7 +72,6 @@ export default function ExamePagina() {
         </span>
       </div>
 
-      {/* Abas: em cima no computador, embaixo no celular (como no app original) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white lg:static lg:mb-5 lg:flex lg:gap-1 lg:border-b lg:border-t-0 lg:bg-transparent" aria-label="Seções do exame">
         {ABAS.map((a) => {
           const on = a.k === atual.k

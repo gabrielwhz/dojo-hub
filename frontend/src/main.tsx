@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-// HashRouter: as rotas ficam depois do # (site/#/alunos) e funcionam no GitHub Pages sem configuração extra
+
 import { HashRouter } from 'react-router-dom'
 import App from './App'
 import { ProvedorAcademia, ProvedorAuth } from './contexts/Sessao'

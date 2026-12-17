@@ -1,6 +1,3 @@
-// =============================================================================
-// Exames de faixa — tipos e regras (mesmas do sistema "Exame de Faixa" original)
-// =============================================================================
 export type Exame = {
   id: string; academy_id: string; owner_id: string; nome: string; data: string | null; local: string | null
   componentes: Comp[]; media_minima: number; casas_decimais: number; arredondamento: 'cima' | 'normal'
@@ -29,7 +26,6 @@ export type Resultado = {
 export type Confirmacao = { mesa_id: string; fase: Fase; bateria_id: string }
 export type FaixaAcad = { id: string; nome: string; cor_hex: string | null; ordem: number; ativo?: boolean }
 
-/** Tudo do exame, carregado de uma vez (o "X" do sistema original). */
 export type DadosExame = {
   me: string; ex: Exame; mestre: boolean; membros: Membro[]; atletas: Atleta[]; baterias: Bateria[]; mesas: Mesa[]
   notas: Record<string, Nota>; resultados: Record<string, Resultado>; confirmacoes: Confirmacao[]; faixas: FaixaAcad[]
@@ -41,14 +37,12 @@ export const FASES: Fase[] = ['kihon', 'kata', 'kumite']
 export const norm = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 export const cmpNome = (a: unknown, b: unknown) => String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR', { sensitivity: 'base' })
 
-// ---------------------------------------------------------------- faixas
-/** Cores padrão (para atletas de fora com faixa que a academia não tem). */
 const PADRAO: { nome: string; cor: string }[] = [
   { nome: 'Branca', cor: '#FFFFFF' }, { nome: 'Amarela', cor: '#F2C200' }, { nome: 'Vermelha', cor: '#D12A3A' },
   { nome: 'Laranja', cor: '#F07D16' }, { nome: 'Verde', cor: '#1E8A55' }, { nome: 'Roxa', cor: '#6B3FA0' },
   { nome: 'Marrom', cor: '#7A4A22' }, { nome: 'Preta', cor: '#111111' },
 ]
-/** "Faixa Verde 2" → "verde 2" (para comparar nomes). */
+
 export const baseFaixa = (g: unknown) => norm(g).replace(/^faixa\s+/, '').replace(/\s*\(.*\)$/, '').trim()
 export const semKumite = (g: unknown) => baseFaixa(g).startsWith('branca')
 
@@ -71,12 +65,11 @@ export function corFaixa(faixas: FaixaAcad[], g: string | null | undefined) {
 }
 
 const idadeOrd = (a: { idade: number | null }) => (a.idade == null ? 999 : Number(a.idade))
-/** Ordem de todas as listas: graduação (da mais alta para a mais baixa), idade e nome. */
+
 export const cmpAtletaCom = (faixas: FaixaAcad[]) => (a: Pick<Atleta, 'graduacao' | 'idade' | 'nome'>, b: Pick<Atleta, 'graduacao' | 'idade' | 'nome'>) =>
   ordemFaixa(faixas, b.graduacao) - ordemFaixa(faixas, a.graduacao) || cmpNome(a.graduacao, b.graduacao)
   || idadeOrd(a) - idadeOrd(b) || cmpNome(a.nome, b.nome)
 
-// ---------------------------------------------------------------- notas
 export function lerNota(txt: unknown): number | null {
   const t = String(txt ?? '').trim().replace(',', '.')
   if (t === '') return null
@@ -87,7 +80,6 @@ export const fmtNota = (n: unknown) => (n == null || n === '' || isNaN(Number(n)
 export const fmtMedia = (v: unknown, ex?: Pick<Exame, 'casas_decimais'>) =>
   v == null || v === '' || isNaN(Number(v)) ? '' : Number(v).toFixed(ex?.casas_decimais ?? 2).replace('.', ',')
 
-/** Só deixa digitar nota de 0 a 10 com até 2 casas (igual ao campo "so-nota" original). */
 export function limparNota(txt: string, anterior: string) {
   let t = String(txt ?? '').replace(/\./g, ',').replace(/[^0-9,]/g, '')
   const i = t.indexOf(',')
@@ -110,7 +102,6 @@ export function fmtDataLonga(iso: string | null) {
   return new Date(a, m - 1, d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-// ---------------------------------------------------------------- baterias, grupos e rodízio
 export const bateriaDe = (X: DadosExame, id: string | null) => X.baterias.find((b) => b.id === id)
 export const mesaDe = (X: DadosExame, id: string | null) => X.mesas.find((m) => m.id === id)
 export const mesasDaBateria = (X: DadosExame, bid: string) => X.mesas.filter((m) => m.bateria_id === bid)
@@ -119,7 +110,6 @@ export const mesasAtivas = (X: DadosExame, bid: string) => mesasDaBateria(X, bid
 export const atletasDoGrupo = (X: DadosExame, mid: string) => X.atletas.filter((a) => a.mesa_id === mid).sort(cmpAtletaCom(X.faixas))
 export const atletasDaBateria = (X: DadosExame, bid: string) => X.atletas.filter((a) => a.bateria_id === bid)
 
-/** Avaliador (mesa) que está com o grupo `mesaGrupo` na fase `fase`. */
 export function mesaNaFase(X: DadosExame, mesaGrupo: string, fase: Fase) {
   const m = mesaDe(X, mesaGrupo)
   if (!m) return null
@@ -129,7 +119,7 @@ export function mesaNaFase(X: DadosExame, mesaGrupo: string, fase: Fase) {
   const rot = Math.max(0, bateriaDe(X, m.bateria_id)!.notas.indexOf(fase))
   return ms[(i + rot) % ms.length]
 }
-/** Grupo que está com o avaliador `mesaId` na fase `fase`. */
+
 export function grupoNaMesa(X: DadosExame, mesaId: string, fase: Fase) {
   const m = mesaDe(X, mesaId)
   if (!m) return null
@@ -172,7 +162,6 @@ export const STATUS: Record<StatusBateria, { t: string; c: 'cinza' | 'verde' | '
   finalizada: { t: 'Finalizada', c: 'azul' },
 }
 
-// ---------------------------------------------------------------- cronômetro
 export function fmtSeg(t: number) {
   const s = Math.round(t)
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), seg = Math.floor(s % 60)
@@ -191,8 +180,7 @@ export function tempoFase(b: Bateria, f: Fase, agora = Date.now()) {
 }
 export const temTempos = (b: Bateria) => b.notas.some((f) => tempoFase(b, f) > 0)
 
-/** Divide k itens em n partes quase iguais. */
-export const dividir = (k: number, n: number) => Array.from({ length: n }, (_, i) => Math.floor(k / n) + (i < k % n ? 1 : 0))
+const dividir = (k: number, n: number) => Array.from({ length: n }, (_, i) => Math.floor(k / n) + (i < k % n ? 1 : 0))
 export function fatiar<T>(lista: T[], n: number) {
   let i = 0
   return dividir(lista.length, n).map((t) => lista.slice(i, (i += t)))
@@ -203,5 +191,5 @@ export const planoBateria = (nome: string, notas: Fase[], atletas: Atleta[], ex:
   mesas: fatiar(atletas, Math.min(ex.length, atletas.length)).map((atl, m) => ({ examinador_id: ex[m], atletas: atl.map((a) => a.id) })),
 })
 export const proximaOrdem = (X: DadosExame) => X.baterias.reduce((m, b) => Math.max(m, b.ordem), 0) + 1
-/** Avaliadores padrão do exame (na ordem), só os que ainda estão no exame. */
+
 export const avaliadoresPadrao = (X: DadosExame) => (X.ex.avaliadores || []).filter((id) => X.membros.some((m) => m.user_id === id))

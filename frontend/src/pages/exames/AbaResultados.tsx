@@ -1,4 +1,3 @@
-// Resultados: médias por bateria, PDFs, fichas da FBKI e a faixa nova na ficha do aluno.
 import { useState } from 'react'
 import { Award, Download, FileText, Search } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'
@@ -167,7 +166,6 @@ export default function AbaResultados({ c }: { c: CtxExame }) {
   )
 }
 
-/** Aprovados → faixa nova no histórico de graduações do aluno. */
 function ModalAplicar({ c, atletas, onFechar }: { c: CtxExame; atletas: Atleta[]; onFechar: () => void }) {
   const { X } = c
   const aviso = useAviso()

@@ -1,4 +1,3 @@
-// Aba "Exame": regra da média, professores (da equipe da academia), ajustes e excluir.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Save, Trash2 } from 'lucide-react'

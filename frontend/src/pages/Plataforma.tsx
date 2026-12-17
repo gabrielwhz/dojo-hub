@@ -1,8 +1,3 @@
-// =============================================================================
-// PLATAFORMA — só para os administradores do sistema (tabela admins_plataforma).
-// Confere se o servidor de WhatsApp e a conta Asaas estão configurados, define
-// a sua taxa por cobrança e mostra a situação de todas as academias.
-// =============================================================================
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Copy, RefreshCw, ShieldAlert, XCircle } from 'lucide-react'

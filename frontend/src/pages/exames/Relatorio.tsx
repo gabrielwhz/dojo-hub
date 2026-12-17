@@ -1,4 +1,3 @@
-// Relatório de atletas por bateria e grupo, com presença (Presente / Ausente).
 import { useState } from 'react'
 import { Download, Printer, Search } from 'lucide-react'
 import { supabase } from '../../lib/supabase'

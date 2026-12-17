@@ -1,6 +1,3 @@
-// Carrega o exame inteiro e mantém tudo ao vivo para todos os professores:
-// muda no banco (tempo real) → recarrega; também avisa os outros por "broadcast"
-// e confere de novo a cada 20 s e quando a pessoa volta para a aba.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
@@ -62,7 +59,6 @@ export function useExame(id: string, academiaId: string | undefined) {
     return fila.current as Promise<boolean>
   }, [carregar])
 
-  /** Avisa os outros professores para recarregarem na hora. */
   const avisar = useCallback(() => { canal.current?.send({ type: 'broadcast', event: 'sync', payload: {} }) }, [])
 
   useEffect(() => {
@@ -87,13 +83,11 @@ export function useExame(id: string, academiaId: string | undefined) {
     }
   }, [id, me, academiaId, recarregar])
 
-  /** Atualiza só na tela (antes do banco responder), como no original. */
   const mexer = useCallback((f: (x: DadosExame) => DadosExame) => setX((x) => (x ? f(x) : x)), [])
 
   return { X, erro, naoExiste, aoVivo, recarregar, avisar, mexer }
 }
 
-/** Relógio que bate a cada segundo (para os cronômetros). */
 export function useAgora(ativo = true) {
   const [agora, setAgora] = useState(Date.now())
   useEffect(() => {

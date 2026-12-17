@@ -58,7 +58,7 @@ export default function Alunos() {
           {pode.ensinar && <Botao variante="secundario" icone={<Award className="size-4" />} onClick={() => setExame(true)}>Exame de faixa</Botao>}
           {pode.gerir && <Botao icone={<Plus className="size-4" />} onClick={() => { setDojoNovo(dojoId ?? dojos[0]?.id ?? ''); setNovo(true) }}>Nova matrícula</Botao>}
         </>} />
-      <AjudaPagina id="alunos" passos={[
+      <AjudaPagina passos={[
           <>Lista de alunos com idade, faixa, responsável e situação financeira. Clique em um aluno para abrir a ficha completa.</>,
           <>Na ficha do aluno: foto e graduações (só ADM e professor), pontos no ranking, matrícula, cobranças e documentos. Em <b>Exame de faixa</b>, registre a graduação de vários alunos de uma vez.</>,
           <><b>Nova matrícula</b> abre a ficha online do dojô (para o responsável preencher e assinar no balcão) ou copia o link para enviar.</>,

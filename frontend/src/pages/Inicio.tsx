@@ -1,8 +1,3 @@
-// =============================================================================
-// INÍCIO — primeira tela depois do login para quem ainda não tem academia
-// (ou quer criar outra). Mostra as notificações do sistema, os convites
-// recebidos e o botão para criar a academia.
-// =============================================================================
 import { useNavigate } from 'react-router-dom'
 import { Marca } from '../components/Marca'
 import { ArrowRight, Building2, LogOut, Plus } from 'lucide-react'
@@ -10,7 +5,7 @@ import { useAcademia, useAuth } from '../contexts/Sessao'
 import { PAPEIS } from '../lib/formato'
 import CentralNotificacoes from '../components/CentralNotificacoes'
 import { useNotificacoes } from '../lib/notificacoes'
-import { Botao, Cartao } from '../components/ui'
+import { Cartao } from '../components/ui'
 
 export default function Inicio() {
   const { sessao, sair } = useAuth()
@@ -26,6 +21,7 @@ export default function Inicio() {
           <Marca />
           <span className="ml-auto hidden text-sm text-brand-200 sm:block">{sessao?.user.email}</span>
           {ehAdmin && <button onClick={() => nav('/plataforma')} className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-brand-100 hover:bg-white/10">Plataforma</button>}
+          <button onClick={() => nav('/conta')} className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-brand-100 hover:bg-white/10">Minha conta</button>
           <button onClick={sair} className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-brand-100 hover:bg-white/10"><LogOut className="size-4" />Sair</button>
         </div>
       </header>
@@ -41,7 +37,7 @@ export default function Inicio() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          {/* Criar academia */}
+
           <button onClick={() => nav('/nova-academia')}
             className="group flex items-start gap-4 rounded-lg border-2 border-dashed border-brand-300 bg-white p-5 text-left transition hover:border-brand-600 hover:bg-brand-50">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white"><Plus className="size-5" /></span>
@@ -51,7 +47,6 @@ export default function Inicio() {
             </span>
           </button>
 
-          {/* Academias que a pessoa já faz parte */}
           {academias.map((a) => (
             <button key={a.id} onClick={() => { trocarAcademia(a.id); nav('/') }}
               className="group flex items-center gap-4 rounded-lg border border-stone-200 bg-white p-5 text-left transition hover:border-brand-400">

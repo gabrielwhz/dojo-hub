@@ -1,12 +1,3 @@
-// =============================================================================
-// FICHA DE MATRÍCULA ONLINE — página pública (sem login): #/matricula/<token>
-// =============================================================================
-// 3 etapas:
-//   1. Dados        → aluno, endereço, responsável e autorização LGPD
-//   2. Contrato     → escolhe o plano e lê o contrato já preenchido
-//   3. Assinatura   → assina no quadro + selfie e envia
-// A academia depois só aceita ou recusa (tela Matrículas).
-// =============================================================================
 import { useEffect, useState } from 'react'
 import { SimboloMarca } from '../../components/Marca'
 import { useParams } from 'react-router-dom'
@@ -59,7 +50,7 @@ export default function FichaMatricula() {
       <header className="bg-brand-900 text-white">
         <div className="mx-auto flex max-w-3xl items-center gap-4 px-5 py-6">
           {logo ? <img src={logo} className="size-14 rounded-lg bg-white object-contain p-1" /> :
-            <SimboloMarca className="size-14" />}
+            <SimboloMarca clara className="size-14" />}
           <div>
             <p className="text-sm text-brand-200">Ficha de matrícula</p>
             <h1 className="text-xl font-semibold">{dojo.academia_nome}</h1>
@@ -103,7 +94,6 @@ export default function FichaMatricula() {
   )
 }
 
-/** Indicador das etapas no topo (1 Dados · 2 Contrato · 3 Assinatura). */
 function Etapas({ atual }: { atual: number }) {
   const lista = [{ n: 1, rotulo: 'Dados', icone: User }, { n: 2, rotulo: 'Plano e contrato', icone: FileText }, { n: 3, rotulo: 'Assinatura', icone: PenLine }]
   return (
@@ -128,7 +118,7 @@ function EtapaContrato({ token, dojo, ficha, plano, setPlano, voltar, avancar }:
   token: string; dojo: Dojo; ficha: DadosFicha; plano: string; setPlano: (p: string) => void; voltar: () => void; avancar: () => void
 }) {
   const [leu, setLeu] = useState(false)
-  // A prévia é montada pelo banco: é exatamente o texto que será assinado
+
   const { dados: texto, carregando, erro } = useCarregar(async () => {
     if (!plano) return null
     return checar(await supabase.rpc('previa_contrato_ficha', { p_token: token, p_aluno: ficha.aluno, p_responsavel: ficha.responsavel, p_plano: plano })) as string

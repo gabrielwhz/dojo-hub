@@ -1,15 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { supabase } from './supabase'
 
-/**
- * Atualização em TEMPO REAL.
- * Fica "escutando" mudanças nas tabelas informadas (só da academia atual) e
- * chama `aoMudar` quando alguém cria, altera ou apaga um registro — por exemplo,
- * quando os pais enviam uma ficha nova ou um boleto é pago.
- * Várias mudanças seguidas viram uma única atualização (espera 0,7s).
- *
- * Uso:  useAoVivo(['matriculas'], recarregar, academia?.id)
- */
 export function useAoVivo(tabelas: string[], aoMudar: () => void, academyId?: string | null) {
   const aoMudarRef = useRef(aoMudar)
   aoMudarRef.current = aoMudar

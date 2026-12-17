@@ -1,11 +1,5 @@
 import AjudaPagina from '../components/Ajuda'
-// =============================================================================
-// MATRÍCULAS
-// As fichas chegam pelo link de matrícula já com o contrato ASSINADO e a SELFIE.
-// Aqui a academia (dono, admin ou professor do dojô) só confere e decide:
-//   ✓ Aceitar → matrícula ativa, aluno ativo
-//   ✕ Recusar → matrícula cancelada (fica registrado o motivo)
-// =============================================================================
+
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FileText, Inbox, X } from 'lucide-react'
@@ -41,7 +35,7 @@ export default function Matriculas() {
       : []
     return { mats, contratos }
   }, [academia?.id, dojoId])
-  // Ficha nova enviada pelos pais aparece sozinha
+
   useAoVivo(['matriculas', 'contratos'], recarregar, academia?.id)
 
   if (carregando && !dados) return <Carregando />
@@ -67,7 +61,7 @@ export default function Matriculas() {
   return (
     <>
       <Cabecalho titulo="Matrículas" subtitulo="Fichas enviadas pelo link de matrícula, já assinadas pelo responsável." />
-      <AjudaPagina id="matriculas" passos={[
+      <AjudaPagina passos={[
         <>Os pais preenchem a ficha pelo link do dojô, escolhem o plano, <b>assinam o contrato e tiram uma selfie</b>.</>,
         <>A ficha aparece aqui sozinha. Confira a <b>assinatura</b>, a <b>selfie</b> e os dados.</>,
         <>Clique em <b>Aceitar</b> (a matrícula e o aluno ficam ativos) ou em <b>Recusar</b> (informe o motivo).</>,
@@ -127,21 +121,20 @@ export default function Matriculas() {
   )
 }
 
-/** Cartão de uma ficha esperando decisão: dados principais + assinatura + selfie + botões. */
 function CartaoFicha({ m, c, aceitando, onAceitar, onRecusar, onDetalhes }: {
   m: any; c: any; aceitando: boolean; onAceitar: () => void; onRecusar: () => void; onDetalhes: () => void
 }) {
   return (
     <Cartao className="flex flex-col">
       <div className="flex gap-4 p-5">
-        {/* Selfie */}
+
         <div className="shrink-0">
           {c?.selfie_imagem
             ? <img src={c.selfie_imagem} alt="Selfie do responsável" className="h-28 w-24 rounded-lg object-cover ring-1 ring-stone-200" />
             : <div className="flex h-28 w-24 items-center justify-center rounded-lg bg-stone-100 text-center text-xs text-stone-400">sem selfie</div>}
           <p className="mt-1 text-center text-[11px] text-stone-500">Selfie</p>
         </div>
-        {/* Dados */}
+
         <div className="min-w-0 flex-1">
           <p className="text-lg font-semibold leading-tight">{m.alunos.nome}</p>
           <p className="text-sm text-stone-500">{idade(m.alunos.data_nascimento)} anos, {m.dojos?.nome}</p>
@@ -153,14 +146,14 @@ function CartaoFicha({ m, c, aceitando, onAceitar, onRecusar, onDetalhes }: {
           {m.alunos.observacoes_saude && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">Saúde: {m.alunos.observacoes_saude}</p>}
         </div>
       </div>
-      {/* Assinatura */}
+
       <div className="mx-5 rounded-lg border border-stone-200 bg-white px-3 py-2">
         <p className="text-[11px] text-stone-400">Assinatura</p>
         {c?.assinatura_imagem
           ? <img src={c.assinatura_imagem} alt="Assinatura" className="h-16 w-full object-contain" />
           : <p className="py-4 text-center text-sm text-red-600">Ficha sem contrato assinado: recuse e peça para preencher de novo pelo link.</p>}
       </div>
-      {/* Ações */}
+
       <div className="mt-auto flex items-center gap-2 p-5 pt-4">
         <Botao variante="fantasma" tamanho="sm" icone={<FileText className="size-3.5" />} onClick={onDetalhes}>Ver tudo</Botao>
         <div className="ml-auto flex gap-2">
@@ -172,7 +165,6 @@ function CartaoFicha({ m, c, aceitando, onAceitar, onRecusar, onDetalhes }: {
   )
 }
 
-/** Todos os dados da ficha, a assinatura e a selfie em tamanho maior, e o contrato. */
 function ModalDetalhe({ m, c, aceitando, onFechar, onAceitar, onRecusar }: {
   m: any; c: any; aceitando: boolean; onFechar: () => void; onAceitar: () => void; onRecusar: () => void
 }) {
@@ -227,7 +219,6 @@ function ModalDetalhe({ m, c, aceitando, onFechar, onAceitar, onRecusar }: {
   )
 }
 
-/** Recusa com motivo (fica registrado na matrícula). */
 function ModalRecusar({ m, onFechar, onRecusada }: { m: any; onFechar: () => void; onRecusada: () => void }) {
   const aviso = useAviso()
   const [motivo, setMotivo] = useState('')

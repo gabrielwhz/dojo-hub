@@ -1,4 +1,3 @@
-// Peças visuais dos exames de faixa, no visual do sistema da academia.
 import { ReactNode, useCallback, useRef, useState } from 'react'
 import { AlertTriangle, Eye, EyeOff, Timer } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -26,7 +25,6 @@ export const ChipPcd = ({ obs }: { obs?: string | null }) => (
 )
 export const ChipStatus = ({ s }: { s: StatusBateria }) => <Etiqueta cor={STATUS[s]?.c ?? 'cinza'}>{STATUS[s]?.t ?? s}</Etiqueta>
 
-/** Linha "Nome · idade · faixa · Prof." usada nas listas de atletas. */
 export function MetaAtleta({ X, a }: { X: DadosExame; a: { graduacao: string | null; idade: number | null; professor_nome: string | null } }) {
   return (
     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-stone-500">
@@ -64,7 +62,6 @@ export function CronFases({ b, agora }: { b: Bateria; agora: number }) {
   )
 }
 
-/** Rodada 1 → Rodada 2 → Rodada 3 */
 export function Rodadas({ b, pequeno }: { b: Bateria; pequeno?: boolean }) {
   const fin = b.status === 'finalizada'
   const ativa = b.status !== 'preparando' && !fin
@@ -104,7 +101,6 @@ export function Progresso({ X, atletas, b, atual }: { X: DadosExame; atletas: { 
   )
 }
 
-/** Campo de nota que só aceita 0 a 10 com até duas casas (vírgula). */
 export function CampoNota({ valor, onChange, className, ...p }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & { valor: string; onChange: (v: string) => void }) {
   const [treme, setTreme] = useState(false)
   return (
@@ -119,13 +115,8 @@ export function CampoNota({ valor, onChange, className, ...p }: Omit<React.Input
   )
 }
 
-// ---------------------------------------------------------------- perguntas
 type Pergunta = { titulo: string; texto: ReactNode; ok: string; perigo?: boolean; senha?: boolean }
 
-/**
- * Janela de confirmação (com ou sem senha da conta), igual às do sistema original.
- * Uso: const [janela, perguntar] = usePergunta();  if (await perguntar({...})) …
- */
 export function usePergunta(): [ReactNode, (p: Pergunta) => Promise<boolean>] {
   const { sessao } = useAuth()
   const [p, setP] = useState<Pergunta | null>(null)
@@ -178,7 +169,6 @@ export function usePergunta(): [ReactNode, (p: Pergunta) => Promise<boolean>] {
   return [janela, perguntar]
 }
 
-/** Lista de caixinhas de marcar com "Marcar todos / Desmarcar todos". */
 export function Chips<T extends string>({ itens, marcados, onChange, todos }: {
   itens: { id: T; rotulo: ReactNode }[]; marcados: T[]; onChange: (v: T[]) => void; todos?: boolean
 }) {

@@ -1,4 +1,3 @@
-// Uma competição: atletas, categorias, súmulas, equipe e dados (como no Shiai Manager).
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Lock, MonitorPlay, Play, Plus, Trash2 } from 'lucide-react'
@@ -53,7 +52,6 @@ export default function CampeonatoPagina() {
   )
 }
 
-// ---------------------------------------------------------------- topo e fase
 function Hero({ c }: { c: CtxCamp }) {
   const { D } = c
   const aviso = useAviso()
@@ -175,7 +173,6 @@ function Mesario({ D }: { D: DadosCamp }) {
   )
 }
 
-// ---------------------------------------------------------------- equipe (da academia)
 type Pessoa = { user_id: string; nome: string; email: string; papel_academia: string }
 const PAPEL_ACAD: Record<string, string> = { dono: 'Dono', admin: 'Administrador', professor: 'Professor', financeiro: 'Financeiro' }
 
@@ -255,7 +252,6 @@ function Equipe({ c }: { c: CtxCamp }) {
   )
 }
 
-// ---------------------------------------------------------------- dados, fase e excluir
 function Dados({ c }: { c: CtxCamp }) {
   const { D } = c
   const aviso = useAviso()

@@ -1,13 +1,8 @@
-// =============================================================================
-// Menu "⋯" de ações. Abre POR CIMA de tudo (não é cortado pela tabela), se
-// posiciona sozinho (abre para cima quando falta espaço embaixo) e fecha ao
-// clicar fora, apertar Esc, rolar a página ou escolher uma opção.
-// =============================================================================
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 
-export type ItemMenu =
+type ItemMenu =
   | { tipo?: 'acao'; rotulo: ReactNode; icone?: ReactNode; onClick: () => void; perigo?: boolean; destaque?: boolean }
   | { tipo: 'link'; rotulo: ReactNode; icone?: ReactNode; href: string }
   | { tipo: 'separador' }
@@ -20,7 +15,6 @@ export function MenuAcoes({ itens, rotulo = 'Mais ações' }: { itens: (ItemMenu
   const menu = useRef<HTMLDivElement>(null)
   const lista = itens.filter(Boolean) as ItemMenu[]
 
-  // Calcula onde abrir, encostado no botão
   useLayoutEffect(() => {
     if (!aberto || !botao.current) return
     const r = botao.current.getBoundingClientRect()
@@ -42,7 +36,7 @@ export function MenuAcoes({ itens, rotulo = 'Mais ações' }: { itens: (ItemMenu
     document.addEventListener('keydown', tecla)
     window.addEventListener('scroll', fechar, true)
     window.addEventListener('resize', fechar)
-    // Foca a primeira opção (teclado)
+
     setTimeout(() => menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(), 0)
     return () => {
       document.removeEventListener('mousedown', fora)

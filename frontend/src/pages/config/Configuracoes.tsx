@@ -21,7 +21,7 @@ export default function Configuracoes() {
   return (
     <>
       <Cabecalho titulo="Configurações" />
-      <AjudaPagina id="configuracoes" passos={[
+      <AjudaPagina passos={[
           <><b>Academia</b>: dados, logo, multa e juros. <b>Planos</b>: os valores que aparecem na ficha de matrícula.</>,
           <><b>Graduações</b>: as faixas e suas cores. <b>Contrato</b>: o texto que os pais leem e assinam na ficha.</>,
           <><b>Equipe</b>: convide professores e financeiro. <b>Integrações</b>: boleto e PIX (Asaas) e WhatsApp.</>,
@@ -40,7 +40,6 @@ export default function Configuracoes() {
   )
 }
 
-// ---------------------------------------------------------------- Academia
 function Academia() {
   const { academia, recarregar: recarregarCtx } = useAcademia()
   const aviso = useAviso()
@@ -48,7 +47,7 @@ function Academia() {
   const [excluindo, setExcluindo] = useState(false)
   const [saldoPreso, setSaldoPreso] = useState<number | null>(null)
   async function abrirExclusao() {
-    // Dinheiro ainda na conta de recebimento: precisa transferir antes de excluir
+
     setSaldoPreso(null)
     try {
       const st = (await supabase.rpc('status_integracoes', { p_academy: academia!.id })).data as any
@@ -56,7 +55,7 @@ function Academia() {
         const r = await integracao<{ saldo: number | null }>('pg_saldo', { academia: academia!.id })
         if ((r.saldo ?? 0) > 0) setSaldoPreso(r.saldo)
       }
-    } catch { /* sem integração: segue */ }
+    } catch {  }
     setExcluindo(true)
   }
   const logoRef = useRef<HTMLInputElement>(null)
@@ -140,7 +139,6 @@ function Academia() {
   )
 }
 
-// ---------------------------------------------------------------- Planos
 function Planos() {
   const { academia, dojos } = useAcademia()
   const aviso = useAviso()
@@ -189,7 +187,6 @@ function Planos() {
   )
 }
 
-// ---------------------------------------------------------------- Graduações
 function Graduacoes() {
   const { academia } = useAcademia()
   const aviso = useAviso()
@@ -207,7 +204,7 @@ function Graduacoes() {
     const a = dados![i], b = dados![i + dir]
     if (!b) return
     try {
-      // troca a ordem usando um valor temporário (ordem é única por academia)
+
       checar(await supabase.from('graduacoes').update({ ordem: -1 }).eq('id', a.id))
       checar(await supabase.from('graduacoes').update({ ordem: a.ordem }).eq('id', b.id))
       checar(await supabase.from('graduacoes').update({ ordem: b.ordem }).eq('id', a.id))
@@ -242,7 +239,6 @@ function Graduacoes() {
   )
 }
 
-// ---------------------------------------------------------------- Contrato
 const VARS_CONTRATO = ['academia_nome', 'academia_cnpj', 'dojo_nome', 'dojo_endereco', 'aluno_nome', 'aluno_cpf', 'aluno_nascimento', 'aluno_idade', 'aluno_endereco',
   'responsavel_nome', 'responsavel_cpf', 'responsavel_telefone', 'responsavel_email', 'plano_nome', 'valor_mensal', 'dia_vencimento', 'multa_percentual', 'juros_mes_percentual', 'data_hoje']
 
@@ -294,14 +290,8 @@ function Contrato() {
   )
 }
 
-// ---------------------------------------------------------------- Equipe
 type Acesso = { papel: string; todos: boolean; dojos: string[]; financeiro: boolean; ranking: boolean }
 
-/**
- * Escolha de papel, dojôs (um, vários ou todos) e acesso ao financeiro.
- * O acesso ao financeiro só aparece para Professor: ele vê o financeiro
- * apenas dos dojôs marcados (ou de todos, se "Todos os dojôs" estiver marcado).
- */
 function SeletorAcesso({ valor, onChange }: { valor: Acesso; onChange: (a: Acesso) => void }) {
   const { dojos } = useAcademia()
   const alternarDojo = (id: string, marcar: boolean) =>
@@ -496,7 +486,6 @@ function Equipe() {
   )
 }
 
-// ---------------------------------------------------------------- Integrações
 const URL_SUPABASE = SUPABASE_URL
 
 function Integracoes() {
@@ -504,7 +493,7 @@ function Integracoes() {
   const aviso = useAviso()
   const { dados, recarregar, carregando } = useCarregar(async () => {
     const r = checar(await supabase.from('integracoes').select('*').eq('academy_id', academia!.id)) as any[]
-    // As integrações feitas pelo QR code / conta de recebimento aparecem nos cartões de cima
+
     return Object.fromEntries(r.filter((i) => !i.config?.gerenciado).map((i) => [i.tipo, i]))
   }, [academia?.id])
   const gerenciadas = useStatusIntegracoes()
@@ -570,7 +559,7 @@ function Integracoes() {
             <>No <Link href="https://developers.facebook.com/apps">Meta for Developers</Link>, crie um app com <b>WhatsApp</b> e adicione o número da academia (ele não pode estar em uso no aplicativo WhatsApp).</>,
             <>Em <b>WhatsApp → Configuração da API</b>, copie o <b>Phone number ID</b> e o <b>WABA ID</b>.</>,
             <>No <Link href="https://business.facebook.com/settings/system-users">Business Manager → Usuários do sistema</Link>, gere um <b>token permanente</b> com as permissões <code>whatsapp_business_messaging</code> e <code>whatsapp_business_management</code>.</>,
-            <>Salve e vá em <b>WhatsApp → Criar templates na Meta</b>. O passo a passo completo está em <code>docs/WHATSAPP-META.md</code>.</>,
+            <>Salve e vá em <b>WhatsApp → Criar templates na Meta</b>.</>,
           ] : prov === 'zapi' ? [
             <>Crie uma instância no <Link href="https://www.z-api.io">Z-API</Link> e leia o QR Code com o WhatsApp da academia (<b>Aparelhos conectados</b>).</>,
             <>Copie o <b>ID</b> e o <b>Token da instância</b>. Na aba <b>Segurança</b>, gere o <b>Client-Token</b>.</>,

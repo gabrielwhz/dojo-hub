@@ -48,7 +48,7 @@ export default function Ranking() {
             </Botao>
           </div>
         )} />
-      <AjudaPagina id="ranking" passos={[
+      <AjudaPagina passos={[
           <>Em <b>Pontuação</b>, confira quantos pontos vale a inscrição e cada medalha em cada tipo de competição.</>,
           <>Em <b>Competições</b>, cadastre o campeonato (nome, data, local e tipo).</>,
           <>Em <b>Lançar resultados</b>: primeiro marque os <b>inscritos</b>, depois escolha a modalidade e clique na medalha de cada atleta. Quem pode lançar é definido em Configurações → Equipe.</>,

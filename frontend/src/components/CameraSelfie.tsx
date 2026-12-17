@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Loader2 } from 'lucide-react'
 
-/** Reduz a foto para no máximo 640px e converte em JPEG (fica leve para salvar). */
 function capturarJpeg(video: HTMLVideoElement) {
   const max = 640
   const escala = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight))
@@ -9,18 +8,13 @@ function capturarJpeg(video: HTMLVideoElement) {
   c.width = Math.round(video.videoWidth * escala)
   c.height = Math.round(video.videoHeight * escala)
   const ctx = c.getContext('2d')!
-  // espelha, igual à imagem que a pessoa vê na tela
+
   ctx.translate(c.width, 0)
   ctx.scale(-1, 1)
   ctx.drawImage(video, 0, 0, c.width, c.height)
   return c.toDataURL('image/jpeg', 0.75)
 }
 
-/**
- * Câmera frontal ao vivo. Só permite foto tirada NA HORA (sem enviar arquivo da galeria).
- * Chama onFoto(jpegBase64) quando a pessoa clica em "Tirar foto".
- * Se a câmera não abrir, chama onErro(mensagem).
- */
 export default function CameraSelfie({ onFoto, onErro, onCancelar }: {
   onFoto: (jpeg: string) => void; onErro: (msg: string) => void; onCancelar?: () => void
 }) {
@@ -55,7 +49,7 @@ export default function CameraSelfie({ onFoto, onErro, onCancelar }: {
       <div className="relative mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-lg bg-black sm:aspect-[4/3] sm:max-w-sm">
         <video ref={videoRef} playsInline muted className="size-full object-cover [transform:scaleX(-1)]" />
         {!pronta && <div className="absolute inset-0 flex items-center justify-center text-sm text-white/80"><Loader2 className="mr-2 size-4 animate-spin" /> Abrindo a câmera…</div>}
-        {/* guia para posicionar o rosto */}
+
         {pronta && <div className="pointer-events-none absolute inset-[18%_22%] rounded-[50%] border-2 border-dashed border-white/60" />}
       </div>
       <div className="flex justify-center gap-2">

@@ -1,4 +1,3 @@
-// Atletas do exame: alunos da academia (importados com um clique) ou avulsos.
 import { useEffect, useMemo, useState } from 'react'
 import { ClipboardPaste, Download, Pencil, Plus, Search, Trash2, UserPlus } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'
@@ -188,7 +187,6 @@ export default function AbaAtletas({ c }: { c: CtxExame }) {
   )
 }
 
-// ---------------------------------------------------------------- alunos da academia
 type AlunoV = { id: string; nome: string; idade: number | null; graduacao_nome: string | null; dojo_id: string; dojo_nome: string; status: string }
 
 function ModalAlunos({ c, onFechar }: { c: CtxExame; onFechar: () => void }) {
@@ -274,7 +272,6 @@ function ModalAlunos({ c, onFechar }: { c: CtxExame; onFechar: () => void }) {
   )
 }
 
-// ---------------------------------------------------------------- colar lista (igual ao original)
 type Linha = { nome: string; idade: number | null; graduacao: string; teorica: number | null; professor: string; erros: string[]; repetido?: boolean }
 
 function acharFaixa(X: DadosExame, txt: string) {

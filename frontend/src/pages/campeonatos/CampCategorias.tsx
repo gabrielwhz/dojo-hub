@@ -1,4 +1,3 @@
-// Categorias da competição (com os atletas inscritos em cada uma).
 import { useState } from 'react'
 import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'

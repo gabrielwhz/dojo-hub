@@ -1,15 +1,8 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Loader2, X, CheckCircle2, AlertCircle } from 'lucide-react'
 
-export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
-/*
- * Componentes base do sistema (identidade "Aizome").
- * Regras: estrutura por linhas finas (bordas de 1px), quase sem sombra;
- * raio de 6px em controles e 8px em blocos; índigo só onde há ação ou destaque.
- */
-
-// ---------------------------------------------------------------- Botões
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variante?: 'primario' | 'secundario' | 'perigo' | 'fantasma'
   tamanho?: 'sm' | 'md'
@@ -38,7 +31,6 @@ export function Botao({ variante = 'primario', tamanho = 'md', carregando, icone
   )
 }
 
-// ---------------------------------------------------------------- Formulário
 export function Campo({ rotulo, erro, ajuda, children, className }: { rotulo?: ReactNode; erro?: string; ajuda?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <label className={cx('block', className)}>
@@ -52,7 +44,6 @@ export function Campo({ rotulo, erro, ajuda, children, className }: { rotulo?: R
 
 const baseInput = 'h-9 rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none transition-colors placeholder:text-stone-400 hover:border-stone-400 focus:border-brand-500 focus:ring-[3px] focus:ring-brand-100 disabled:bg-stone-100 disabled:text-stone-500'
 
-// largura total por padrão, a menos que a classe já defina uma largura (w-…)
 const largura = (c?: string) => (c && /(^|\s)w-/.test(c) ? '' : 'w-full')
 export const Entrada = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(baseInput, largura(p.className), p.className)} />
 export const AreaTexto = (p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(baseInput, 'h-auto py-2', largura(p.className), p.className)} />
@@ -65,7 +56,6 @@ export function Selecao({ opcoes, vazio, ...p }: React.SelectHTMLAttributes<HTML
   )
 }
 
-// ---------------------------------------------------------------- Estrutura
 export function Cartao({ children, className, titulo, acao }: { children: ReactNode; className?: string; titulo?: ReactNode; acao?: ReactNode }) {
   return (
     <section className={cx('min-w-0 rounded-lg border border-stone-200 bg-white', className)}>
@@ -80,7 +70,6 @@ export function Cartao({ children, className, titulo, acao }: { children: ReactN
   )
 }
 
-/** Título da página: nome à esquerda, contexto ao lado, ações à direita. */
 export function Cabecalho({ titulo, subtitulo, acoes }: { titulo: string; subtitulo?: ReactNode; acoes?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -165,10 +154,6 @@ export function Erro({ msg }: { msg: string }) {
   return <div role="alert" className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle className="mt-0.5 size-4 shrink-0" />{msg}</div>
 }
 
-/**
- * Faixa de números: um bloco só, dividido por linhas finas (em vez de vários cartões soltos).
- * Use com <Indicador> dentro.
- */
 export function Numeros({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cx('grid grid-cols-2 overflow-hidden rounded-lg border border-stone-200 bg-white [&>*]:border-stone-100 max-sm:[&>*:nth-child(n+3)]:border-t sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none sm:[&>*+*]:border-l max-sm:[&>*:nth-child(even)]:border-l', className)}>
@@ -195,13 +180,10 @@ export function Avatar({ nome, url, tamanho = 'md' }: { nome: string; url?: stri
   return <div aria-hidden className={cx(t, 'flex shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-700')}>{ini}</div>
 }
 
-/** Faixa (obi) desenhada na cor da graduação. */
 export function Obi({ cor, className }: { cor?: string | null; className?: string }) {
   return <span aria-hidden className={cx('inline-block h-1.5 w-6 shrink-0 rounded-[2px] shadow-[inset_0_0_0_1px_rgba(20,27,45,.16)]', className)} style={{ background: cor || '#E5E7EB' }} />
 }
 
-// ---------------------------------------------------------------- Modal
-/** Janela sobre a tela. Segura o foco do teclado dentro dela e trava a rolagem da página de trás. */
 export function Modal({ aberto, onFechar, titulo, children, rodape, largura = 'max-w-lg' }: {
   aberto: boolean; onFechar: () => void; titulo: string; children: ReactNode; rodape?: ReactNode; largura?: string
 }) {
@@ -214,7 +196,7 @@ export function Modal({ aberto, onFechar, titulo, children, rodape, largura = 'm
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const focaveis = () => Array.from(caixa.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])
-    // foca o primeiro campo (ou a janela), sem roubar o foco se já estiver dentro
+
     requestAnimationFrame(() => {
       if (caixa.current?.contains(document.activeElement)) return
       const campo = caixa.current?.querySelector<HTMLElement>('input:not([disabled]), select, textarea') ?? caixa.current
@@ -249,9 +231,6 @@ export function Modal({ aberto, onFechar, titulo, children, rodape, largura = 'm
   )
 }
 
-// ---------------------------------------------------------------- Confirmação
-// Substitui a janelinha cinza do navegador (window.confirm) por uma janela do próprio sistema.
-// Uso: if (!await confirmar('Excluir este lançamento?')) return
 type PedidoConfirmacao = { msg: string; perigo: boolean; ok: string; resolver: (v: boolean) => void }
 let abrirConfirmacao: ((p: Omit<PedidoConfirmacao, 'resolver'>) => Promise<boolean>) | null = null
 
@@ -283,7 +262,6 @@ export function ProvedorConfirmacao({ children }: { children: ReactNode }) {
   )
 }
 
-// ---------------------------------------------------------------- Avisos (toast)
 type Aviso = { id: number; tipo: 'ok' | 'erro'; texto: string }
 const AvisoCtx = createContext<{ ok: (t: string) => void; erro: (t: string | Error) => void }>({ ok: () => {}, erro: () => {} })
 export const useAviso = () => useContext(AvisoCtx)
@@ -313,9 +291,8 @@ export function ProvedorAvisos({ children }: { children: ReactNode }) {
   )
 }
 
-// ---------------------------------------------------------------- Medalhas
 const METAIS = { ouro: ['#D4A72C', '#F3D77A', '1'], prata: ['#9AA3B2', '#DCE1E8', '2'], bronze: ['#B0703F', '#E2B48D', '3'] } as const
-/** Medalha desenhada (ouro, prata ou bronze), com o número da colocação. */
+
 export function Medalha({ tipo, className }: { tipo: 'ouro' | 'prata' | 'bronze'; className?: string }) {
   const [borda, fundo, n] = METAIS[tipo]
   return (
@@ -324,7 +301,7 @@ export function Medalha({ tipo, className }: { tipo: 'ouro' | 'prata' | 'bronze'
       style={{ background: fundo, boxShadow: `inset 0 0 0 1.5px ${borda}` }}>{n}</span>
   )
 }
-/** Contagem de medalhas: [ouro] 3  [prata] 1  [bronze] 2 (omite as zeradas). */
+
 export function Medalhas({ ouros, pratas, bronzes, sempre }: { ouros: number | string; pratas: number | string; bronzes: number | string; sempre?: boolean }) {
   const l = [['ouro', +ouros], ['prata', +pratas], ['bronze', +bronzes]] as const
   return (

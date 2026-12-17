@@ -1,23 +1,18 @@
-# Dependências e builds
 node_modules/
 dist/
 *.tsbuildinfo
 
-# Variáveis locais (a configuração pública fica em frontend/src/config.ts)
 .env
 .env.*
-!.env.example
+!.env.exemplo
 
-# Supabase CLI
-supabase/.temp/
-supabase/.branches/
+backend/supabase/.temp/
+backend/supabase/.branches/
 
-# Sistema / editores
 .DS_Store
 Thumbs.db
 .idea/
 *.log
 
-# Servidor de WhatsApp: senhas e backups ficam só no VPS
-servidor-whatsapp/.env
-servidor-whatsapp/backups/
+backend/servidor-whatsapp/.env
+backend/servidor-whatsapp/backups/

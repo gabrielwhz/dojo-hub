@@ -2,7 +2,6 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import type { Session } from '@supabase/supabase-js'
 import { checar, supabase } from '../lib/supabase'
 
-// ---------------------------------------------------------------- Autenticação
 type AuthValor = { sessao: Session | null; pronto: boolean; sair: () => Promise<void>; recuperandoSenha: boolean; fimRecuperacao: () => void }
 const AuthCtx = createContext<AuthValor>({
   sessao: null, pronto: false, sair: async () => {}, recuperandoSenha: false, fimRecuperacao: () => {},
@@ -25,13 +24,12 @@ export function ProvedorAuth({ children }: { children: ReactNode }) {
   return <AuthCtx.Provider value={{ sessao, pronto, sair, recuperandoSenha, fimRecuperacao: () => setRecuperando(false) }}>{children}</AuthCtx.Provider>
 }
 
-// ---------------------------------------------------------------- Academia atual
 export type Papel = 'dono' | 'admin' | 'professor' | 'financeiro'
 export type Academia = {
   id: string; nome: string; slug: string; papel: Papel
-  dojosRestritos: string[] | null   // null = acesso a todos os dojôs
-  acessoFinanceiro: boolean         // professor com acesso ao financeiro (dos dojôs dele)
-  lancaRanking: boolean             // pode lançar pontos no ranking (dono/admin sempre; professor se o dono liberar)
+  dojosRestritos: string[] | null
+  acessoFinanceiro: boolean
+  lancaRanking: boolean
 }
 export type Dojo = { id: string; nome: string; slug: string; ativo: boolean; token_matricula: string; matricula_online_ativa: boolean; cidade: string | null; uf: string | null }
 
@@ -40,19 +38,19 @@ type AcadCtx = {
   academia: Academia | null
   trocarAcademia: (id: string) => void
   dojos: Dojo[]
-  dojoId: string | null            // null = todos os dojôs
+  dojoId: string | null
   setDojoId: (id: string | null) => void
   recarregar: () => Promise<void>
   carregando: boolean
   pode: {
     dono: boolean
-    gerir: boolean           // dono ou admin
-    ensinar: boolean         // dono, admin ou professor
-    financeiro: boolean      // vê o financeiro (professor só se tiver acesso, e só dos dojôs dele)
-    financeiroTotal: boolean // financeiro da academia inteira (gerar mensalidades, despesas gerais)
-    whatsapp: boolean        // dono, admin ou financeiro
-    ranking: boolean         // lança pontos no ranking (professor: só atletas dos dojôs dele)
-    rankingGeral: boolean    // edita/exclui competições (vale para todos os dojôs)
+    gerir: boolean
+    ensinar: boolean
+    financeiro: boolean
+    financeiroTotal: boolean
+    whatsapp: boolean
+    ranking: boolean
+    rankingGeral: boolean
   }
 }
 const Ctx = createContext<AcadCtx>(null as any)
@@ -68,14 +66,14 @@ export function ProvedorAcademia({ children }: { children: ReactNode }) {
   const [dojoId, setDojoIdState] = useState<string | null>(localStorage.getItem('dojo_atual') || null)
   const [carregandoInterno, setCarregando] = useState(true)
   const [carregadoPara, setCarregadoPara] = useState<string | null>(null)
-  // Evita o instante em que a sessão já existe mas as academias ainda não foram lidas
+
   const carregando = carregandoInterno || (!!sessao && carregadoPara !== sessao.user.id)
 
   const recarregar = useCallback(async () => {
     if (!sessao) { setAcademias([]); setCarregadoPara(null); setCarregando(false); return }
     setCarregando(true)
     const linhas = checar(await supabase.rpc('minhas_academias')) as any[]
-    // Um usuário pode ter várias linhas por academia (um papel por dojô): agrupa
+
     const mapa = new Map<string, Academia>()
     for (const l of linhas ?? []) {
       const a = mapa.get(l.academy_id)

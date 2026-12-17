@@ -1,7 +1,3 @@
-// =============================================================================
-// Confirmação forte para exclusões que não têm volta (aluno, academia):
-// a pessoa digita o NOME exato + a SENHA da conta. O banco confere os dois.
-// =============================================================================
 import { useState, type ReactNode } from 'react'
 import { AlertTriangle, Eye, EyeOff, Trash2 } from 'lucide-react'
 import { Botao, Campo, Entrada, Modal } from './ui'
@@ -12,11 +8,11 @@ export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, 
   aberto: boolean
   onFechar: () => void
   titulo: string
-  nome: string | null | undefined  // o nome que precisa ser digitado
-  rotuloNome: string               // "o nome do aluno" / "o nome da academia"
-  avisos: ReactNode[]              // o que vai ser apagado / o que fica
-  bloqueio?: ReactNode             // se houver, mostra e não deixa excluir
-  onConfirmar: (nome: string, senha: string) => Promise<string | null>   // devolve a mensagem de erro, ou null se deu certo
+  nome: string | null | undefined
+  rotuloNome: string
+  avisos: ReactNode[]
+  bloqueio?: ReactNode
+  onConfirmar: (nome: string, senha: string) => Promise<string | null>
   textoBotao?: string
 }) {
   const [digitado, setDigitado] = useState('')
@@ -75,7 +71,6 @@ export function ModalExcluirDeVez({ aberto, onFechar, titulo, nome, rotuloNome, 
   )
 }
 
-/** Cartão "Zona de perigo" que fica no fim da página. */
 export function ZonaDePerigo({ titulo, texto, botao, onClick }: { titulo: string; texto: ReactNode; botao: string; onClick: () => void }) {
   return (
     <div className="mt-8 rounded-lg border border-red-200 bg-white p-5">

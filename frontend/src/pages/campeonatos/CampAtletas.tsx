@@ -1,4 +1,3 @@
-// Atletas: cadastro (com as categorias que combinam com idade e sexo) e lista.
 import { useEffect, useMemo, useState } from 'react'
 import { Download, Pencil, Search, Trash2, UserPlus, X } from 'lucide-react'
 import { checar, supabase } from '../../lib/supabase'
@@ -31,14 +30,13 @@ export default function CampAtletas({ c }: { c: CtxCamp }) {
   const [alunos, setAlunos] = useState(false)
   const set = (p: Partial<Form>) => setF((x) => auto({ ...x, ...p }, x))
 
-  /** Categorias que combinam com idade/sexo (como no original). */
   function opcoes(m: Mod, form: Form) {
     const idade = form.idade === '' ? null : parseInt(form.idade, 10)
     const cats = D.cats.filter((x) => x.modalidade === m && !!x.pcd === form.pcd)
     const ok = cats.filter((x) => catCompativel(x, idade, form.sexo))
     return { ok, outras: cats.filter((x) => !ok.includes(x)), total: cats.length }
   }
-  /** Ao mudar idade, sexo ou PCD, escolhe sozinho a primeira categoria que combina. */
+
   function auto(n: Form, antes: Form): Form {
     const mudou = n.idade !== antes.idade || n.sexo !== antes.sexo || n.pcd !== antes.pcd || n.m_kata !== antes.m_kata || n.m_kumite !== antes.m_kumite
     if (!mudou) return n
@@ -74,7 +72,7 @@ export default function CampAtletas({ c }: { c: CtxCamp }) {
       categorias.push(f[`cat_${m}`])
     }
     if (!categorias.length) return aviso.erro('Marque Kata, Kumitê ou os dois.')
-    try { localStorage.setItem(chaveEquipe(D.me), f.equipe.trim()) } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(chaveEquipe(D.me), f.equipe.trim()) } catch {  }
     const graduacao = f.graduacao.trim() || null
     if (!edit) {
       const ex = D.atletas.find((x) => norm(x.nome) === norm(nome) && x.sexo === f.sexo && x.idade === idade && norm(x.graduacao) === norm(graduacao))

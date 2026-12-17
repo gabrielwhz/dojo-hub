@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useCarregandoAlgo } from '../lib/progresso'
 
-/** Barrinha fina no topo da tela enquanto algum dado está sendo buscado. */
 export function BarraProgresso() {
   const ativo = useCarregandoAlgo()
   const [visivel, setVisivel] = useState(false)
   useEffect(() => {
-    // só aparece se demorar mais de 150ms (evita "piscar" em buscas rápidas)
+
     if (!ativo) { setVisivel(false); return }
     const t = setTimeout(() => setVisivel(true), 150)
     return () => clearTimeout(t)
@@ -19,11 +18,6 @@ export function BarraProgresso() {
   )
 }
 
-/**
- * Avisa quando uma versão nova do sistema foi publicada no GitHub Pages.
- * A cada publicação é gerado um arquivo version.json; se ele mudar, mostramos
- * um aviso com o botão "Atualizar" (assim ninguém fica usando a versão antiga).
- */
 export function AvisoNovaVersao() {
   const [novaVersao, setNovaVersao] = useState(false)
   useEffect(() => {
@@ -33,7 +27,7 @@ export function AvisoNovaVersao() {
         const r = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
         const { versao } = await r.json()
         if (versao && versao !== __VERSAO__) setNovaVersao(true)
-      } catch { /* sem internet: tenta depois */ }
+      } catch {  }
     }
     const intervalo = setInterval(verificar, 5 * 60_000)
     const aoVoltar = () => document.visibilityState === 'visible' && verificar()

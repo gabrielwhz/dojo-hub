@@ -24,7 +24,7 @@ export default function Painel() {
       if (dojoId) q = q.eq('dojo_id', dojoId)
       atrasadas = checar(await q) as any[]
     }
-    // Quem trocou de faixa por último (ignora a faixa inicial, registrada na matrícula)
+
     const [hist, grads, exames, camps] = await Promise.all([
       supabase.from('historico_graduacoes').select('id, data_exame, aluno_id, alunos(nome, dojo_id), graduacoes(nome, cor_hex, ordem)')
         .eq('academy_id', id).order('data_exame', { ascending: false }).order('created_at', { ascending: false }).limit(30),
@@ -166,7 +166,6 @@ export default function Painel() {
   )
 }
 
-/** Mural de plaquetas (nafudakake): os últimos alunos que trocaram de faixa. */
 function Mural({ graduados }: { graduados: Graduado[] }) {
   return (
     <section className="rounded-lg border border-hinoki-300 bg-hinoki-200 p-5">

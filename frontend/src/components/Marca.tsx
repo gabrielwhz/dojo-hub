@@ -1,25 +1,24 @@
-/**
- * Marca do sistema: o nó da faixa (obi) dentro de um quadrado.
- * `invertida`: quadrado índigo com faixa branca (para fundos claros).
- */
-export function SimboloMarca({ className = 'size-6', invertida = false }: { className?: string; invertida?: boolean }) {
+const OURO = '#E8A93A'
+
+export function SimboloMarca({ className = 'size-6', clara = false }: { className?: string; clara?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
-      <rect width="24" height="24" rx="5.5" fill={invertida ? '#1E2B4D' : '#fff'} />
-      <g fill={invertida ? '#fff' : '#1E2B4D'}>
-        <path d="M3 9.4h18v2.8H3z" />
-        <rect x="9.6" y="7.9" width="4.8" height="5.8" rx="1" />
-        <path d="M10.5 13.2 8.3 19l2 .6 1.6-6zM13.5 13.2l2.2 5.8-2 .6-1.6-6z" />
+      <g fill={clara ? '#FFFFFF' : '#1E2B4D'}>
+        <rect width="15.4" height="7.4" rx="1.1" />
+        <rect x="16.6" width="7.4" height="15.4" rx="1.1" />
+        <rect x="8.6" y="16.6" width="15.4" height="7.4" rx="1.1" />
+        <rect y="8.6" width="7.4" height="15.4" rx="1.1" />
       </g>
+      <rect x="8.6" y="8.6" width="6.8" height="6.8" rx="1.1" fill={OURO} />
     </svg>
   )
 }
 
-export function Marca({ className = '', tamanho = 'md', invertida = false }: { className?: string; tamanho?: 'md' | 'lg'; invertida?: boolean }) {
+export function Marca({ className = '', tamanho = 'md', clara = true }: { className?: string; tamanho?: 'md' | 'lg'; clara?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-semibold tracking-[-0.01em] ${tamanho === 'lg' ? 'text-xl' : 'text-[16px]'} ${className}`}>
-      <SimboloMarca invertida={invertida} className={tamanho === 'lg' ? 'size-8' : 'size-[22px]'} />
-      Dojô
+    <span className={`inline-flex items-center font-semibold leading-none tracking-[-0.04em] ${tamanho === 'lg' ? 'gap-3 text-[26px]' : 'gap-2 text-[19px]'} ${clara ? 'text-white' : 'text-brand-900'} ${className}`}>
+      <SimboloMarca clara={clara} className={tamanho === 'lg' ? 'size-8' : 'size-[22px]'} />
+      dojohub
     </span>
   )
 }

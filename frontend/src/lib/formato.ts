@@ -82,9 +82,3 @@ export const PAPEIS: Record<string, string> = {
 export const FORMAS: Record<string, string> = {
   boleto: 'Boleto', pix: 'PIX', dinheiro: 'Dinheiro', cartao: 'Cartão', transferencia: 'Transferência',
 }
-
-export const STATUS_MATRICULA: Record<string, string> = {
-  aguardando_aprovacao: 'Aguardando aprovação',
-  aguardando_assinatura: 'Aguardando assinatura',
-  ativa: 'Ativa', trancada: 'Trancada', cancelada: 'Cancelada',
-}

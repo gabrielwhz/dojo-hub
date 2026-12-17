@@ -10,13 +10,11 @@ export type DadosFicha = {
 const alunoVazio = { nome: '', data_nascimento: '', cpf: '', sexo: '', telefone: '', email: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', observacoes_saude: '' }
 const respVazio = { nome: '', cpf: '', telefone: '', email: '', parentesco: '' }
 
-/** Ficha de matrícula (usada no link público e no cadastro manual do ADM).
- *  Não tem graduação nem foto: esses campos são só do administrador. */
 export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha', comTermos = true, inicial, limparAoEnviar = true }: {
   onEnviar: (d: DadosFicha) => Promise<void>
   textoBotao?: string
   comTermos?: boolean
-  inicial?: DadosFicha | null          // para voltar a esta etapa sem perder o que foi digitado
+  inicial?: DadosFicha | null
   limparAoEnviar?: boolean
 }) {
   const [a, setA] = useState(() => inicial ? {

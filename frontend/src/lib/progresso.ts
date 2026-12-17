@@ -1,5 +1,3 @@
-// Contador global de carregamentos em andamento.
-// A <BarraProgresso/> no topo da tela aparece enquanto o contador for maior que zero.
 import { useSyncExternalStore } from 'react'
 
 let ativos = 0

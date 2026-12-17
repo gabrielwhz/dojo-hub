@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { comecarCarregamento, terminarCarregamento } from './progresso'
 
-/**
- * Busca dados e mantém a tela atualizada.
- *
- * Como funciona:
- * - `carregando` só é true na PRIMEIRA busca (mostra o "Carregando…").
- * - Nas atualizações seguintes, os dados antigos continuam na tela (sem piscar)
- *   e só aparece a barrinha de progresso no topo. `atualizando` indica isso.
- * - Quando a pessoa volta para a aba do navegador depois de 30s, os dados são
- *   buscados de novo automaticamente.
- * - `recarregar()` pode ser chamado depois de salvar algo (ou pelo useAoVivo).
- */
 export function useCarregar<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [dados, setDados] = useState<T | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -20,7 +9,7 @@ export function useCarregar<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const fnRef = useRef(fn)
   fnRef.current = fn
   const ultimaBusca = useRef(0)
-  const sequencia = useRef(0)   // ignora respostas antigas se outra busca começou depois
+  const sequencia = useRef(0)
 
   const recarregar = useCallback(async () => {
     const minha = ++sequencia.current
@@ -44,7 +33,6 @@ export function useCarregar<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 
   useEffect(() => { recarregar() }, [recarregar])
 
-  // Voltou para a aba? Atualiza se a última busca tiver mais de 30 segundos.
   useEffect(() => {
     const aoVoltar = () => {
       if (document.visibilityState === 'visible' && Date.now() - ultimaBusca.current > 30_000) recarregar()

@@ -1,7 +1,3 @@
-// Aba "Recebimentos online" do Financeiro: mostra (sem configurar nada) a
-// conta de recebimento da academia — situação, saldo, para onde vai o dinheiro,
-// pagamentos recebidos por boleto/Pix no mês e as transferências feitas.
-// A configuração continua em Configurações → Integrações.
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRightLeft, Clock, Landmark, RefreshCw, Settings, Wallet } from 'lucide-react'
@@ -32,14 +28,12 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
   const status: StatusPagamento = pg?.gerenciado ? pg.status : 'nao_iniciado'
   const ativa = status === 'aprovada'
 
-  // Saldo que está na conta de recebimento esperando a transferência
   const { dados: saldo, carregando: carregandoSaldo, recarregar: recarregarSaldo } = useCarregar(async () => {
     if (!ativa) return null
     const r = await integracao<{ saldo: number | null }>('pg_saldo', { academia: academia!.id }).catch(() => ({ saldo: null }))
     return r.saldo
   }, [academia?.id, ativa])
 
-  // Movimento do mês escolhido no topo da página
   const ate = somaMes(mes, 1)
   const { dados: mov, carregando: carregandoMov, recarregar: recarregarMov } = useCarregar(async () => {
     const id = academia!.id
@@ -81,7 +75,6 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
     </Link>
   )
 
-  // ---------- Ainda não ativou (ou usa conta Asaas própria)
   if (!ativa) {
     const contaPropria = pg && !pg.gerenciado
     return (
@@ -115,11 +108,10 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
     )
   }
 
-  // ---------- Conta ativa
   const atualizar = () => { recarregarSt(); recarregarSaldo(); recarregarMov() }
   return (
     <div className="space-y-5">
-      {/* Situação da conta */}
+
       <Cartao titulo={<span className="flex items-center gap-2"><Landmark className="size-4 text-brand-600" /> Conta de recebimento</span>}
         acao={<div className="flex items-center gap-2">
           {pg?.sandbox && <Etiqueta cor="amarelo">Ambiente de testes</Etiqueta>}
@@ -147,7 +139,6 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
         )}
       </Cartao>
 
-      {/* Números */}
       <Numeros>
         <Indicador rotulo="Saldo a transferir" cor="verde" icone={<Wallet className="size-4" />}
           valor={carregandoSaldo ? '…' : saldo == null ? '—' : reais(saldo)} detalhe="Ainda na conta de recebimento" />
@@ -167,7 +158,6 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
         </p>
       )}
 
-      {/* Transferências */}
       <Cartao titulo="Transferências para a conta da academia">
         {carregandoMov ? <Carregando /> : (
           <Tabela colunas={['Data', 'Valor', 'Destino', 'Tipo', 'Situação']} vazio="Nenhuma transferência neste mês.">
@@ -187,7 +177,6 @@ export default function RecebimentosOnline({ mes }: { mes: string }) {
         )}
       </Cartao>
 
-      {/* Pagamentos recebidos */}
       <Cartao titulo="Pagamentos recebidos por boleto e Pix">
         {carregandoMov ? <Carregando /> : (
           <Tabela colunas={['Pago em', 'Aluno', 'Referência', 'Forma', 'Valor']} vazio="Nenhum pagamento online neste mês.">

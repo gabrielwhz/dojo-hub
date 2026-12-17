@@ -1,13 +1,5 @@
 @import "tailwindcss";
 
-/*
- * Identidade "Aizome" — o índigo do tingimento japonês (o azul dos keikogis antigos).
- * - brand-*: escala de índigo. O 900 (#1E2B4D) é a cor da barra do topo.
- * - stone-*: cinzas frios, levemente azulados, para combinar com o índigo
- *   (substituem os cinzas quentes padrão do Tailwind em todo o sistema).
- * - hinoki-*: o tom da madeira clara do dojô, usado só no mural de plaquetas.
- * Tipografia: IBM Plex Sans (instalada no projeto, não depende do Google Fonts).
- */
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
 
@@ -49,17 +41,14 @@ body { @apply bg-stone-50 text-stone-900 antialiased; font-size: 14px; line-heig
 h1, h2, h3, h4 { text-wrap: balance; }
 .tabular-nums, td { font-variant-numeric: tabular-nums; }
 
-/* Foco visível e consistente para quem navega pelo teclado */
 :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 
-/* Barrinha de progresso do topo */
 @keyframes progresso {
   0%   { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
 
-/* Menu "⋯" e janelas: entrada curta, só para mostrar de onde vieram */
 @keyframes menuEntra {
   from { opacity: 0; transform: scale(.97); }
   to   { opacity: 1; transform: scale(1); }

@@ -5,18 +5,10 @@ import { checar, supabase } from '../lib/supabase'
 import { urlApp } from '../lib/urls'
 import CameraSelfie from './CameraSelfie'
 
-/** Celular/tablet? (tela de toque ou navegador de celular) */
 const ehCelular = () =>
   /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
   (window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 1024)
 
-/**
- * Selfie do responsável no momento da assinatura.
- * - No CELULAR: abre a câmera frontal na própria página.
- * - No COMPUTADOR: mostra um QR Code. A pessoa lê com o celular, tira a foto
- *   lá e a foto aparece aqui sozinha (o computador pergunta a cada 2 segundos).
- * Não é possível enviar foto da galeria: a selfie precisa ser tirada na hora.
- */
 export default function CapturaSelfie({ tokenDojo, nome, onChange }: {
   tokenDojo: string; nome: string; onChange: (jpeg: string | null) => void
 }) {
@@ -74,7 +66,6 @@ export default function CapturaSelfie({ tokenDojo, nome, onChange }: {
   )
 }
 
-/** QR Code que leva o celular à página de selfie; fica esperando a foto chegar. */
 function PeloCelular({ tokenDojo, nome, onFoto, usarWebcam }: {
   tokenDojo: string; nome: string; onFoto: (jpeg: string) => void; usarWebcam: () => void
 }) {
@@ -97,7 +88,7 @@ function PeloCelular({ tokenDojo, nome, onFoto, usarWebcam }: {
         const imagem = await QRCode.toDataURL(link, { width: 240, margin: 1, color: { dark: '#2D3E3B', light: '#FFFFFF' } })
         if (!ativo) return
         setQr(imagem)
-        // pergunta ao banco a cada 2s se a foto já chegou
+
         intervalo = setInterval(async () => {
           const { data } = await supabase.rpc('buscar_selfie_sessao', { p_sessao: sessao })
           if (data && ativo) { clearInterval(intervalo); onFotoRef.current(data as string) }

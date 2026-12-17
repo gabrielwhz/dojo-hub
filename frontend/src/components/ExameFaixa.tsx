@@ -1,5 +1,3 @@
-// Exame de faixa em lote: registra a graduação de vários alunos de uma vez
-// (mesma data e examinador), sugerindo a próxima faixa de cada um.
 import { useMemo, useState } from 'react'
 import { Award, Search } from 'lucide-react'
 import { checar, supabase } from '../lib/supabase'
@@ -19,7 +17,7 @@ export default function ModalExameFaixa({ alunos, faixas, onFechar, onSalvo }: {
   const [examinador, setExaminador] = useState('')
   const [observacao, setObservacao] = useState('')
   const [busca, setBusca] = useState('')
-  const [marcados, setMarcados] = useState<Record<string, string>>({})   // aluno_id → nova faixa
+  const [marcados, setMarcados] = useState<Record<string, string>>({})
   const [salvando, setSalvando] = useState(false)
 
   const lista = useMemo(() => alunos.filter((a) => a.nome.toLowerCase().includes(busca.toLowerCase())), [alunos, busca])

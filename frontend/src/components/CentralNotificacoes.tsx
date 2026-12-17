@@ -14,11 +14,6 @@ const TIPOS: Record<Aviso['tipo'], { rotulo: string; icone: React.ReactNode; cor
   manutencao: { rotulo: 'Manutenção', icone: <Wrench className="size-4" />,        cor: 'amarelo',  fundo: 'bg-amber-50 text-amber-700' },
 }
 
-/**
- * Lista de notificações: convites para academias + avisos do sistema.
- * Ao abrir, marca os avisos como lidos (depois de 2 segundos).
- * Administradores da plataforma também podem publicar e remover avisos aqui.
- */
 export default function CentralNotificacoes() {
   const { avisos, convites, ehAdmin, carregando, marcarTodasLidas, aceitarConvite, recusarConvite } = useNotificacoes()
   const { recarregar, trocarAcademia } = useAcademia()
@@ -60,7 +55,7 @@ export default function CentralNotificacoes() {
 
   return (
     <div className="space-y-6">
-      {/* Convites */}
+
       {convites.length > 0 && (
         <Cartao titulo={<span className="flex items-center gap-2"><UserPlus className="size-4 text-brand-600" /> Convites para academias</span>}>
           <ul className="divide-y divide-stone-100">
@@ -80,7 +75,6 @@ export default function CentralNotificacoes() {
         </Cartao>
       )}
 
-      {/* Avisos do sistema */}
       <Cartao titulo={<span className="flex items-center gap-2"><Bell className="size-4 text-brand-600" /> Avisos do sistema</span>}
         acao={ehAdmin && <Botao tamanho="sm" icone={<Plus className="size-3.5" />} onClick={() => setPublicando(true)}>Publicar aviso</Botao>}>
         {avisos.length === 0 ? (
@@ -122,7 +116,6 @@ export default function CentralNotificacoes() {
   )
 }
 
-/** Formulário para o administrador da plataforma publicar um aviso para todos. */
 function ModalPublicar({ onFechar }: { onFechar: () => void }) {
   const aviso = useAviso()
   const [f, setF] = useState({ titulo: '', mensagem: '', tipo: 'novidade', link: '', expira_em: '' })
