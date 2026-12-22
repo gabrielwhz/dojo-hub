@@ -7,15 +7,15 @@ import {
 import { useNotificacoes } from '../lib/notificacoes'
 import { nomeDoUsuario, useFotoPerfil } from '../lib/perfil'
 import { useAcademia, useAuth } from '../contexts/Sessao'
-import { PAPEIS } from '../lib/formato'
 import { Marca } from './Marca'
+import SeletorAcademia from './SeletorAcademia'
 import { Avatar } from './ui'
 
 type Item = { para: string; rotulo: string; icone: ReactNode; mostrar: boolean }
 type Grupo = { titulo?: string; itens: Item[] }
 
 export default function Layout() {
-  const { academia, academias, trocarAcademia, dojos, dojoId, setDojoId, pode } = useAcademia()
+  const { academia, dojos, dojoId, setDojoId, pode } = useAcademia()
   const { sessao, sair } = useAuth()
   const [gaveta, setGaveta] = useState(false)
   const { naoLidas, ehAdmin } = useNotificacoes()
@@ -52,8 +52,6 @@ export default function Layout() {
     ] },
   ].map((g) => ({ ...g, itens: g.itens.filter((x) => x.mostrar) })).filter((g) => g.itens.length > 0)
 
-  const papel = academia ? `${PAPEIS[academia.papel]}${academia.papel === 'professor' && academia.acessoFinanceiro ? ', com financeiro' : ''}` : ''
-
   const lateral = (
     <div className="flex h-full flex-col bg-brand-900 text-brand-100">
       <div className="flex h-16 items-center justify-between px-5">
@@ -62,19 +60,7 @@ export default function Layout() {
       </div>
 
       <div className="px-3">
-        <label className="relative block">
-          <span className="sr-only">Academia</span>
-          <select
-            value={academia?.id ?? ''}
-            onChange={(e) => (e.target.value === '__inicio' ? nav('/inicio') : trocarAcademia(e.target.value))}
-            className="w-full cursor-pointer appearance-none truncate rounded-md bg-white/[.07] py-2.5 pl-3 pr-8 text-sm font-medium text-white outline-none ring-1 ring-white/10 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/50 [&>option]:text-stone-900"
-          >
-            {academias.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
-            <option value="__inicio">Criar ou entrar em outra academia…</option>
-          </select>
-          <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-brand-300" />
-        </label>
-        {papel && <p className="mt-1.5 px-1 text-xs text-brand-300">Você é {papel.toLowerCase()}</p>}
+        <SeletorAcademia />
       </div>
 
       <nav aria-label="Principal" className="mt-4 flex-1 overflow-y-auto px-3 pb-4">
