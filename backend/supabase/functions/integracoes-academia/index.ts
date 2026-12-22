@@ -202,7 +202,7 @@ async function statusWhats(db: ReturnType<typeof adminClient>, academia: string)
 async function diagnostico() {
   const itens: { item: string; ok: boolean; detalhe: string }[] = [];
   const tem = (k: string) => env(k).length > 0;
-  for (const k of ["EVOLUTION_URL", "EVOLUTION_API_KEY", "EVOLUTION_WEBHOOK_TOKEN", "ASAAS_API_KEY", "ASAAS_AMBIENTE", "ASAAS_WEBHOOK_TOKEN", "ASAAS_SAQUE_TOKEN"])
+  for (const k of ["EVOLUTION_URL", "EVOLUTION_API_KEY", "EVOLUTION_WEBHOOK_TOKEN", "ASAAS_API_KEY", "ASAAS_AMBIENTE", "ASAAS_WEBHOOK_TOKEN", "ASAAS_SAQUE_TOKEN", "RESEND_API_KEY"])
     itens.push({ item: `Secret ${k}`, ok: tem(k), detalhe: tem(k) ? "configurado" : "falta cadastrar em Edge Functions → Secrets" });
   if (tem("EVOLUTION_URL") && tem("EVOLUTION_API_KEY")) {
     const r = await evolution("GET", "/instance/fetchInstances").catch((e) => ({ ok: false, status: 0, data: { erro: String(e) } }));

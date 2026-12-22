@@ -23,6 +23,7 @@ import NovaSenha from './pages/NovaSenha'
 import Inicio from './pages/Inicio'
 import Plataforma from './pages/Plataforma'
 import Conta from './pages/Conta'
+import Suporte from './pages/Suporte'
 import Notificacoes from './pages/Notificacoes'
 import Configuracoes from './pages/config/Configuracoes'
 import FichaMatricula from './pages/publico/FichaMatricula'
@@ -95,6 +96,7 @@ export default function App() {
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/notificacoes" element={<Notificacoes />} />
         <Route path="/conta" element={<Conta />} />
+        <Route path="/suporte" element={<Suporte />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

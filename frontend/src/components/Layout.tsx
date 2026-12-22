@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Award, Bell, ChevronsUpDown, ClipboardList, LayoutDashboard, LogOut, MapPin, Medal, Menu, MessageCircle,
+  Award, Bell, ChevronsUpDown, ClipboardList, LayoutDashboard, LifeBuoy, LogOut, MapPin, Medal, Menu, MessageCircle,
   Settings, ShieldCheck, Trophy, Users, Wallet, X,
 } from 'lucide-react'
 import { useNotificacoes } from '../lib/notificacoes'
@@ -47,6 +47,7 @@ export default function Layout() {
       { para: '/dojos', rotulo: 'Dojôs', icone: i(MapPin), mostrar: true },
       { para: '/whatsapp', rotulo: 'WhatsApp', icone: i(MessageCircle), mostrar: pode.whatsapp },
       { para: '/configuracoes', rotulo: 'Configurações', icone: i(Settings), mostrar: pode.gerir },
+      { para: '/suporte', rotulo: 'Suporte', icone: i(LifeBuoy), mostrar: true },
       { para: '/plataforma', rotulo: 'Plataforma', icone: i(ShieldCheck), mostrar: ehAdmin },
     ] },
   ].map((g) => ({ ...g, itens: g.itens.filter((x) => x.mostrar) })).filter((g) => g.itens.length > 0)

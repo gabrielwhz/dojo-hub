@@ -6,7 +6,8 @@ import { useCarregar } from '../lib/useCarregar'
 import { useNotificacoes } from '../lib/notificacoes'
 import { integracao, ROTULO_STATUS_PAGAMENTO } from '../lib/integracoes'
 import { data, reais } from '../lib/formato'
-import { Botao, Campo, Carregando, Cartao, Entrada, Erro, Etiqueta, Selecao, Tabela, Td, useAviso } from '../components/ui'
+import { Botao, Campo, Carregando, Cartao, Entrada, Erro, Etiqueta, Modal, Selecao, Tabela, Td, useAviso } from '../components/ui'
+import { CATEGORIAS_SUPORTE } from '../lib/suporte'
 
 type Diag = { itens: { item: string; ok: boolean; detalhe: string }[]; urls: Record<string, string> }
 
@@ -36,6 +37,7 @@ export default function Plataforma() {
           <Diagnostico />
           <Configuracao />
         </div>
+        <ChamadosSuporte />
         <Academias />
       </main>
     </div>
@@ -142,6 +144,62 @@ function Academias() {
           ))}
         </Tabela>
       )}
+    </Cartao>
+  )
+}
+
+function ChamadosSuporte() {
+  const aviso = useAviso()
+  const [filtro, setFiltro] = useState('aberto')
+  const [aberto, setAberto] = useState<any | null>(null)
+  const { dados, carregando, erro, recarregar } = useCarregar(async () => {
+    let q = supabase.from('suporte_chamados').select('*').order('created_at', { ascending: false }).limit(100)
+    if (filtro) q = q.eq('status', filtro)
+    return checar(await q) as any[]
+  }, [filtro])
+
+  async function mudarStatus(c: any, status: string) {
+    try {
+      checar(await supabase.from('suporte_chamados').update({ status }).eq('id', c.id))
+      aviso.ok(status === 'resolvido' ? 'Marcado como resolvido' : 'Reaberto'); setAberto(null); recarregar()
+    } catch (e) { aviso.erro(e as Error) }
+  }
+
+  return (
+    <Cartao titulo="Mensagens de suporte" acao={
+      <Selecao className="w-40 py-1.5 text-xs" value={filtro} onChange={(e) => setFiltro(e.target.value)} vazio="Todas"
+        opcoes={[{ valor: 'aberto', rotulo: 'Em aberto' }, { valor: 'resolvido', rotulo: 'Resolvidas' }]} />
+    }>
+      {carregando ? <Carregando /> : erro ? <div className="p-5"><Erro msg={erro} /></div> : (
+        <Tabela colunas={['Protocolo', 'Assunto', 'Academia', 'Quem enviou', 'Data', 'E-mail', 'Situação']} vazio="Nenhuma mensagem por aqui.">
+          {dados!.map((c) => (
+            <tr key={c.id} className="cursor-pointer hover:bg-stone-50/70" onClick={() => setAberto(c)}>
+              <Td className="tabular-nums text-stone-500">#{c.protocolo}</Td>
+              <Td><div className="font-medium">{c.assunto}</div><div className="text-xs text-stone-500">{CATEGORIAS_SUPORTE[c.categoria]}</div></Td>
+              <Td className="text-stone-600">{c.contexto?.academia}</Td>
+              <Td><div>{c.nome}</div><div className="text-xs text-stone-500">{c.email}</div></Td>
+              <Td className="whitespace-nowrap text-stone-600">{new Date(c.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Td>
+              <Td>{c.email_enviado ? <Etiqueta cor="verde">Enviado</Etiqueta> : <Etiqueta cor="vermelho">Falhou</Etiqueta>}</Td>
+              <Td>{c.status === 'resolvido' ? <Etiqueta cor="verde">Resolvido</Etiqueta> : <Etiqueta cor="azul">Aberto</Etiqueta>}</Td>
+            </tr>
+          ))}
+        </Tabela>
+      )}
+      <Modal aberto={!!aberto} onFechar={() => setAberto(null)} titulo={aberto ? `#${aberto.protocolo} · ${aberto.assunto}` : ''}
+        rodape={aberto && <>
+          <a href={`mailto:${aberto.email}?subject=${encodeURIComponent(`Re: [Suporte #${aberto.protocolo}] ${aberto.assunto}`)}`}><Botao variante="secundario">Responder por e-mail</Botao></a>
+          {aberto.status === 'resolvido'
+            ? <Botao variante="secundario" onClick={() => mudarStatus(aberto, 'aberto')}>Reabrir</Botao>
+            : <Botao onClick={() => mudarStatus(aberto, 'resolvido')}>Marcar como resolvido</Botao>}
+        </>}>
+        {aberto && (
+          <div className="space-y-4 text-sm">
+            <p className="text-stone-500">{aberto.nome} ({aberto.email}) · {aberto.contexto?.academia} · {CATEGORIAS_SUPORTE[aberto.categoria]}</p>
+            <p className="whitespace-pre-wrap border-l-2 border-brand-600 pl-3 leading-relaxed text-stone-800">{aberto.mensagem}</p>
+            {aberto.email_erro && <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">Falha no envio do e-mail: {aberto.email_erro}</p>}
+          </div>
+        )}
+      </Modal>
     </Cartao>
   )
 }

@@ -19,7 +19,7 @@ O Dojo Hub reúne a rotina de uma academia em um só lugar, para um ou vários d
 - **Campeonatos.** Inscrições, chaves sorteadas, súmulas e mesa de controle com placar para a TV.
 - **Ranking.** Pontuação por competição, por atleta e por dojô, com página pública opcional.
 - **Equipe.** Donos, administradores, professores e financeiro, cada um com o acesso que precisa.
-- **Conta.** Nome, foto, senha e exclusão da conta pelo próprio usuário.
+- **Conta e suporte.** Nome, foto, senha e exclusão da conta pelo próprio usuário, e mensagens para o suporte direto do sistema.
 - **WhatsApp.** Lembretes de mensalidade e avisos automáticos para os responsáveis.
 
 ## Tecnologia
