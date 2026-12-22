@@ -187,7 +187,7 @@ function ChamadosSuporte() {
       )}
       <Modal aberto={!!aberto} onFechar={() => setAberto(null)} titulo={aberto ? `#${aberto.protocolo} · ${aberto.assunto}` : ''}
         rodape={aberto && <>
-          <a href={`mailto:${aberto.email}?subject=${encodeURIComponent(`Re: [Suporte #${aberto.protocolo}] ${aberto.assunto}`)}`}><Botao variante="secundario">Responder por e-mail</Botao></a>
+          <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(aberto.email)}&su=${encodeURIComponent(`Re: [Suporte #${aberto.protocolo}] ${aberto.assunto}`)}`} target="_blank" rel="noreferrer"><Botao variante="secundario">Responder no Gmail</Botao></a>
           {aberto.status === 'resolvido'
             ? <Botao variante="secundario" onClick={() => mudarStatus(aberto, 'aberto')}>Reabrir</Botao>
             : <Botao onClick={() => mudarStatus(aberto, 'resolvido')}>Marcar como resolvido</Botao>}
