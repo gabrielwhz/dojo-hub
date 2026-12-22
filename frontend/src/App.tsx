@@ -12,6 +12,7 @@ import Painel from './pages/Painel'
 import Dojos from './pages/Dojos'
 import Alunos from './pages/Alunos'
 import AlunoDetalhe from './pages/AlunoDetalhe'
+import CadastroAluno from './pages/CadastroAluno'
 import Matriculas from './pages/Matriculas'
 import Financeiro from './pages/Financeiro'
 import WhatsApp from './pages/WhatsApp'
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="/" element={<Painel />} />
         <Route path="/dojos" element={<Dojos />} />
         <Route path="/alunos" element={<Alunos />} />
+        <Route path="/alunos/novo" element={<CadastroAluno />} />
         <Route path="/alunos/:id" element={<AlunoDetalhe />} />
         <Route path="/matriculas" element={<Matriculas />} />
         <Route path="/financeiro" element={<Financeiro />} />

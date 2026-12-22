@@ -310,3 +310,13 @@ export function Medalhas({ ouros, pratas, bronzes, sempre }: { ouros: number | s
     </span>
   )
 }
+
+export function Chave({ marcado, onMudar, children, className }: { marcado: boolean; onMudar: (v: boolean) => void; children: ReactNode; className?: string }) {
+  return (
+    <label className={cx('flex cursor-pointer items-center gap-3 text-sm font-medium text-stone-700', className)}>
+      <input type="checkbox" role="switch" checked={marcado} onChange={(e) => onMudar(e.target.checked)} className="peer sr-only" />
+      <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-full bg-stone-300 transition peer-checked:bg-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400 peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+      <span>{children}</span>
+    </label>
+  )
+}

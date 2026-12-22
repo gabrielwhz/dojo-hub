@@ -82,3 +82,26 @@ export const PAPEIS: Record<string, string> = {
 export const FORMAS: Record<string, string> = {
   boleto: 'Boleto', pix: 'PIX', dinheiro: 'Dinheiro', cartao: 'Cartão', transferencia: 'Transferência',
 }
+
+export const PERIODOS: Record<number, { rotulo: string; unidade: string }> = {
+  1: { rotulo: 'Mensal', unidade: 'mês' },
+  2: { rotulo: 'Bimestral', unidade: 'bimestre' },
+  3: { rotulo: 'Trimestral', unidade: 'trimestre' },
+  4: { rotulo: 'Quadrimestral', unidade: 'quadrimestre' },
+  6: { rotulo: 'Semestral', unidade: 'semestre' },
+  12: { rotulo: 'Anual', unidade: 'ano' },
+}
+
+export const OPCOES_PERIODO = Object.entries(PERIODOS).map(([valor, p]) => ({ valor, rotulo: p.rotulo }))
+
+export const valorPorPeriodo = (valor: number | string | null | undefined, meses: number | null | undefined) =>
+  `${reais(valor)} por ${PERIODOS[meses ?? 1]?.unidade ?? 'mês'}`
+
+export const TIPOS_DOC: Record<string, string> = {
+  ficha_assinada: 'Ficha em papel', contrato_pagamento: 'Contrato assinado', documento_identidade: 'Documento de identidade',
+  atestado: 'Atestado médico', comprovante_bolsa: 'Comprovante da bolsa', outro: 'Outro',
+}
+
+export const MOTIVOS_BOLSA = ['Atleta da equipe', 'Projeto social', 'Mérito', 'Filho de professor ou funcionário', 'Parceria', 'Outro']
+
+export const nomeArquivoSeguro = (nome: string) => nome.replace(/[^\w.\-]+/g, '_')

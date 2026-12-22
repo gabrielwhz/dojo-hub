@@ -8,7 +8,7 @@ import { useCarregar } from '../lib/useCarregar'
 import { useAoVivo } from '../lib/aoVivo'
 import { imprimirContrato } from '../lib/contrato'
 import { useAcademia } from '../contexts/Sessao'
-import { data, idade, mascaraCpf, mascaraTelefone, reais } from '../lib/formato'
+import { data, idade, mascaraCpf, mascaraTelefone, valorPorPeriodo } from '../lib/formato'
 import {
   Abas, AreaTexto, Botao, Cabecalho, Campo, Carregando, Cartao, Erro, Modal, StatusMatricula, Tabela, Td, useAviso,
 } from '../components/ui'
@@ -100,7 +100,7 @@ export default function Matriculas() {
                 </Td>
                 <Td>{m.responsaveis?.nome}</Td>
                 <Td className="text-stone-600">{m.dojos?.nome}</Td>
-                <Td className="text-stone-600">{m.planos?.nome ?? '—'}{m.valor_mensal != null && <div className="text-xs">{reais(m.valor_mensal)}/mês</div>}</Td>
+                <Td className="text-stone-600">{m.planos?.nome ?? '—'}{m.valor_mensal != null && <div className="text-xs">{valorPorPeriodo(m.valor_mensal, m.periodicidade_meses)}</div>}</Td>
                 <Td className="text-stone-600">{data(m.created_at)}</Td>
                 <Td>
                   {recusada(m) ? <span className="text-sm text-red-700">Recusada</span> : <StatusMatricula s={m.status} />}
@@ -140,7 +140,7 @@ function CartaoFicha({ m, c, aceitando, onAceitar, onRecusar, onDetalhes }: {
           <p className="text-sm text-stone-500">{idade(m.alunos.data_nascimento)} anos, {m.dojos?.nome}</p>
           <dl className="mt-3 space-y-1 text-sm">
             <div><dt className="inline text-stone-500">Responsável: </dt><dd className="inline font-medium">{m.responsaveis?.nome}</dd></div>
-            <div><dt className="inline text-stone-500">Plano: </dt><dd className="inline font-medium">{m.planos?.nome ?? '—'}{m.valor_mensal != null && ` · ${reais(m.valor_mensal)}/mês`}</dd></div>
+            <div><dt className="inline text-stone-500">Plano: </dt><dd className="inline font-medium">{m.planos?.nome ?? '—'}{m.valor_mensal != null && ` · ${valorPorPeriodo(m.valor_mensal, m.periodicidade_meses)}`}</dd></div>
             <div><dt className="inline text-stone-500">Enviada em: </dt><dd className="inline">{c?.assinado_em ? new Date(c.assinado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : data(m.created_at)}</dd></div>
           </dl>
           {m.alunos.observacoes_saude && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">Saúde: {m.alunos.observacoes_saude}</p>}
@@ -194,7 +194,7 @@ function ModalDetalhe({ m, c, aceitando, onFechar, onAceitar, onRecusar }: {
             {item('CPF', r.cpf && mascaraCpf(r.cpf))}
             {item('WhatsApp', r.telefone && mascaraTelefone(r.telefone))}
             {item('E-mail', r.email)}
-            {item('Plano', `${m.planos?.nome ?? '—'}${m.valor_mensal != null ? ` · ${reais(m.valor_mensal)}/mês` : ''}`)}
+            {item('Plano', `${m.planos?.nome ?? '—'}${m.valor_mensal != null ? ` · ${valorPorPeriodo(m.valor_mensal, m.periodicidade_meses)}` : ''}`)}
             {m.alunos.observacoes_saude && <div className="col-span-2 rounded-md bg-amber-50 p-2 text-amber-900">{item('Saúde', m.alunos.observacoes_saude)}</div>}
           </dl>
           <div className="rounded-lg border border-stone-200 p-4">

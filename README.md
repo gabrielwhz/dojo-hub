@@ -13,8 +13,8 @@ O Dojo Hub reúne a rotina de uma academia em um só lugar, para um ou vários d
 
 ## Recursos
 
-- **Alunos e matrículas.** Ficha online com contrato, assinatura e selfie do responsável, aprovada pela academia.
-- **Financeiro.** Mensalidades geradas todo mês, boleto e Pix com baixa automática, recebimentos em espécie e caixa.
+- **Alunos e matrículas.** Ficha online com contrato, assinatura e selfie, ou cadastro direto na secretaria com anexo da ficha em papel. Bolsas parciais ou integrais.
+- **Financeiro.** Planos mensais, trimestrais, semestrais ou anuais, boleto e Pix com baixa automática, recebimentos em espécie e caixa.
 - **Exames de faixa.** Baterias, rodízio de avaliadores, notas lançadas pelo celular em tempo real e fichas em PDF.
 - **Campeonatos.** Inscrições, chaves sorteadas, súmulas e mesa de controle com placar para a TV.
 - **Ranking.** Pontuação por competição, por atleta e por dojô, com página pública opcional.

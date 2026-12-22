@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom'
 import { ArrowLeft, Check, CheckCircle2, FileText, PenLine, User } from 'lucide-react'
 import { checar, supabase, urlPublicaLogo } from '../../lib/supabase'
 import { useCarregar } from '../../lib/useCarregar'
-import { reais } from '../../lib/formato'
+import { PERIODOS, reais } from '../../lib/formato'
 import { contratoParaHtml } from '../../lib/contrato'
 import FormularioFicha, { DadosFicha } from '../../components/FormularioFicha'
 import QuadroAssinatura from '../../components/QuadroAssinatura'
@@ -14,7 +14,7 @@ import { Botao, Carregando, Erro } from '../../components/ui'
 type Dojo = {
   academia_nome: string; academia_logo: string | null; dojo_nome: string; cidade: string | null; uf: string | null
   assinatura_na_ficha: boolean; exigir_selfie: boolean; dia_vencimento: number
-  planos: { id: string; nome: string; valor_mensal: number; taxa_matricula: number }[]
+  planos: { id: string; nome: string; valor_mensal: number; taxa_matricula: number; periodicidade_meses: number }[]
 }
 
 export default function FichaMatricula() {
@@ -129,7 +129,7 @@ function EtapaContrato({ token, dojo, ficha, plano, setPlano, voltar, avancar }:
     <div className="space-y-5">
       <section className={secao}>
         <h2 className="mb-1 text-lg font-semibold">Escolha o plano</h2>
-        <p className="mb-4 text-sm text-stone-500">Vencimento todo dia {dojo.dia_vencimento} de cada mês.</p>
+        <p className="mb-4 text-sm text-stone-500">Vencimento no dia {dojo.dia_vencimento}, no mês de cada cobrança.</p>
         {dojo.planos.length === 0 ? (
           <Erro msg="A academia ainda não cadastrou planos. Entre em contato com a secretaria." />
         ) : (
@@ -141,7 +141,7 @@ function EtapaContrato({ token, dojo, ficha, plano, setPlano, voltar, avancar }:
                   <span className="block font-semibold">{p.nome}</span>
                   {Number(p.taxa_matricula) > 0 && <span className="block text-xs text-stone-500">Taxa de matrícula: {reais(p.taxa_matricula)}</span>}
                 </span>
-                <span className="text-right"><span className="block text-lg font-semibold text-brand-700">{reais(p.valor_mensal)}</span><span className="text-xs text-stone-500">por mês</span></span>
+                <span className="text-right"><span className="block text-lg font-semibold text-brand-700">{reais(p.valor_mensal)}</span><span className="text-xs text-stone-500">por {PERIODOS[p.periodicidade_meses ?? 1]?.unidade}</span></span>
               </label>
             ))}
           </div>

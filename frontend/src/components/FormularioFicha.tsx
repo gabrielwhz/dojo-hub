@@ -1,5 +1,5 @@
-import { FormEvent, useState } from 'react'
-import { Botao, Campo, Entrada, Selecao, AreaTexto, Erro } from './ui'
+import { FormEvent, ReactNode, useState } from 'react'
+import { Botao, Campo, Chave, Entrada, Selecao, AreaTexto, Erro } from './ui'
 import { buscarCep, cpfValido, idade, mascaraCep, mascaraCpf, mascaraTelefone, soDigitos } from '../lib/formato'
 
 export type DadosFicha = {
@@ -10,12 +10,13 @@ export type DadosFicha = {
 const alunoVazio = { nome: '', data_nascimento: '', cpf: '', sexo: '', telefone: '', email: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', observacoes_saude: '' }
 const respVazio = { nome: '', cpf: '', telefone: '', email: '', parentesco: '' }
 
-export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha', comTermos = true, inicial, limparAoEnviar = true }: {
+export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha', comTermos = true, inicial, limparAoEnviar = true, children }: {
   onEnviar: (d: DadosFicha) => Promise<void>
   textoBotao?: string
   comTermos?: boolean
   inicial?: DadosFicha | null
   limparAoEnviar?: boolean
+  children?: ReactNode
 }) {
   const [a, setA] = useState(() => inicial ? {
     ...alunoVazio, ...inicial.aluno,
@@ -25,7 +26,7 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
     ...respVazio, ...inicial.responsavel,
     cpf: mascaraCpf(inicial.responsavel.cpf ?? ''), telefone: mascaraTelefone(inicial.responsavel.telefone ?? ''),
   } : respVazio)
-  const [proprio, setProprio] = useState(Boolean(inicial && !inicial.responsavel))
+  const [comResp, setComResp] = useState(Boolean(inicial?.responsavel))
   const [aceite, setAceite] = useState(!comTermos || Boolean(inicial))
   const [erros, setErros] = useState<Record<string, string>>({})
   const [erroGeral, setErroGeral] = useState<string | null>(null)
@@ -33,7 +34,7 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
 
   const anos = a.data_nascimento ? idade(a.data_nascimento) : null
   const maior = anos !== null && anos >= 18
-  const usarProprio = maior && proprio
+  const usarProprio = maior && !comResp
 
   const setAluno = (k: string, v: string) => setA((x) => ({ ...x, [k]: v }))
   const setResp = (k: string, v: string) => setR((x) => ({ ...x, [k]: v }))
@@ -73,7 +74,7 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
       const aluno = { ...a, cpf: soDigitos(a.cpf), telefone: soDigitos(a.telefone), cep: soDigitos(a.cep) }
       const responsavel = usarProprio ? null : { ...r, cpf: soDigitos(r.cpf), telefone: soDigitos(r.telefone) }
       await onEnviar({ aluno, responsavel })
-      if (limparAoEnviar) { setA(alunoVazio); setR(respVazio); setAceite(!comTermos) }
+      if (limparAoEnviar) { setA(alunoVazio); setR(respVazio); setComResp(false); setAceite(!comTermos) }
     } catch (e) {
       setErroGeral((e as Error).message)
     } finally {
@@ -132,16 +133,16 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
 
       <section className={secao}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Responsável financeiro</h2>
+          <div>
+            <h2 className="text-lg font-semibold">Responsável financeiro</h2>
+            <p className="text-sm text-stone-500">{maior ? 'Opcional para maiores de 18 anos' : 'Obrigatório para menores de 18 anos'}</p>
+          </div>
           {maior && (
-            <label className="flex items-center gap-2 text-sm text-stone-600">
-              <input type="checkbox" checked={proprio} onChange={(e) => setProprio(e.target.checked)} className="size-4 accent-brand-600" />
-              O próprio aluno é o responsável
-            </label>
+            <Chave marcado={comResp} onMudar={setComResp}>Outra pessoa paga</Chave>
           )}
         </div>
         {usarProprio ? (
-          <p className="text-sm text-stone-500">As cobranças e o contrato serão enviados para o próprio aluno.</p>
+          <p className="rounded-md bg-stone-50 px-4 py-3 text-sm text-stone-600">O próprio aluno paga. Contrato e cobranças usam o CPF, o WhatsApp e o e-mail informados acima.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-6">
             <Campo rotulo="Nome completo *" erro={erros.r_nome} className="sm:col-span-4"><Entrada value={r.nome} onChange={(e) => setResp('nome', e.target.value)} /></Campo>
@@ -159,6 +160,8 @@ export default function FormularioFicha({ onEnviar, textoBotao = 'Enviar ficha',
           </div>
         )}
       </section>
+
+      {children}
 
       {erroGeral && <Erro msg={erroGeral} />}
 

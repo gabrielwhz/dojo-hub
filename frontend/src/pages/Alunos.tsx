@@ -1,7 +1,7 @@
 import AjudaPagina from '../components/Ajuda'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Award, Copy, ExternalLink, Plus, Search } from 'lucide-react'
+import { Award, Copy, ExternalLink, Plus, Search, UserPlus } from 'lucide-react'
 import ModalExameFaixa from '../components/ExameFaixa'
 import { checar, supabase } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
@@ -9,7 +9,7 @@ import { useAoVivo } from '../lib/aoVivo'
 import { useAcademia } from '../contexts/Sessao'
 import { mascaraTelefone } from '../lib/formato'
 import { urlApp } from '../lib/urls'
-import { Obi, Avatar, Botao, Cabecalho, Campo, Carregando, Cartao, Entrada, Erro, Modal, Selecao, SituacaoCobranca, StatusMatricula, Tabela, Td, useAviso } from '../components/ui'
+import { Obi, Avatar, Botao, Cabecalho, Campo, Carregando, Cartao, Entrada, Erro, Etiqueta, Modal, Selecao, SituacaoCobranca, StatusMatricula, Tabela, Td, useAviso } from '../components/ui'
 
 export default function Alunos() {
   const { academia, dojoId, dojos, pode } = useAcademia()
@@ -61,7 +61,7 @@ export default function Alunos() {
       <AjudaPagina passos={[
           <>Lista de alunos com idade, faixa, responsável e situação financeira. Clique em um aluno para abrir a ficha completa.</>,
           <>Na ficha do aluno: foto e graduações (só ADM e professor), pontos no ranking, matrícula, cobranças e documentos. Em <b>Exame de faixa</b>, registre a graduação de vários alunos de uma vez.</>,
-          <><b>Nova matrícula</b> abre a ficha online do dojô (para o responsável preencher e assinar no balcão) ou copia o link para enviar.</>,
+          <><b>Nova matrícula</b>: cadastre o aluno você mesmo na secretaria (com bolsa e anexos da ficha em papel) ou use a ficha online do dojô.</>,
         ]} />
 
       <Cartao>
@@ -85,7 +85,7 @@ export default function Alunos() {
                   <Avatar nome={a.nome} url={dados!.fotos[a.foto_path]} tamanho="sm" />
                   <span className="min-w-0 flex-1">
                     <b className="block truncate font-medium">{a.nome}</b>
-                    <span className="flex items-center gap-1.5 text-xs text-stone-500"><Obi cor={a.graduacao_cor} className="w-4" />{a.graduacao_nome ?? 'Sem faixa'}, {a.idade} anos</span>
+                    <span className="flex items-center gap-1.5 text-xs text-stone-500"><Obi cor={a.graduacao_cor} className="w-4" />{a.graduacao_nome ?? 'Sem faixa'}, {a.idade} anos{Number(a.bolsa_percentual) > 0 && <Etiqueta cor="azul">Bolsista</Etiqueta>}</span>
                   </span>
                   {pode.financeiro && dados!.fin[a.id] ? <SituacaoCobranca s={dados!.fin[a.id]} /> : <StatusMatricula s={a.status} />}
                 </Link>
@@ -114,10 +114,10 @@ export default function Alunos() {
                 </Td>
                 <Td className="text-stone-600">{a.dojo_nome}</Td>
                 <Td>
-                  <div className="text-stone-700">{a.responsavel_nome ?? '—'}</div>
+                  <div className="text-stone-700">{a.responsavel_nome === a.nome ? 'Próprio aluno' : a.responsavel_nome ?? '—'}</div>
                   {a.responsavel_telefone && <div className="text-xs text-stone-500">{mascaraTelefone(a.responsavel_telefone)}</div>}
                 </Td>
-                <Td><StatusMatricula s={a.status} /></Td>
+                <Td><span className="inline-flex flex-wrap gap-1.5"><StatusMatricula s={a.status} />{Number(a.bolsa_percentual) > 0 && <Etiqueta cor="azul">Bolsa {Number(a.bolsa_percentual)}%</Etiqueta>}</span></Td>
                 <Td>{pode.financeiro && dados!.fin[a.id] && <SituacaoCobranca s={dados!.fin[a.id]} />}</Td>
               </tr>
             ))}
@@ -135,8 +135,8 @@ export default function Alunos() {
       <Modal aberto={novo} onFechar={() => setNovo(false)} titulo="Nova matrícula"
         rodape={<Botao variante="secundario" onClick={() => setNovo(false)}>Fechar</Botao>}>
         <p className="mb-4 text-sm text-stone-600">
-          Toda matrícula é feita pela <b>ficha online</b>, porque o responsável precisa assinar o contrato e tirar a selfie.
-          Escolha o dojô e abra a ficha aqui mesmo (para o responsável preencher no balcão) ou copie o link e envie para ele.
+          Escolha como fazer a matrícula: pela <b>ficha online</b> (o aluno ou responsável preenche, assina o contrato e tira a selfie)
+          ou pelo <b>cadastro na secretaria</b> (você preenche os dados, ideal para quem chegou agora ou para fichas em papel).
         </p>
         <Campo rotulo="Dojô" className="mb-4">
           <Selecao value={dojoNovo} onChange={(e) => setDojoNovo(e.target.value)} opcoes={dojos.map((d) => ({ valor: d.id, rotulo: d.nome }))} />
@@ -146,9 +146,18 @@ export default function Alunos() {
           if (!d) return <p className="text-sm text-amber-700">Cadastre um dojô primeiro (menu Dojôs).</p>
           const link = urlApp(`/matricula/${d.token_matricula}`)
           return (
-            <div className="flex flex-wrap gap-2">
-              <a href={link} target="_blank" rel="noreferrer"><Botao icone={<ExternalLink className="size-4" />}>Abrir a ficha em nova aba</Botao></a>
-              <Botao variante="secundario" icone={<Copy className="size-4" />} onClick={() => { navigator.clipboard.writeText(link); aviso.ok('Link copiado! Envie para o responsável.') }}>Copiar link</Botao>
+            <div className="space-y-5">
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-stone-900">Cadastro na secretaria</h3>
+                <Botao icone={<UserPlus className="size-4" />} onClick={() => nav(`/alunos/novo?dojo=${d.id}`)}>Cadastrar aluno agora</Botao>
+              </div>
+              <div className="border-t border-stone-100 pt-5">
+                <h3 className="mb-2 text-sm font-semibold text-stone-900">Ficha online</h3>
+                <div className="flex flex-wrap gap-2">
+                  <a href={link} target="_blank" rel="noreferrer"><Botao variante="secundario" icone={<ExternalLink className="size-4" />}>Abrir a ficha em nova aba</Botao></a>
+                  <Botao variante="secundario" icone={<Copy className="size-4" />} onClick={() => { navigator.clipboard.writeText(link); aviso.ok('Link copiado! Envie para o responsável.') }}>Copiar link</Botao>
+                </div>
+              </div>
             </div>
           )
         })()}

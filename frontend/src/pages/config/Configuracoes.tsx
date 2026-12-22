@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Upload } from 'lucide-react'
 import { checar, supabase, urlPublicaLogo } from '../../lib/supabase'
 import { useCarregar } from '../../lib/useCarregar'
 import { useAcademia } from '../../contexts/Sessao'
-import { PAPEIS, reais } from '../../lib/formato'
+import { OPCOES_PERIODO, PAPEIS, PERIODOS, reais, valorPorPeriodo } from '../../lib/formato'
 import { urlApp } from '../../lib/urls'
 import { integracao } from '../../lib/integracoes'
 import { SUPABASE_URL } from '../../config'
@@ -22,7 +22,7 @@ export default function Configuracoes() {
     <>
       <Cabecalho titulo="Configurações" />
       <AjudaPagina passos={[
-          <><b>Academia</b>: dados, logo, multa e juros. <b>Planos</b>: os valores que aparecem na ficha de matrícula.</>,
+          <><b>Academia</b>: dados, logo, multa e juros. <b>Planos</b>: os valores e a frequência de cobrança (mensal, trimestral, anual…) que aparecem na ficha de matrícula.</>,
           <><b>Graduações</b>: as faixas e suas cores. <b>Contrato</b>: o texto que os pais leem e assinam na ficha.</>,
           <><b>Equipe</b>: convide professores e financeiro. <b>Integrações</b>: boleto e PIX (Asaas) e WhatsApp.</>,
         ]} />
@@ -148,7 +148,7 @@ function Planos() {
 
   async function salvar() {
     try {
-      const p = { nome: ed.nome, valor_mensal: Number(String(ed.valor_mensal).replace(',', '.')), taxa_matricula: Number(String(ed.taxa_matricula || 0).replace(',', '.')), dojo_id: ed.dojo_id || null, ativo: ed.ativo }
+      const p = { nome: ed.nome, periodicidade_meses: Number(ed.periodicidade_meses), valor_mensal: Number(String(ed.valor_mensal).replace(',', '.')), taxa_matricula: Number(String(ed.taxa_matricula || 0).replace(',', '.')), dojo_id: ed.dojo_id || null, ativo: ed.ativo }
       if (ed.id) checar(await supabase.from('planos').update(p).eq('id', ed.id))
       else checar(await supabase.from('planos').insert({ ...p, academy_id: academia!.id }))
       aviso.ok('Plano salvo'); setEd(null); recarregar()
@@ -158,16 +158,17 @@ function Planos() {
   if (carregando) return <Carregando />
   if (erro) return <Erro msg={erro} />
   return (
-    <Cartao titulo="Planos de mensalidade" acao={<Botao tamanho="sm" icone={<Plus className="size-3.5" />} onClick={() => setEd({ nome: '', valor_mensal: '', taxa_matricula: '', dojo_id: '', ativo: true })}>Novo plano</Botao>}>
-      <Tabela colunas={['Plano', 'Mensalidade', 'Taxa de matrícula', 'Vale para', 'Status', '']} vazio="Nenhum plano. Ex.: Infantil 2x/semana — R$ 150">
+    <Cartao titulo="Planos" acao={<Botao tamanho="sm" icone={<Plus className="size-3.5" />} onClick={() => setEd({ nome: '', periodicidade_meses: '1', valor_mensal: '', taxa_matricula: '', dojo_id: '', ativo: true })}>Novo plano</Botao>}>
+      <Tabela colunas={['Plano', 'Cobrança', 'Valor', 'Taxa de matrícula', 'Vale para', 'Status', '']} vazio="Nenhum plano. Ex.: Infantil 2x/semana — R$ 150">
         {dados!.map((p) => (
           <tr key={p.id}>
             <Td className="font-medium">{p.nome}</Td>
-            <Td className="tabular-nums">{reais(p.valor_mensal)}</Td>
+            <Td>{PERIODOS[p.periodicidade_meses]?.rotulo}</Td>
+            <Td className="tabular-nums">{valorPorPeriodo(p.valor_mensal, p.periodicidade_meses)}</Td>
             <Td className="tabular-nums">{reais(p.taxa_matricula)}</Td>
             <Td className="text-stone-600">{p.dojos?.nome ?? 'Todos os dojôs'}</Td>
             <Td>{p.ativo ? <Etiqueta cor="verde">Ativo</Etiqueta> : <Etiqueta>Inativo</Etiqueta>}</Td>
-            <Td><Botao tamanho="sm" variante="fantasma" onClick={() => setEd({ ...p, dojo_id: p.dojo_id ?? '' })}>Editar</Botao></Td>
+            <Td><Botao tamanho="sm" variante="fantasma" onClick={() => setEd({ ...p, dojo_id: p.dojo_id ?? '', periodicidade_meses: String(p.periodicidade_meses) })}>Editar</Botao></Td>
           </tr>
         ))}
       </Tabela>
@@ -176,8 +177,9 @@ function Planos() {
         {ed && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Nome" className="sm:col-span-2"><Entrada value={ed.nome} onChange={(e) => setEd({ ...ed, nome: e.target.value })} placeholder="Ex.: Adulto 3x/semana" /></Campo>
-            <Campo rotulo="Mensalidade (R$)"><Entrada inputMode="decimal" value={ed.valor_mensal} onChange={(e) => setEd({ ...ed, valor_mensal: e.target.value })} /></Campo>
-            <Campo rotulo="Taxa de matrícula (R$)"><Entrada inputMode="decimal" value={ed.taxa_matricula} onChange={(e) => setEd({ ...ed, taxa_matricula: e.target.value })} /></Campo>
+            <Campo rotulo="Cobrança" ajuda="De quanto em quanto tempo a cobrança chega ao aluno"><Selecao value={ed.periodicidade_meses} onChange={(e) => setEd({ ...ed, periodicidade_meses: e.target.value })} opcoes={OPCOES_PERIODO} /></Campo>
+            <Campo rotulo={`Valor por ${PERIODOS[Number(ed.periodicidade_meses)]?.unidade ?? 'mês'} (R$)`}><Entrada inputMode="decimal" value={ed.valor_mensal} onChange={(e) => setEd({ ...ed, valor_mensal: e.target.value })} /></Campo>
+            <Campo rotulo="Taxa de matrícula (R$)" className="sm:col-span-2"><Entrada inputMode="decimal" value={ed.taxa_matricula} onChange={(e) => setEd({ ...ed, taxa_matricula: e.target.value })} /></Campo>
             <Campo rotulo="Vale para" className="sm:col-span-2"><Selecao value={ed.dojo_id} vazio="Todos os dojôs" onChange={(e) => setEd({ ...ed, dojo_id: e.target.value })} opcoes={dojos.map((d) => ({ valor: d.id, rotulo: d.nome }))} /></Campo>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand-600" checked={ed.ativo} onChange={(e) => setEd({ ...ed, ativo: e.target.checked })} /> Plano ativo</label>
           </div>

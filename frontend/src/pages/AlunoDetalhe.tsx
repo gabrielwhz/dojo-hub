@@ -1,20 +1,15 @@
 import { ModalExcluirDeVez, ZonaDePerigo } from '../components/ExcluirDeVez'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Camera, FileText, Paperclip, Plus, Upload } from 'lucide-react'
+import { ArrowLeft, Camera, FileText, Paperclip, Plus, Trash2, Upload } from 'lucide-react'
 import { checar, supabase, urlAssinada } from '../lib/supabase'
 import { useCarregar } from '../lib/useCarregar'
 import { useAcademia } from '../contexts/Sessao'
-import { FORMAS, data, mascaraCpf, mascaraTelefone, reais } from '../lib/formato'
+import { FORMAS, MOTIVOS_BOLSA, OPCOES_PERIODO, PERIODOS, TIPOS_DOC, data, mascaraCpf, mascaraTelefone, nomeArquivoSeguro, valorPorPeriodo } from '../lib/formato'
 import { TabelaCobrancas, ModalCobrancaAvulsa } from '../components/Cobrancas'
 import { imprimirContrato } from '../lib/contrato'
 import GraduacoesAluno, { Faixinha } from '../components/Graduacoes'
-import { AreaTexto, Avatar, Botao, Campo, Carregando, Cartao, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao, StatusMatricula, useAviso, Medalhas } from '../components/ui'
-
-const TIPOS_DOC: Record<string, string> = {
-  contrato_pagamento: 'Contrato de pagamento', ficha_assinada: 'Ficha assinada', atestado: 'Atestado médico',
-  documento_identidade: 'Documento de identidade', outro: 'Outro',
-}
+import { AreaTexto, Avatar, Botao, Campo, Carregando, Cartao, Chave, confirmar, Entrada, Erro, Etiqueta, Modal, Selecao, StatusMatricula, useAviso, Medalhas } from '../components/ui'
 
 export default function AlunoDetalhe() {
   const { id } = useParams()
@@ -25,7 +20,7 @@ export default function AlunoDetalhe() {
   const [editando, setEditando] = useState<any | null>(null)
   const [editResp, setEditResp] = useState<any | null>(null)
   const [editMat, setEditMat] = useState<any | null>(null)
-  const [tipoDoc, setTipoDoc] = useState('contrato_pagamento')
+  const [tipoDoc, setTipoDoc] = useState('ficha_assinada')
   const [excluindo, setExcluindo] = useState(false)
   const navegar = useNavigate()
   const [avulsa, setAvulsa] = useState(false)
@@ -38,7 +33,7 @@ export default function AlunoDetalhe() {
       supabase.from('historico_graduacoes').select('*, graduacoes(nome, cor_hex, kyu_dan, ordem)').eq('aluno_id', id).order('data_exame', { ascending: false }),
       supabase.from('aluno_responsaveis').select('*, responsaveis(*)').eq('aluno_id', id),
       supabase.from('matriculas').select('*, planos(nome)').eq('aluno_id', id).order('created_at', { ascending: false }),
-      supabase.from('planos').select('id, nome, valor_mensal').eq('academy_id', aluno.academy_id).eq('ativo', true),
+      supabase.from('planos').select('id, nome, valor_mensal, periodicidade_meses').eq('academy_id', aluno.academy_id).eq('ativo', true),
     ])
     let cobrancas: any[] = [], docs: any[] = [], contratos: any[] = []
     if (pode.financeiro) {
@@ -98,11 +93,14 @@ export default function AlunoDetalhe() {
 
   async function salvarMat() {
     try {
-      const { valor_mensal, dia_vencimento, forma_cobranca, plano_id, observacoes } = editMat
+      const { valor_mensal, dia_vencimento, forma_cobranca, plano_id, observacoes, periodicidade_meses, bolsista, bolsa_percentual, bolsa_motivo, bolsa_ate } = editMat
+      const pct = bolsista ? Math.min(100, Math.max(0, Number(String(bolsa_percentual).replace(',', '.')) || 0)) : 0
+      if (bolsista && (!pct || !String(bolsa_motivo ?? '').trim())) throw new Error('Informe o percentual e o motivo da bolsa')
       checar(await supabase.from('matriculas').update({
         valor_mensal: Number(String(valor_mensal).replace(',', '.')), dia_vencimento: Number(dia_vencimento), forma_cobranca, plano_id: plano_id || null, observacoes,
+        periodicidade_meses: Number(periodicidade_meses), bolsa_percentual: pct, bolsa_motivo: pct ? bolsa_motivo.trim() : null, bolsa_ate: pct && bolsa_ate ? bolsa_ate : null,
       }).eq('id', mat.id))
-      aviso.ok('Matrícula atualizada (vale a partir da próxima mensalidade)'); setEditMat(null); recarregar()
+      aviso.ok('Matrícula atualizada (vale a partir da próxima cobrança)'); setEditMat(null); recarregar()
     } catch (e) { aviso.erro(e as Error) }
   }
 
@@ -115,12 +113,22 @@ export default function AlunoDetalhe() {
   async function enviarDoc(arq: File) {
     setEnviando(true)
     try {
-      const caminho = `${aluno.academy_id}/${aluno.id}/${Date.now()}-${arq.name.replace(/[^\w.\-]+/g, '_')}`
+      const caminho = `${aluno.academy_id}/${aluno.id}/${Date.now()}-${nomeArquivoSeguro(arq.name)}`
       const { error } = await supabase.storage.from('documentos').upload(caminho, arq, { contentType: arq.type })
       if (error) throw error
       checar(await supabase.from('documentos').insert({ academy_id: aluno.academy_id, aluno_id: aluno.id, matricula_id: mat?.id ?? null, tipo: tipoDoc, nome_arquivo: arq.name, storage_path: caminho }))
       aviso.ok('Documento anexado'); recarregar()
     } catch (e) { aviso.erro(e as Error) } finally { setEnviando(false) }
+  }
+
+  async function excluirDoc(d: any) {
+    if (!await confirmar(`Excluir o documento "${d.nome_arquivo}"? Não dá para desfazer.`, { ok: 'Excluir', perigo: true })) return
+    try {
+      const { error } = await supabase.storage.from('documentos').remove([d.storage_path])
+      if (error) throw error
+      checar(await supabase.from('documentos').delete().eq('id', d.id))
+      aviso.ok('Documento excluído'); recarregar()
+    } catch (e) { aviso.erro(e as Error) }
   }
 
   async function abrir(bucket: string, caminho: string) {
@@ -173,7 +181,7 @@ export default function AlunoDetalhe() {
 
           <Cartao titulo="Matrícula" acao={mat && pode.gerir && mat.status !== 'cancelada' && (
             <div className="flex gap-2">
-              <Botao tamanho="sm" variante="secundario" onClick={() => setEditMat({ ...mat })}>Editar</Botao>
+              <Botao tamanho="sm" variante="secundario" onClick={() => setEditMat({ ...mat, periodicidade_meses: String(mat.periodicidade_meses ?? 1), bolsista: Number(mat.bolsa_percentual) > 0, bolsa_percentual: Number(mat.bolsa_percentual) > 0 ? String(Number(mat.bolsa_percentual)) : '100', bolsa_motivo: mat.bolsa_motivo ?? MOTIVOS_BOLSA[0], bolsa_ate: mat.bolsa_ate ?? '' })}>Editar</Botao>
               {mat.status === 'ativa' && <Botao tamanho="sm" variante="fantasma" onClick={() => statusMatricula('trancada', 'Trancar a matrícula? Novas mensalidades não serão geradas.')}>Trancar</Botao>}
               {mat.status === 'trancada' && <Botao tamanho="sm" variante="fantasma" onClick={() => statusMatricula('ativa', 'Reativar a matrícula?')}>Reativar</Botao>}
               <Botao tamanho="sm" variante="perigo" onClick={() => statusMatricula('cancelada', 'Cancelar a matrícula? O aluno ficará inativo.')}>Cancelar</Botao>
@@ -183,8 +191,11 @@ export default function AlunoDetalhe() {
               <div className="grid gap-x-8 px-5 py-2 sm:grid-cols-2">
                 {linha('Situação', <StatusMatricula s={mat.status} />)}
                 {linha('Plano', mat.planos?.nome ?? 'Personalizado')}
-                {linha('Mensalidade', mat.valor_mensal != null ? reais(mat.valor_mensal) : null)}
-                {linha('Vencimento', mat.dia_vencimento ? `todo dia ${mat.dia_vencimento}` : null)}
+                {linha('Cobrança', PERIODOS[mat.periodicidade_meses ?? 1]?.rotulo)}
+                {linha('Valor', mat.valor_mensal != null ? valorPorPeriodo(mat.valor_mensal, mat.periodicidade_meses) : null)}
+                {linha('Vencimento', mat.dia_vencimento ? `dia ${mat.dia_vencimento}` : null)}
+                {Number(mat.bolsa_percentual) > 0 && linha('Bolsa', <span className="inline-flex flex-wrap items-center justify-end gap-1.5"><Etiqueta cor="azul">{Number(mat.bolsa_percentual) >= 100 ? 'Integral' : `${Number(mat.bolsa_percentual)}%`}</Etiqueta>{mat.bolsa_ate ? `até ${data(mat.bolsa_ate)}` : 'sem prazo'}</span>)}
+                {Number(mat.bolsa_percentual) > 0 && linha('Motivo da bolsa', mat.bolsa_motivo)}
                 {linha('Cobrança via', FORMAS[mat.forma_cobranca])}
                 {linha('Origem', mat.origem === 'online' ? 'Ficha online' : 'Secretaria')}
                 {linha('Início', data(mat.data_inicio))}
@@ -227,8 +238,9 @@ export default function AlunoDetalhe() {
                   <li key={d.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                     <span className="flex min-w-0 items-center gap-2"><Paperclip className="size-4 shrink-0 text-stone-400" /><span className="truncate">{d.nome_arquivo}</span></span>
                     <span className="flex shrink-0 items-center gap-2">
-                      <Etiqueta>{TIPOS_DOC[d.tipo]}</Etiqueta>
+                      <Etiqueta>{TIPOS_DOC[d.tipo] ?? 'Outro'}</Etiqueta>
                       <Botao tamanho="sm" variante="fantasma" onClick={() => abrir('documentos', d.storage_path)}>Abrir</Botao>
+                      {pode.gerir && <Botao tamanho="sm" variante="fantasma" aria-label={`Excluir ${d.nome_arquivo}`} onClick={() => excluirDoc(d)}><Trash2 className="size-3.5" /></Botao>}
                     </span>
                   </li>
                 ))}
@@ -348,12 +360,26 @@ export default function AlunoDetalhe() {
             <Campo rotulo="Plano" className="sm:col-span-2">
               <Selecao value={editMat.plano_id ?? ''} vazio="Personalizado" onChange={(e) => {
                 const p = planos.find((x: any) => x.id === e.target.value)
-                setEditMat({ ...editMat, plano_id: e.target.value, valor_mensal: p ? p.valor_mensal : editMat.valor_mensal })
-              }} opcoes={planos.map((p: any) => ({ valor: p.id, rotulo: `${p.nome} — ${reais(p.valor_mensal)}` }))} />
+                setEditMat({ ...editMat, plano_id: e.target.value, valor_mensal: p ? p.valor_mensal : editMat.valor_mensal, periodicidade_meses: p ? String(p.periodicidade_meses) : editMat.periodicidade_meses })
+              }} opcoes={planos.map((p: any) => ({ valor: p.id, rotulo: `${p.nome} · ${valorPorPeriodo(p.valor_mensal, p.periodicidade_meses)}` }))} />
             </Campo>
-            <Campo rotulo="Mensalidade (R$)"><Entrada value={editMat.valor_mensal ?? ''} onChange={(e) => setEditMat({ ...editMat, valor_mensal: e.target.value })} /></Campo>
+            <Campo rotulo="Cobrança" ajuda={editMat.plano_id ? 'Definida pelo plano' : undefined}>
+              <Selecao value={editMat.periodicidade_meses} disabled={!!editMat.plano_id} onChange={(e) => setEditMat({ ...editMat, periodicidade_meses: e.target.value })} opcoes={OPCOES_PERIODO} />
+            </Campo>
+            <Campo rotulo={`Valor por ${PERIODOS[Number(editMat.periodicidade_meses)]?.unidade ?? 'mês'} (R$)`}><Entrada value={editMat.valor_mensal ?? ''} onChange={(e) => setEditMat({ ...editMat, valor_mensal: e.target.value })} /></Campo>
             <Campo rotulo="Dia do vencimento"><Entrada type="number" min={1} max={28} value={editMat.dia_vencimento ?? ''} onChange={(e) => setEditMat({ ...editMat, dia_vencimento: e.target.value })} /></Campo>
             <Campo rotulo="Cobrar via" className="sm:col-span-2"><Selecao value={editMat.forma_cobranca} onChange={(e) => setEditMat({ ...editMat, forma_cobranca: e.target.value })} opcoes={Object.entries(FORMAS).map(([valor, rotulo]) => ({ valor, rotulo }))} /></Campo>
+            <div className="border-t border-stone-100 pt-4 sm:col-span-2">
+              <Chave marcado={editMat.bolsista} onMudar={(v) => setEditMat({ ...editMat, bolsista: v })}>Bolsista</Chave>
+            </div>
+            {editMat.bolsista && (
+              <>
+                <Campo rotulo="Bolsa (%)"><Entrada type="number" min={1} max={100} value={editMat.bolsa_percentual} onChange={(e) => setEditMat({ ...editMat, bolsa_percentual: e.target.value })} /></Campo>
+                <Campo rotulo="Válida até" ajuda="Vazio: sem prazo"><Entrada type="date" value={editMat.bolsa_ate} onChange={(e) => setEditMat({ ...editMat, bolsa_ate: e.target.value })} /></Campo>
+                <Campo rotulo="Motivo" className="sm:col-span-2"><Entrada list="motivos-bolsa" value={editMat.bolsa_motivo} onChange={(e) => setEditMat({ ...editMat, bolsa_motivo: e.target.value })} /></Campo>
+                <datalist id="motivos-bolsa">{MOTIVOS_BOLSA.map((v) => <option key={v} value={v} />)}</datalist>
+              </>
+            )}
             <Campo rotulo="Observações" className="sm:col-span-2"><AreaTexto rows={2} value={editMat.observacoes ?? ''} onChange={(e) => setEditMat({ ...editMat, observacoes: e.target.value })} /></Campo>
           </div>
         )}
