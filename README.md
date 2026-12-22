@@ -50,3 +50,4 @@ banco-de-dados/
 ## Licença
 
 Software proprietário. Todos os direitos reservados. Consulte [LICENSE](LICENSE).
+
